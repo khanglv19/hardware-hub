@@ -41,6 +41,7 @@ public static class DependencyInjection
 
         services.AddScoped<IProductReadService, ProductReadService>();
         services.AddScoped<IProductAdminReadService, ProductAdminReadService>();
+        services.AddScoped<Application.Reports.IReportReadService, ReportReadService>();
         services.AddScoped<IPricingReadService, PricingReadService>();
         services.AddScoped<ICreditReadService, CreditReadService>();
         services.AddScoped<IPartnerReadService, PartnerReadService>();
@@ -52,6 +53,8 @@ public static class DependencyInjection
         services.AddSingleton<IClock, VietnamClock>();
         services.AddSingleton<Application.Documents.IDocumentRenderer, Documents.DocumentRenderer>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<Application.DataExchange.ISpreadsheetService, DataExchange.SpreadsheetService>();
+        services.AddScoped<Application.DataExchange.IImportLookup, DataExchange.ImportLookup>();
         return services;
     }
 }

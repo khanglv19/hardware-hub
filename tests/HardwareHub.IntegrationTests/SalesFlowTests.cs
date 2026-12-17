@@ -7,10 +7,12 @@ using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Cash;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Debts;
+using HardwareHub.Application.DataExchange;
 using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
+using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
@@ -294,6 +296,124 @@ public sealed class SalesFlowTests : IAsyncLifetime
         var after = (await Query(new GetProductDetailQuery(p12)))!;
         after.Prices.Single().Price.ShouldBe(16_200);
         (await Query(new GetPriceHistoryQuery(p10))).Count.ShouldBe(6); // 2 khởi tạo + 1 giá thợ + 3 đổi hàng loạt
+    }
+
+
+    [Fact]
+    public async Task Import_products_customers_suppliers_and_opening_stock_from_excel()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        await using var scope = _sp.CreateAsyncScope();
+        var excel = scope.ServiceProvider.GetRequiredService<ISpreadsheetService>();
+
+        // File "cũ": có tiêu đề cửa hàng ở trên, tên cột viết kiểu khác, số gõ tay kiểu Việt Nam
+        SheetData Sheet(IReadOnlyList<SheetColumn> cols, string[] headers, params object?[][] rows)
+        {
+            var bytes = excel.Write(new ExportTable("Sheet1", "Sổ cũ", null, headers.Select(h => new ExportColumn(h)).ToList(), rows));
+            return excel.Read(new MemoryStream(bytes), cols);
+        }
+
+        var products = Sheet(ImportTemplates.Products, ["STT", "Mã", "Tên hàng", "Đơn vị tính", "Hệ số", "Giá bán lẻ", "Giá thợ", "Nhóm"],
+            [1, "tc10", "Thép cây phi 10", "Kg", null, "16.000", 15500, "Thép"],
+            [2, "TC10", "", "Cây", "7,21", "115.000", "110k", null],
+            [3, "ONG21", "Ống nhựa Bình Minh 21", "cây", null, 32000, null, "Ống nước"],
+            [4, "", "Hàng thiếu mã", "c", null, 1000, null, null],
+            [5, "CO21", "Co 21", "c", null, "abc", null, "Ống nước"]);
+        products.MissingColumns.ShouldBeEmpty();
+        var preview = await Query(new PreviewImportQuery(ImportKind.Products, products.Rows));
+        preview.Valid.ShouldBe(3);
+        preview.Rows.Count(r => r.Status == RowStatus.Error).ShouldBe(2);
+        (await Send(new ImportDataCommand(ImportKind.Products, products.Rows))).Valid.ShouldBe(3);
+
+        var steel = (await Query(new SearchProductsQuery("thep phi 10"))).Single();
+        steel.BaseUnit.ShouldBe("kg");
+        steel.Units.Single(u => u.Name == "cây").Factor.ShouldBe(7.21m);
+        steel.Units.Single(u => u.Name == "cây").RetailPrice.ShouldBe(115_000);
+        (await Query(new GetSalePricesQuery(null, [steel.Units.Single(u => u.IsBase).Id])))[steel.Units.Single(u => u.IsBase).Id].Price.ShouldBe(16_000);
+        // Nhập lại lần nữa: trùng mã, không nhân đôi
+        (await Query(new PreviewImportQuery(ImportKind.Products, products.Rows))).Valid.ShouldBe(0);
+
+        var customers = Sheet(ImportTemplates.Customers, ["Họ tên", "SĐT", "Loại khách", "Còn nợ"],
+            ["Anh Tư hồ", "0909 111 222", "thợ", "1.250.000"],
+            ["Cty An Phú", "0909111222 / 0283", "Nhà thầu", null],
+            ["Chị Năm", null, "VIP", null]);
+        var cp = await Query(new PreviewImportQuery(ImportKind.Customers, customers.Rows));
+        cp.Rows.Select(r => r.Status).ShouldBe([RowStatus.Ok, RowStatus.Duplicate, RowStatus.Error]);
+        await Send(new ImportDataCommand(ImportKind.Customers, customers.Rows));
+        var tu = (await Query(new SearchCustomersQuery("anh tu"))).Single();
+        tu.Code.ShouldBe("KH0001");
+        tu.Tier.ShouldBe(PriceTier.Worker);
+        tu.CurrentDebt.ShouldBe(1_250_000);
+        tu.CreditLimit.ShouldBe(1_250_000);
+
+        var suppliers = Sheet(ImportTemplates.Suppliers, ["Tên NCC", "Phải trả"], ["Đại lý thép Minh Phát", "45tr"]);
+        await Send(new ImportDataCommand(ImportKind.Suppliers, suppliers.Rows));
+        (await Query(new SearchSuppliersQuery("minh phat"))).Single().Payable.ShouldBe(45_000_000);
+
+        var stock = Sheet(ImportTemplates.OpeningStock, ["Mã hàng", "ĐVT", "Tồn cuối", "Giá nhập"],
+            ["TC10", "cây", 100, 101_000], ["ONG21", null, 40, 25_000], ["XXX", null, 1, 1]);
+        var sp = await Query(new PreviewImportQuery(ImportKind.OpeningStock, stock.Rows));
+        sp.Valid.ShouldBe(2);
+        await Send(new ImportDataCommand(ImportKind.OpeningStock, stock.Rows));
+        var item = await Db(db => db.StockItems.SingleAsync(s => s.ProductId == steel.Id));
+        item.OnHand.Value.ShouldBe(721m);
+        Math.Round(item.AverageCost, 2).ShouldBe(Math.Round(101_000m / 7.21m, 2));
+        (await Query(new PreviewImportQuery(ImportKind.OpeningStock, stock.Rows))).Valid.ShouldBe(0);
+    }
+
+
+    [Fact]
+    public async Task Reports_compute_gross_profit_stock_aging_and_exports_open()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("VAN21", "Van khóa 21", "cái", [],
+            [new PriceInput("cái", PriceTier.Retail, 50_000), new PriceInput("cái", PriceTier.Worker, 45_000)], [], MinStock: 10));
+        var unitId = (await Query(new SearchProductsQuery("van 21"))).Single().Units.Single().Id;
+        var supplierId = await Send(new SaveSupplierCommand(null, null, "NCC Van", null, null, null));
+        var worker = await Send(new SaveCustomerCommand(null, null, "Anh Ba thợ", "0911", null, PriceTier.Worker, 1_000_000, 30, null));
+        await Send(new OpenShiftCommand(0));
+        await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 30_000)], PaidAmount: 0));
+
+        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unitId, 2)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]));
+        await Send(new CheckoutSaleCommand(worker, [new CheckoutLine(productId, unitId, 10)], [new CheckoutPayment(PaymentMethod.BankTransfer, 50_000)]));
+        await Send(new RecordExpenseCommand(20_000, "Nước uống"));
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var sales = await Query(new SalesReportQuery(today, today));
+        sales.Revenue.ShouldBe(100_000 + 450_000);
+        sales.Cost.ShouldBe(12 * 30_000);
+        sales.GrossProfit.ShouldBe(550_000 - 360_000);
+        sales.CashExpenses.ShouldBe(20_000);
+        var day = sales.Days.ShouldHaveSingleItem();
+        (day.Cash, day.Transfer, day.Debt).ShouldBe((100_000L, 50_000L, 400_000L));
+        sales.Products.ShouldHaveSingleItem().BaseQuantity.ShouldBe(12);
+
+        var low = await Query(new StockReportQuery(OnlyLow: true));
+        low.ShouldHaveSingleItem().OnHand.ShouldBe(8);
+        low[0].Value.ShouldBe(8 * 30_000);
+
+        var aging = await Query(new DebtAgingQuery(HardwareHub.Domain.Debts.PartyType.Customer));
+        aging.ShouldHaveSingleItem().Current.ShouldBe(400_000);
+        (await Query(new DashboardQuery())).Payables.ShouldBe(600_000);
+
+        foreach (var kind in Enum.GetValues<ExportKind>())
+            (await Query(new ExportQuery(kind, today, today))).Content.Length.ShouldBeGreaterThan(3000);
+        foreach (var kind in Enum.GetValues<ImportKind>())
+        {
+            var template = await Query(new GetImportTemplateQuery(kind));
+            await using var scope = _sp.CreateAsyncScope();
+            var read = scope.ServiceProvider.GetRequiredService<ISpreadsheetService>().Read(new MemoryStream(template.Content), ImportTemplates.For(kind));
+            read.MissingColumns.ShouldBeEmpty();
+            read.Rows.ShouldNotBeEmpty();
+        }
+        (await Query(new ExportStatementQuery(HardwareHub.Domain.Debts.PartyType.Customer, worker, today, today))).Content.Length.ShouldBeGreaterThan(3000);
+
+        // Thu ngân không xem được báo cáo lãi
+        _user.SignIn(owner with { Roles = Role.Cashier });
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new SalesReportQuery(today, today)));
+        (await Query(new StockReportQuery())).Single().Value.ShouldBe(0);
     }
 
     private sealed class TestUser : ICurrentUser

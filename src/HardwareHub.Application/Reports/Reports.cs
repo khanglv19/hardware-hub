@@ -1,0 +1,109 @@
+using HardwareHub.Application.Abstractions;
+using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Debts;
+using HardwareHub.Domain.Identity;
+
+namespace HardwareHub.Application.Reports;
+
+public sealed record StockRow(Guid ProductId, string Code, string Name, string? Category, string BaseUnit, decimal OnHand, decimal MinStock,
+    decimal AverageCost, long Value, bool IsLow, bool IsNegative);
+
+public sealed record SalesDayRow(DateOnly Date, int Invoices, long Revenue, long Discounts, long Cost, long GrossProfit, long Cash, long Transfer, long Debt);
+
+public sealed record ProductSalesRow(Guid ProductId, string Code, string Name, string BaseUnit, decimal BaseQuantity, long Revenue, long Cost, long GrossProfit);
+
+public sealed record SalesReport(DateOnly From, DateOnly To, IReadOnlyList<SalesDayRow> Days, IReadOnlyList<ProductSalesRow> Products,
+    int CancelledInvoices, long CashExpenses, bool IncludesCost)
+{
+    public long Revenue => Days.Sum(d => d.Revenue);
+    public long Cost => Days.Sum(d => d.Cost);
+    public long GrossProfit => Days.Sum(d => d.GrossProfit);
+    public double Margin => Revenue == 0 ? 0 : (double)GrossProfit / Revenue;
+}
+
+public sealed record DebtAgingRow(Guid PartyId, string Code, string Name, string? Phone, long Total, long Current, long Days31To60, long Days61To90, long Over90, long Overdue);
+
+public sealed record DashboardDto(long TodayRevenue, int TodayInvoices, long TodayGrossProfit, long MonthRevenue, long MonthGrossProfit,
+    long Receivables, long OverdueReceivables, long Payables, int LowStockCount, int NegativeStockCount, long StockValue, bool IncludesCost);
+
+public interface IReportReadService
+{
+    Task<IReadOnlyList<StockRow>> GetStockAsync(string[] terms, Guid? categoryId, bool onlyLow, CancellationToken ct);
+    Task<SalesReport> GetSalesAsync(DateOnly from, DateOnly to, CancellationToken ct);
+    Task<IReadOnlyList<DebtAgingRow>> GetDebtAgingAsync(PartyType type, DateOnly today, CancellationToken ct);
+}
+
+internal static class ReportAccess
+{
+    public static void Ensure(ICurrentUser user)
+    {
+        if (!user.Can(Permission.ViewReports)) throw new ForbiddenException("Bạn không có quyền xem báo cáo.");
+    }
+
+    public static bool SeesCost(ICurrentUser user) => user.Can(Permission.ViewCostAndProfit);
+}
+
+public sealed record StockReportQuery(string? Text = null, Guid? CategoryId = null, bool OnlyLow = false) : IQuery<IReadOnlyList<StockRow>>;
+
+internal sealed class StockReportHandler(IReportReadService reader, ICurrentUser user) : IQueryHandler<StockReportQuery, IReadOnlyList<StockRow>>
+{
+    public async Task<IReadOnlyList<StockRow>> HandleAsync(StockReportQuery q, CancellationToken ct)
+    {
+        // Tồn kho thì người bán cũng cần xem (còn hàng không); giá vốn chỉ cho người có quyền.
+        var rows = await reader.GetStockAsync(SearchTerms.Split(q.Text), q.CategoryId, q.OnlyLow, ct);
+        return ReportAccess.SeesCost(user) ? rows : rows.Select(r => r with { AverageCost = 0, Value = 0 }).ToList();
+    }
+}
+
+public sealed record SalesReportQuery(DateOnly From, DateOnly To) : IQuery<SalesReport>;
+
+internal sealed class SalesReportHandler(IReportReadService reader, ICurrentUser user) : IQueryHandler<SalesReportQuery, SalesReport>
+{
+    public async Task<SalesReport> HandleAsync(SalesReportQuery q, CancellationToken ct)
+    {
+        ReportAccess.Ensure(user);
+        if (q.To < q.From) throw new ValidationException(["Ngày kết thúc phải sau ngày bắt đầu."]);
+        var report = await reader.GetSalesAsync(q.From, q.To, ct);
+        if (ReportAccess.SeesCost(user)) return report;
+        return report with
+        {
+            IncludesCost = false,
+            Days = report.Days.Select(d => d with { Cost = 0, GrossProfit = 0 }).ToList(),
+            Products = report.Products.Select(p => p with { Cost = 0, GrossProfit = 0 }).ToList(),
+        };
+    }
+}
+
+public sealed record DebtAgingQuery(PartyType PartyType) : IQuery<IReadOnlyList<DebtAgingRow>>;
+
+internal sealed class DebtAgingHandler(IReportReadService reader, ICurrentUser user, IClock clock) : IQueryHandler<DebtAgingQuery, IReadOnlyList<DebtAgingRow>>
+{
+    public Task<IReadOnlyList<DebtAgingRow>> HandleAsync(DebtAgingQuery q, CancellationToken ct)
+    {
+        ReportAccess.Ensure(user);
+        return reader.GetDebtAgingAsync(q.PartyType, clock.Today, ct);
+    }
+}
+
+public sealed record DashboardQuery : IQuery<DashboardDto>;
+
+internal sealed class DashboardHandler(IReportReadService reader, ICurrentUser user, IClock clock) : IQueryHandler<DashboardQuery, DashboardDto>
+{
+    public async Task<DashboardDto> HandleAsync(DashboardQuery q, CancellationToken ct)
+    {
+        ReportAccess.Ensure(user);
+        var today = clock.Today;
+        var month = await reader.GetSalesAsync(new DateOnly(today.Year, today.Month, 1), today, ct);
+        var day = month.Days.FirstOrDefault(d => d.Date == today);
+        var receivables = await reader.GetDebtAgingAsync(PartyType.Customer, today, ct);
+        var payables = await reader.GetDebtAgingAsync(PartyType.Supplier, today, ct);
+        var stock = await reader.GetStockAsync([], null, false, ct);
+        var cost = ReportAccess.SeesCost(user);
+        return new DashboardDto(day?.Revenue ?? 0, day?.Invoices ?? 0, cost ? day?.GrossProfit ?? 0 : 0,
+            month.Revenue, cost ? month.GrossProfit : 0,
+            receivables.Sum(r => r.Total), receivables.Sum(r => r.Overdue), payables.Sum(r => r.Total),
+            stock.Count(s => s.IsLow), stock.Count(s => s.IsNegative), cost ? stock.Sum(s => s.Value) : 0, cost);
+    }
+}
