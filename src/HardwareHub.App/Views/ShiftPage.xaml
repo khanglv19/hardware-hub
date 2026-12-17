@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="HardwareHub.App.Views.ShiftPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:h="using:HardwareHub.App.Helpers">
+    <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+        <TextBlock Text="Ca làm việc" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasNoShift, Mode=OneWay}">
+            <TextBlock Text="Bạn chưa mở ca. Nhập tiền lẻ đầu ca để thối cho khách." TextWrapping="Wrap" />
+            <TextBox Header="Tiền mặt đầu ca" Text="{x:Bind ViewModel.OpeningCash, Mode=TwoWay}" />
+            <Button Content="Mở ca" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.OpenCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasOpenShift, Mode=OneWay}">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}">
+                <Run Text="Tiền mặt lý thuyết trong két: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Current.ExpectedCash), Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock>
+                <Run Text="Chuyển khoản trong ca: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Current.BankTransfer), Mode=OneWay}" />
+            </TextBlock>
+
+            <TextBlock Text="Chi vặt" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+            <TextBox Header="Số tiền" Text="{x:Bind ViewModel.ExpenseAmount, Mode=TwoWay}" />
+            <TextBox Header="Nội dung (tiền xăng, bốc vác...)" Text="{x:Bind ViewModel.ExpenseNote, Mode=TwoWay}" />
+            <Button Content="Ghi khoản chi" Command="{x:Bind ViewModel.RecordExpenseCommand}" />
+
+            <TextBlock Text="Chốt ca" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+            <TextBox Header="Tiền mặt đếm thực tế" Text="{x:Bind ViewModel.CountedCash, Mode=TwoWay}" />
+            <TextBox Header="Lý do chênh lệch (nếu có)" Text="{x:Bind ViewModel.VarianceNote, Mode=TwoWay}" />
+            <Button Content="Chốt ca" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.CloseCommand}" />
+        </StackPanel>
+
+        <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+        <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
+                 Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
+    </StackPanel>
+</Page>

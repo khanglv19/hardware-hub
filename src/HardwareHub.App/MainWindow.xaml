@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="HardwareHub.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="HardwareHub - Hệ thống Quản lý Vật tư Điện nước &amp; Kim khí">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid>
+        <Frame x:Name="RootFrame" />
+        <ProgressRing x:Name="StartupRing" IsActive="True" Width="48" Height="48" />
+        <InfoBar x:Name="FatalBar" Severity="Error" IsClosable="False" Title="Không khởi động được"
+                 VerticalAlignment="Center" Margin="48" />
+    </Grid>
+</Window>

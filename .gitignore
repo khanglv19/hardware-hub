@@ -486,5 +486,5 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# QLCH
+# HardwareHub
 *.log

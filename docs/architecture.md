@@ -1,4 +1,6 @@
-# Kiến trúc phần mềm QLCH
+# Kiến trúc phần mềm HardwareHub
+
+*Plumbing, Electrical & Hardware Supply Management System · Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
 Phần mềm quản lý cửa hàng sắt thép & điện nước: **một ứng dụng desktop duy nhất** (WinUI 3) chạy trên máy tính tại quầy,
 vừa là máy bán hàng (POS) vừa xem báo cáo, dữ liệu nằm trên SQL Server cài cùng máy (chạy được khi mất mạng).
@@ -19,29 +21,29 @@ Không dùng: Client–Server/Web API, Microservices, SOA (không cần ở quy 
 
 ```
 src/
-  QLCH.Domain          Lõi nghiệp vụ: aggregate, value object, domain event, domain service. Không phụ thuộc gì.
-  QLCH.Application     Use case (command/query + handler), interface repository/dịch vụ, pipeline behavior,
+  HardwareHub.Domain          Lõi nghiệp vụ: aggregate, value object, domain event, domain service. Không phụ thuộc gì.
+  HardwareHub.Application     Use case (command/query + handler), interface repository/dịch vụ, pipeline behavior,
                        handler cho domain event (phản ứng giữa các module).
-  QLCH.Infrastructure  EF Core + SQL Server, repository, unit of work, cấp số chứng từ, đọc dữ liệu (read service),
+  HardwareHub.Infrastructure  EF Core + SQL Server, repository, unit of work, cấp số chứng từ, đọc dữ liệu (read service),
                        băm mật khẩu, giờ Việt Nam.
-  QLCH.App             WinUI 3 (MVVM, CommunityToolkit.Mvvm), Generic Host + DI, Serilog. Composition root.
+  HardwareHub.App             WinUI 3 (MVVM, CommunityToolkit.Mvvm), Generic Host + DI, Serilog. Composition root.
 tests/
-  QLCH.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
-  QLCH.Architecture.Tests  Test kiến trúc (NetArchTest): build đỏ nếu lớp phụ thuộc sai chiều.
+  HardwareHub.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
+  HardwareHub.Architecture.Tests  Test kiến trúc (NetArchTest): build đỏ nếu lớp phụ thuộc sai chiều.
 ```
 
 ```
- ┌──────────────── QLCH.App (WinUI 3) ────────────────┐
+ ┌──────────────── HardwareHub.App (WinUI 3) ────────────────┐
  │  View (XAML) ── x:Bind ──► ViewModel ──► IUseCases  │
  └──────────────────────────────┬─────────────────────┘
                                 ▼ command / query
- ┌──────────────── QLCH.Application ──────────────────┐
+ ┌──────────────── HardwareHub.Application ──────────────────┐
  │  Pipeline: Log → Phân quyền → Kiểm tra → Transaction│
  │  Handler use case  ·  Domain event handler          │
  │  Interface: IRepository, IUnitOfWork, IReadService  │
  └───────────────┬───────────────────────▲────────────┘
                  ▼                       │ cài đặt
- ┌──────── QLCH.Domain ───────┐  ┌───── QLCH.Infrastructure ─────┐
+ ┌──────── HardwareHub.Domain ───────┐  ┌───── HardwareHub.Infrastructure ─────┐
  │ Aggregate, Value Object,   │  │ EF Core, SQL Server,          │
  │ Domain Event, quy tắc      │◄─│ repository, read service      │
  └────────────────────────────┘  └───────────────────────────────┘
@@ -89,14 +91,14 @@ ViewModel ──CheckoutSaleCommand──► Dispatcher
 | Số chứng từ | `HD-2026-0001`, cấp bằng `UPDATE ... OUTPUT` trong transaction: không trùng, không nhảy số khi rollback. |
 | DbContext | Mỗi thao tác một DI scope → một DbContext ngắn hạn. |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |
-| Log | Serilog, file theo ngày tại `%LOCALAPPDATA%\QLCH\logs`; sau này thêm sink sang hệ thống log tập trung. |
+| Log | Serilog, file theo ngày tại `%LOCALAPPDATA%\HardwareHub\logs`; sau này thêm sink sang hệ thống log tập trung. |
 | In hóa đơn | K80 qua lệnh ESC/POS gửi thẳng máy in nhiệt; A5/báo giá xuất PDF (QuestPDF) rồi in. |
 | Triển khai | WinUI 3 unpackaged + self-contained: chép thư mục là chạy. Yêu cầu Windows 10 1809+ hoặc Windows 11. |
 
 ## 6. Kiểm thử
 
-- `QLCH.Domain.Tests`: quy đổi đơn vị, làm tròn, chọn giá, giá vốn bình quân, bán âm kho, FIFO công nợ, hạn mức nợ, chốt ca.
-- `QLCH.Architecture.Tests`: Domain không phụ thuộc lớp nào; Application không phụ thuộc EF Core/Infrastructure/UI;
+- `HardwareHub.Domain.Tests`: quy đổi đơn vị, làm tròn, chọn giá, giá vốn bình quân, bán âm kho, FIFO công nợ, hạn mức nợ, chốt ca.
+- `HardwareHub.Architecture.Tests`: Domain không phụ thuộc lớp nào; Application không phụ thuộc EF Core/Infrastructure/UI;
   module Bán hàng không tham chiếu Kho/Công nợ/Quỹ; entity không có setter public.
 - Kế tiếp: integration test cho Application với SQL Server thật.
 

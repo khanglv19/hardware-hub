@@ -1,0 +1,43 @@
+using System.Globalization;
+
+namespace HardwareHub.Domain.Common;
+
+/// <summary>Số tiền VND, luôn là số nguyên đồng (không có số lẻ).</summary>
+public readonly record struct Money(long Amount) : IComparable<Money>
+{
+    public static readonly Money Zero = new(0);
+
+    public static Money FromDecimal(decimal value) =>
+        new((long)Math.Round(value, 0, MidpointRounding.AwayFromZero));
+
+    public bool IsZero => Amount == 0;
+    public bool IsNegative => Amount < 0;
+    public bool IsPositive => Amount > 0;
+
+    public static Money operator +(Money a, Money b) => new(a.Amount + b.Amount);
+    public static Money operator -(Money a, Money b) => new(a.Amount - b.Amount);
+    public static Money operator -(Money a) => new(-a.Amount);
+    public static Money operator *(Money a, decimal factor) => FromDecimal(a.Amount * factor);
+    public static bool operator >(Money a, Money b) => a.Amount > b.Amount;
+    public static bool operator <(Money a, Money b) => a.Amount < b.Amount;
+    public static bool operator >=(Money a, Money b) => a.Amount >= b.Amount;
+    public static bool operator <=(Money a, Money b) => a.Amount <= b.Amount;
+
+    public static Money Min(Money a, Money b) => a <= b ? a : b;
+    public static Money Max(Money a, Money b) => a >= b ? a : b;
+
+    /// <summary>Phần trăm của số tiền, làm tròn đến đồng.</summary>
+    public Money Percent(decimal percent) => FromDecimal(Amount * percent / 100m);
+
+    /// <summary>Làm tròn xuống bội số (thói quen "bớt lẻ": 1.234.500 → 1.234.000).</summary>
+    public Money RoundDownTo(long unit)
+    {
+        if (unit <= 0) throw new ArgumentOutOfRangeException(nameof(unit));
+        return new(Amount - Amount % unit);
+    }
+
+    public int CompareTo(Money other) => Amount.CompareTo(other.Amount);
+
+    public override string ToString() =>
+        Amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+}

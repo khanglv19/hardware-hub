@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="HardwareHub.App.Views.ProductsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="using:HardwareHub.Application.Catalog"
+    xmlns:h="using:HardwareHub.App.Helpers">
+    <Grid ColumnSpacing="24" RowSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="320" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Hàng hóa" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBox Grid.Row="1" PlaceholderText="Gõ mã, tên, tên gọi tắt (không dấu) hoặc quét mã vạch..."
+                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="Single">
+            <ListView.Header>
+                <Grid Padding="12,4" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="260" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Mã" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Text="Tên hàng" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="2" Text="Tồn (ĐV gốc)" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Text="Giá lẻ theo đơn vị" FontWeight="SemiBold" />
+                </Grid>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="catalog:ProductSearchItem">
+                    <Grid Padding="0,6" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="260" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Code}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" HorizontalAlignment="Right">
+                            <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" />
+                        </TextBlock>
+                        <ItemsControl Grid.Column="3" ItemsSource="{x:Bind Units}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="catalog:ProductUnitDto">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                                        <Run Text="{x:Bind Name}" />: <Run Text="{x:Bind h:Format.MoneyOrDash(RetailPrice)}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <StackPanel Grid.Column="1" Grid.RowSpan="3" Spacing="8">
+            <TextBlock Text="Thêm mặt hàng" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBox Header="Mã hàng (vd TC10-HP)" Text="{x:Bind ViewModel.NewCode, Mode=TwoWay}" />
+            <TextBox Header="Tên hàng" Text="{x:Bind ViewModel.NewName, Mode=TwoWay}" />
+            <TextBox Header="Đơn vị gốc tính tồn (kg, mét, cái...)" Text="{x:Bind ViewModel.NewBaseUnit, Mode=TwoWay}" />
+            <TextBox Header="Giá lẻ theo đơn vị gốc" Text="{x:Bind ViewModel.NewRetailPrice, Mode=TwoWay}" />
+            <TextBlock Text="Đơn vị quy đổi (tùy chọn)" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+            <TextBox Header="Tên đơn vị (vd cây)" Text="{x:Bind ViewModel.NewAltUnit, Mode=TwoWay}" />
+            <TextBox Header="Hệ số (1 cây = ? đơn vị gốc)" Text="{x:Bind ViewModel.NewAltFactor, Mode=TwoWay}" />
+            <TextBox Header="Giá lẻ theo đơn vị này" Text="{x:Bind ViewModel.NewAltPrice, Mode=TwoWay}" />
+            <Button Content="Lưu mặt hàng" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.CreateCommand}" />
+            <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
+                     Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
+        </StackPanel>
+    </Grid>
+</Page>

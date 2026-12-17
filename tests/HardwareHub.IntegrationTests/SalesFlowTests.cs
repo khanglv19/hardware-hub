@@ -1,0 +1,177 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using HardwareHub.Application;
+using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Cash;
+using HardwareHub.Application.Catalog;
+using HardwareHub.Application.Debts;
+using HardwareHub.Application.Identity;
+using HardwareHub.Application.Purchasing;
+using HardwareHub.Application.Sales;
+using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Identity;
+using HardwareHub.Domain.Partners;
+using HardwareHub.Domain.Pricing;
+using HardwareHub.Infrastructure;
+using HardwareHub.Infrastructure.Persistence;
+
+namespace HardwareHub.IntegrationTests;
+
+/// <summary>
+/// Chạy trọn luồng nghiệp vụ qua Application + EF Core trên SQL Server thật (CSDL HardwareHub_Test, tạo lại mỗi lần chạy).
+/// </summary>
+public sealed class SalesFlowTests : IAsyncLifetime
+{
+    private const string ConnectionString = "Server=.;Database=HardwareHub_Test;Trusted_Connection=True;TrustServerCertificate=True";
+    private readonly ServiceProvider _sp;
+    private readonly TestUser _user = new();
+
+    public SalesFlowTests()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
+        services.AddSingleton(new StoreOptions { AllowNegativeStock = false });
+        services.AddSingleton<ICurrentUser>(_user);
+        services.AddApplication();
+        services.AddInfrastructure(ConnectionString);
+        _sp = services.BuildServiceProvider();
+    }
+
+    public async Task InitializeAsync()
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<HardwareHubDbContext>();
+        await db.Database.EnsureDeletedAsync();
+        await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+    }
+
+    public Task DisposeAsync() => _sp.DisposeAsync().AsTask();
+
+    private async Task<T> Send<T>(ICommand<T> command)
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IDispatcher>().SendAsync(command);
+    }
+
+    private async Task<T> Query<T>(IQuery<T> query)
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(query);
+    }
+
+    private async Task<T> Db<T>(Func<HardwareHubDbContext, Task<T>> read)
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        return await read(scope.ServiceProvider.GetRequiredService<HardwareHubDbContext>());
+    }
+
+    [Fact]
+    public async Task Purchase_sell_on_credit_collect_debt_and_close_shift()
+    {
+        // Tài khoản chủ
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+
+        // Hàng: thép phi 10, gốc kg, 1 cây = 7,21 kg
+        var productId = await Send(new CreateProductCommand("TC10-HP", "Thép cây phi 10 Hòa Phát", "kg",
+            [new UnitInput("cây", 7.21m)],
+            [new PriceInput("kg", PriceTier.Retail, 16_000), new PriceInput("cây", PriceTier.Retail, 115_000), new PriceInput("cây", PriceTier.Worker, 110_000)],
+            ["8930000000010"], Aliases: "phi 10"));
+
+        var found = await Query(new SearchProductsQuery("thep phi 10"));
+        var product = found.ShouldHaveSingleItem();
+        var bar = product.Units.Single(u => u.Name == "cây");
+        bar.RetailPrice.ShouldBe(115_000);
+        (await Query(new SearchProductsQuery("8930000000010"))).ShouldHaveSingleItem();
+
+        // NCC và thợ (giá Thợ, hạn mức 5 triệu)
+        var supplierId = await Db(async db =>
+        {
+            var s = Supplier.Create("NCC01", "Đại lý thép Minh Phát");
+            db.Suppliers.Add(s);
+            await db.SaveChangesAsync();
+            return s.Id;
+        });
+        var workerId = await Db(async db =>
+        {
+            var c = Customer.Create("TH01", "Anh Tư hồ", PriceTier.Worker, "0909000111");
+            c.SetCreditTerms(new Money(5_000_000), 30);
+            db.Customers.Add(c);
+            await db.SaveChangesAsync();
+            return c.Id;
+        });
+
+        // Mở ca
+        await Send(new OpenShiftCommand(500_000));
+
+        // Nhập 1 tấn (dùng đơn vị gốc kg), giá 14.000/kg, phí xe 200.000, trả ngay 4 triệu tiền mặt
+        var receipt = await Send(new ReceiveGoodsCommand(supplierId,
+            [new ReceiveLine(productId, product.Units.Single(u => u.IsBase).Id, 1000, 14_000)],
+            FreightCost: 200_000, PaidAmount: 4_000_000, PaymentMethod: PaymentMethod.Cash));
+        receipt.Number.ShouldBe($"PN-{DateTime.Now.Year}-0001");
+        receipt.Payable.ShouldBe(10_200_000);
+
+        // Bán 10 cây cho thợ: giá Thợ 110.000 → 1.100.000, trả 300.000, nợ 800.000
+        var sale = await Send(new CheckoutSaleCommand(workerId,
+            [new CheckoutLine(productId, bar.Id, 10)],
+            [new CheckoutPayment(PaymentMethod.Cash, 300_000)]));
+        sale.Total.ShouldBe(1_100_000);
+        sale.Debt.ShouldBe(800_000);
+
+        var stock = await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId));
+        stock.OnHand.Value.ShouldBe(1000m - 72.1m);
+        stock.AverageCost.ShouldBe(14_200m); // (14.000.000 + 200.000) / 1000
+
+        // Khách lẻ mua 1 cây, trả đủ
+        var retail = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, bar.Id, 1)],
+            [new CheckoutPayment(PaymentMethod.BankTransfer, 115_000)]));
+        retail.Number.ShouldBe($"HD-{DateTime.Now.Year}-0002");
+
+        // Khách lẻ không được nợ
+        await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(null,
+            [new CheckoutLine(productId, bar.Id, 1)], [])));
+
+        // Thu nợ 500.000
+        var collected = await Send(new CollectCustomerDebtCommand(workerId, 500_000, PaymentMethod.Cash));
+        collected.Allocations.ShouldHaveSingleItem().Amount.ShouldBe(500_000);
+        var outstanding = await Db(db => db.DebtItems.Where(d => d.PartyId == workerId).ToListAsync());
+        outstanding.Single().Outstanding.ShouldBe(new Money(300_000));
+
+        // Chi vặt và chốt ca: 500k + 300k (bán) + 500k (thu nợ) − 4tr (trả NCC) − 50k = −2.750.000 lý thuyết
+        await Send(new RecordExpenseCommand(50_000, "Tiền xăng"));
+        var shift = await Query(new GetCurrentShiftQuery());
+        shift!.ExpectedCash.ShouldBe(500_000 + 300_000 + 500_000 - 4_000_000 - 50_000);
+        shift.BankTransfer.ShouldBe(115_000);
+    }
+
+    [Fact]
+    public async Task Selling_more_than_stock_is_rejected_when_negative_stock_disabled()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("CO21", "Co PVC 21 Bình Minh", "cái", [],
+            [new PriceInput("cái", PriceTier.Retail, 3_000)], []));
+        var unitId = (await Query(new SearchProductsQuery("co 21"))).Single().Units.Single().Id;
+        await Send(new OpenShiftCommand(0));
+
+        await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(null,
+            [new CheckoutLine(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 15_000)])));
+
+        // Transaction rollback: không có hóa đơn và không cấp số hóa đơn
+        (await Db(db => db.SalesInvoices.CountAsync())).ShouldBe(0);
+        (await Db(db => db.DocumentSequences.CountAsync())).ShouldBe(0);
+    }
+
+    private sealed class TestUser : ICurrentUser
+    {
+        private SignedInUser? _user;
+        public void SignIn(SignedInUser user) => _user = user;
+        public Guid UserId => _user?.Id ?? Guid.Empty;
+        public string DisplayName => _user?.DisplayName ?? "test";
+        public Role Roles => _user?.Roles ?? Role.None;
+        public decimal MaxDiscountPercent => _user?.MaxDiscountPercent ?? 0;
+        public bool IsAuthenticated => _user is not null;
+    }
+}
