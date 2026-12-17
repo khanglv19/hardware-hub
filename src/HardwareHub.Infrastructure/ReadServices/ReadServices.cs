@@ -84,4 +84,9 @@ internal sealed class CreditReadService(HardwareHubDbContext db) : ICreditReadSe
         var debt = open.Aggregate(Money.Zero, (s, d) => s + d.Outstanding);
         return new CreditCheck(customer.CanBuyOnCredit, customer.CreditLimit, debt, open.Any(d => d.IsOverdue(today)), approvedBy);
     }
+
+    public async Task<DateTime?> GetOldestOpenDebtDateAsync(Guid customerId, CancellationToken ct) =>
+        await db.DebtItems.AsNoTracking()
+            .Where(d => d.PartyType == PartyType.Customer && d.PartyId == customerId && !d.IsVoided && d.OriginalAmount != d.SettledAmount)
+            .OrderBy(d => d.IncurredAt).Select(d => (DateTime?)d.IncurredAt).FirstOrDefaultAsync(ct);
 }

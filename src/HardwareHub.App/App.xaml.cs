@@ -22,6 +22,9 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     public static IServiceProvider Services => ((App)Current)._host.Services;
 
+    public XamlRoot? MainXamlRoot => _window?.Content?.XamlRoot;
+    public Window? MainWindow => _window;
+
     public App()
     {
         InitializeComponent();
@@ -41,6 +44,9 @@ public partial class App : Microsoft.UI.Xaml.Application
             {
                 var store = ctx.Configuration.GetSection(StoreOptions.Section).Get<StoreOptions>() ?? new StoreOptions();
                 services.AddSingleton(store);
+                services.AddSingleton(ctx.Configuration.GetSection(PrintingOptions.Section).Get<PrintingOptions>() ?? new PrintingOptions());
+                services.AddSingleton<PrintService>();
+                services.AddSingleton<IDialogService, DialogService>();
 
                 services.AddApplication();
                 services.AddInfrastructure(ctx.Configuration.GetConnectionString("HardwareHub")
@@ -52,6 +58,9 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<INavigationService, NavigationService>();
 
                 services.AddTransient<LoginViewModel>();
+                services.AddSingleton<PosViewModel>();
+                services.AddTransient<CustomersViewModel>();
+                services.AddTransient<SuppliersViewModel>();
                 services.AddTransient<ProductsViewModel>();
                 services.AddTransient<ShiftViewModel>();
             })

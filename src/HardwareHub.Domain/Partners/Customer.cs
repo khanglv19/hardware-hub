@@ -82,6 +82,8 @@ public sealed class Customer : AggregateRoot
         IsActive = false;
     }
 
+    public void Reactivate() => IsActive = true;
+
     private void RefreshSearchKey() => SearchKey = TextNormalizer.ToSearchKey(Code, Name, Phone);
 }
 

@@ -10,6 +10,7 @@
             <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
             <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
             <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
+            <NavigationViewItem Content="Nhà cung cấp" Tag="Suppliers" Icon="Globe" />
             <NavigationViewItem Content="Công nợ" Tag="Debts" Icon="Contact" />
             <NavigationViewItem Content="Ca làm việc" Tag="Shift" Icon="Clock" />
             <NavigationViewItem Content="Báo cáo" Tag="Reports" Icon="ViewAll" />

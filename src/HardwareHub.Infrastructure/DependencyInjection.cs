@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Catalog;
+using HardwareHub.Application.Partners;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Partners;
@@ -33,14 +34,18 @@ public static class DependencyInjection
         services.AddScoped<IRepository<SalesInvoice>, Repository<SalesInvoice>>();
         services.AddScoped<IRepository<PurchaseReceipt>, Repository<PurchaseReceipt>>();
         services.AddScoped<IRepository<PriceEntry>, Repository<PriceEntry>>();
-        services.AddScoped<IRepository<Supplier>, Repository<Supplier>>();
+        services.AddScoped<ISupplierRepository, SupplierRepository>();
+        services.AddScoped<IRepository<Supplier>>(sp => sp.GetRequiredService<ISupplierRepository>());
 
         services.AddScoped<IProductReadService, ProductReadService>();
         services.AddScoped<IPricingReadService, PricingReadService>();
         services.AddScoped<ICreditReadService, CreditReadService>();
+        services.AddScoped<IPartnerReadService, PartnerReadService>();
+        services.AddScoped<ISalesReadService, SalesReadService>();
 
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.AddSingleton<IClock, VietnamClock>();
+        services.AddSingleton<Application.Documents.IDocumentRenderer, Documents.DocumentRenderer>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         return services;
     }

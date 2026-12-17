@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using HardwareHub.App.Services;
 using HardwareHub.Application.Abstractions;
+using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Domain.Common;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HardwareHub.App.ViewModels;
 
@@ -11,18 +14,38 @@ public abstract partial class ViewModelBase : ObservableObject
     [ObservableProperty] public partial string? ErrorMessage { get; set; }
     [ObservableProperty] public partial string? InfoMessage { get; set; }
 
-    protected async Task RunAsync(Func<Task> action)
+    protected static IDialogService Dialogs => App.Services.GetRequiredService<IDialogService>();
+
+    protected Task RunAsync(Func<Task> action) => RunWithApprovalAsync(_ => action());
+
+    /// <summary>
+    /// Chạy thao tác; nếu Application báo cần chủ duyệt thì hỏi tài khoản chủ và chạy lại với thông tin duyệt.
+    /// </summary>
+    protected async Task RunWithApprovalAsync(Func<ApprovalCredentials?, Task> action)
     {
         ErrorMessage = null;
         InfoMessage = null;
         IsBusy = true;
         try
         {
-            await action();
+            try
+            {
+                await action(null);
+            }
+            catch (ApprovalRequiredException ex)
+            {
+                var credentials = await Dialogs.AskApprovalAsync(ex.Message);
+                if (credentials is null) { ErrorMessage = ex.Message; return; }
+                await action(credentials);
+            }
         }
-        catch (Exception ex) when (ex is DomainException or ValidationException or ForbiddenException or NotFoundException)
+        catch (Exception ex) when (ex is DomainException or ValidationException or ForbiddenException or NotFoundException or ApprovalRequiredException)
         {
             ErrorMessage = ex.Message;
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            ErrorMessage = "Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.";
         }
         catch (Exception ex)
         {

@@ -1,0 +1,349 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HardwareHub.App.Helpers;
+using HardwareHub.App.Services;
+using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Catalog;
+using HardwareHub.Application.Documents;
+using HardwareHub.Application.Partners;
+using HardwareHub.Application.Sales;
+using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Pricing;
+
+namespace HardwareHub.App.ViewModels;
+
+/// <summary>Một dòng trong giỏ hàng tại quầy.</summary>
+public sealed partial class CartLineViewModel : ObservableObject
+{
+    private readonly PosViewModel _owner;
+    private readonly Dictionary<Guid, SalePrice> _prices = [];
+
+    public CartLineViewModel(PosViewModel owner, ProductSearchItem product, ProductUnitDto unit, decimal quantity)
+    {
+        _owner = owner;
+        Product = product;
+        Units = product.Units;
+        SelectedUnit = unit;
+        Quantity = (double)quantity;
+    }
+
+    public ProductSearchItem Product { get; }
+    public IReadOnlyList<ProductUnitDto> Units { get; }
+
+    [ObservableProperty] public partial ProductUnitDto SelectedUnit { get; set; }
+    [ObservableProperty] public partial double Quantity { get; set; }
+    [ObservableProperty] public partial double UnitPrice { get; set; }
+    [ObservableProperty] public partial double Discount { get; set; }
+    [ObservableProperty] public partial bool IsManualPrice { get; set; }
+    [ObservableProperty] public partial string PriceSourceText { get; set; } = "";
+
+    public long Amount => Money.FromDecimal((decimal)Quantity * (long)UnitPrice).Amount - (long)Discount;
+    public string AmountText => Format.Money(Amount);
+    public string BaseQuantityText => SelectedUnit.IsBase ? "" : $"= {Format.Quantity((decimal)Quantity * SelectedUnit.Factor)} {Product.BaseUnit}";
+
+    internal void SetPrices(IReadOnlyDictionary<Guid, SalePrice> prices)
+    {
+        foreach (var u in Units) if (prices.TryGetValue(u.Id, out var p)) _prices[u.Id] = p;
+        if (!IsManualPrice) ApplyPrice();
+    }
+
+    private bool _applying;
+
+    private void ApplyPrice()
+    {
+        _applying = true;
+        if (_prices.TryGetValue(SelectedUnit.Id, out var p))
+        {
+            UnitPrice = p.Price;
+            PriceSourceText = p.Source switch { PriceSource.Customer => "giá riêng", PriceSource.Tier => "giá nhóm", _ => "giá lẻ" };
+        }
+        else
+        {
+            UnitPrice = 0;
+            PriceSourceText = "chưa có giá";
+        }
+        _applying = false;
+    }
+
+    partial void OnSelectedUnitChanged(ProductUnitDto value) { IsManualPrice = false; ApplyPrice(); Changed(); }
+    partial void OnQuantityChanged(double value) => Changed();
+    partial void OnDiscountChanged(double value) => Changed();
+
+    partial void OnUnitPriceChanged(double value)
+    {
+        if (!_applying) { IsManualPrice = true; PriceSourceText = "sửa tay"; }
+        Changed();
+    }
+
+    private void Changed()
+    {
+        OnPropertyChanged(nameof(Amount));
+        OnPropertyChanged(nameof(AmountText));
+        OnPropertyChanged(nameof(BaseQuantityText));
+        _owner.Recalculate();
+    }
+
+    internal CheckoutLine ToCheckoutLine() => new(Product.Id, SelectedUnit.Id, (decimal)Quantity,
+        IsManualPrice ? (long)UnitPrice : null, (long)Discount);
+}
+
+/// <summary>Đơn đang giữ tạm (khách đi lấy thêm tiền, phục vụ nhiều khách cùng lúc).</summary>
+public sealed record HeldOrder(string Label, CustomerDto? Customer, IReadOnlyList<CartLineViewModel> Lines, double OrderDiscount, string? Note);
+
+public sealed partial class PosViewModel(IUseCases useCases, PrintService printer, PrintingOptions printing, StoreOptions store) : ViewModelBase
+{
+    private CancellationTokenSource? _productSearchCts;
+
+    public ObservableCollection<CartLineViewModel> Lines { get; } = [];
+    public ObservableCollection<ProductSearchItem> ProductSuggestions { get; } = [];
+    public ObservableCollection<CustomerDto> CustomerSuggestions { get; } = [];
+    public ObservableCollection<CustomerProjectDto> Projects { get; } = [];
+    public ObservableCollection<HeldOrder> HeldOrders { get; } = [];
+
+    [ObservableProperty] public partial string ProductSearchText { get; set; } = "";
+    [ObservableProperty] public partial string CustomerSearchText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CustomerTitle), nameof(IsRegisteredCustomer))]
+    public partial CustomerDto? Customer { get; set; }
+
+    [ObservableProperty] public partial CustomerCreditDto? Credit { get; set; }
+    [ObservableProperty] public partial CustomerProjectDto? SelectedProject { get; set; }
+    [ObservableProperty] public partial string ReceiverName { get; set; } = "";
+    [ObservableProperty] public partial double OrderDiscount { get; set; }
+    [ObservableProperty] public partial bool RoundDown { get; set; }
+    [ObservableProperty] public partial double CashReceived { get; set; }
+    [ObservableProperty] public partial double BankTransfer { get; set; }
+    [ObservableProperty] public partial string Note { get; set; } = "";
+    [ObservableProperty] public partial bool PrintAfterCheckout { get; set; } = true;
+    [ObservableProperty] public partial PaperSize Paper { get; set; } = printing.DefaultInvoicePaper;
+    [ObservableProperty] public partial CheckoutResult? LastResult { get; set; }
+
+    [ObservableProperty] public partial long Subtotal { get; set; }
+    [ObservableProperty] public partial long RoundingAmount { get; set; }
+    [ObservableProperty] public partial long Total { get; set; }
+    [ObservableProperty] public partial long Change { get; set; }
+    [ObservableProperty] public partial long DebtAmount { get; set; }
+
+    public bool PrintA5
+    {
+        get => Paper == PaperSize.A5;
+        set { Paper = value ? PaperSize.A5 : PaperSize.K80; OnPropertyChanged(); }
+    }
+
+    public string CustomerTitle => Customer is null || Customer.IsWalkIn ? "Khách lẻ" : $"{Customer.Name} ({Customer.Code})";
+    public bool IsRegisteredCustomer => Customer is { IsWalkIn: false };
+    public bool HasLastResult => LastResult is not null;
+
+    partial void OnLastResultChanged(CheckoutResult? value) => OnPropertyChanged(nameof(HasLastResult));
+    partial void OnOrderDiscountChanged(double value) => Recalculate();
+    partial void OnRoundDownChanged(bool value) => Recalculate();
+    partial void OnCashReceivedChanged(double value) => Recalculate();
+    partial void OnBankTransferChanged(double value) => Recalculate();
+
+    internal void Recalculate()
+    {
+        Subtotal = Lines.Sum(l => l.Amount);
+        var afterDiscount = Subtotal - (long)OrderDiscount;
+        RoundingAmount = RoundDown ? afterDiscount % store.RoundingUnit : 0;
+        Total = Math.Max(0, afterDiscount - RoundingAmount);
+        var paid = (long)CashReceived + (long)BankTransfer;
+        Change = Math.Max(0, paid - Total);
+        DebtAmount = Math.Max(0, Total - paid);
+    }
+
+    // ---------- Tìm và thêm hàng ----------
+
+    partial void OnProductSearchTextChanged(string value)
+    {
+        _productSearchCts?.Cancel();
+        if (string.IsNullOrWhiteSpace(value)) { ProductSuggestions.Clear(); return; }
+        _productSearchCts = new CancellationTokenSource();
+        var token = _productSearchCts.Token;
+        _ = Task.Delay(200, token).ContinueWith(async _ =>
+        {
+            var items = await useCases.QueryAsync(new SearchProductsQuery(value, Take: 15), token);
+            if (token.IsCancellationRequested) return;
+            ProductSuggestions.Clear();
+            foreach (var i in items) ProductSuggestions.Add(i);
+        }, token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.FromCurrentSynchronizationContext()).Unwrap();
+    }
+
+    /// <summary>Enter trong ô tìm: quét mã vạch hoặc chọn kết quả đầu tiên. Cho phép gõ "5*tc10" để thêm 5 cái.</summary>
+    [RelayCommand]
+    private Task SubmitProductSearchAsync(ProductSearchItem? chosen) => RunAsync(async () =>
+    {
+        var text = ProductSearchText.Trim();
+        decimal qty = 1;
+        var star = text.IndexOf('*');
+        if (star > 0 && decimal.TryParse(text[..star], out var q)) { qty = q; text = text[(star + 1)..]; }
+
+        var product = chosen ?? (await useCases.QueryAsync(new SearchProductsQuery(text, Take: 2))).FirstOrDefault();
+        if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
+        await AddProductAsync(product, qty);
+        ProductSearchText = "";
+        ProductSuggestions.Clear();
+    });
+
+    public async Task AddProductAsync(ProductSearchItem product, decimal quantity = 1)
+    {
+        // Mặc định bán theo đơn vị nhỏ nhất có giá, thường là đơn vị gốc hoặc "cây".
+        var unit = product.Units.FirstOrDefault(u => u.RetailPrice is not null) ?? product.Units[0];
+        var existing = Lines.FirstOrDefault(l => l.Product.Id == product.Id && l.SelectedUnit.Id == unit.Id);
+        if (existing is not null) { existing.Quantity += (double)quantity; return; }
+
+        var line = new CartLineViewModel(this, product, unit, quantity);
+        Lines.Add(line);
+        line.SetPrices(await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, product.Units.Select(u => u.Id).ToList())));
+        Recalculate();
+    }
+
+    [RelayCommand]
+    private void RemoveLine(CartLineViewModel line)
+    {
+        Lines.Remove(line);
+        Recalculate();
+    }
+
+    // ---------- Khách hàng ----------
+
+    private Guid? CustomerIdOrNull => Customer is { IsWalkIn: false } c ? c.Id : null;
+
+    [RelayCommand]
+    private Task SearchCustomersAsync() => RunAsync(async () =>
+    {
+        var list = await useCases.QueryAsync(new SearchCustomersQuery(CustomerSearchText, Take: 15));
+        CustomerSuggestions.Clear();
+        foreach (var c in list) CustomerSuggestions.Add(c);
+    });
+
+    [RelayCommand]
+    private Task SelectCustomerAsync(CustomerDto? customer) => RunAsync(async () =>
+    {
+        Customer = customer;
+        CustomerSearchText = "";
+        CustomerSuggestions.Clear();
+        Projects.Clear();
+        SelectedProject = null;
+        Credit = null;
+
+        if (customer is { IsWalkIn: false })
+        {
+            Credit = await useCases.QueryAsync(new GetCustomerCreditQuery(customer.Id));
+            foreach (var p in await useCases.QueryAsync(new GetCustomerProjectsQuery(customer.Id))) Projects.Add(p);
+        }
+
+        // Đổi khách → tính lại giá theo nhóm/giá riêng của khách mới.
+        var unitIds = Lines.SelectMany(l => l.Units.Select(u => u.Id)).Distinct().ToList();
+        if (unitIds.Count > 0)
+        {
+            var prices = await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, unitIds));
+            foreach (var l in Lines) l.SetPrices(prices);
+        }
+        Recalculate();
+    });
+
+    // ---------- Thanh toán ----------
+
+    [RelayCommand]
+    private void PayAllCash()
+    {
+        BankTransfer = 0;
+        CashReceived = Total;
+    }
+
+    [RelayCommand]
+    private void PayAllTransfer()
+    {
+        CashReceived = 0;
+        BankTransfer = Total;
+    }
+
+    [RelayCommand]
+    private Task CheckoutAsync() => RunWithApprovalAsync(async approval =>
+    {
+        if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
+
+        // Tiền thối không ghi vào thanh toán: tiền mặt ghi nhận = phần còn lại sau chuyển khoản.
+        var bank = Math.Min((long)BankTransfer, Total);
+        var cash = Math.Min((long)CashReceived, Total - bank);
+        var payments = new List<CheckoutPayment>();
+        if (cash > 0) payments.Add(new CheckoutPayment(PaymentMethod.Cash, cash));
+        if (bank > 0) payments.Add(new CheckoutPayment(PaymentMethod.BankTransfer, bank));
+
+        var result = await useCases.SendAsync(new CheckoutSaleCommand(
+            CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(), payments,
+            (long)OrderDiscount, RoundDown, SelectedProject?.Id,
+            string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName, approval,
+            string.IsNullOrWhiteSpace(Note) ? null : Note));
+
+        LastResult = result;
+        var change = Change;
+        ResetOrder();
+        InfoMessage = $"Đã lưu {result.Number}: {Format.Money(result.Total)}" +
+                      (change > 0 ? $", thối {Format.Money(change)}" : "") +
+                      (result.Debt > 0 ? $", ghi nợ {Format.Money(result.Debt)}" : "") + ".";
+
+        if (PrintAfterCheckout)
+        {
+            try { await printer.PrintInvoiceAsync(result.InvoiceId, Paper); }
+            catch (Exception ex) { ErrorMessage = "Đã lưu hóa đơn nhưng in lỗi: " + ex.Message; }
+        }
+    });
+
+    [RelayCommand]
+    private Task ReprintLastAsync() => RunAsync(async () =>
+    {
+        if (LastResult is { } r) await printer.PrintInvoiceAsync(r.InvoiceId, Paper);
+    });
+
+    [RelayCommand]
+    private Task SaveLastPdfAsync() => RunAsync(async () =>
+    {
+        if (LastResult is { } r) InfoMessage = "Đã lưu PDF: " + await printer.SaveInvoicePdfAsync(r.InvoiceId, PaperSize.A5);
+    });
+
+    // ---------- Đơn mới / giữ đơn ----------
+
+    [RelayCommand]
+    private void NewOrder() => ResetOrder();
+
+    [RelayCommand]
+    private void HoldOrder()
+    {
+        if (Lines.Count == 0) return;
+        var label = $"{DateTime.Now:HH:mm} · {CustomerTitle} · {Format.Money(Total)}";
+        HeldOrders.Add(new HeldOrder(label, Customer, Lines.ToList(), OrderDiscount, Note));
+        ResetOrder();
+        InfoMessage = "Đã giữ đơn tạm.";
+    }
+
+    [RelayCommand]
+    private async Task ResumeOrderAsync(HeldOrder order)
+    {
+        if (Lines.Count > 0) HoldOrder();
+        HeldOrders.Remove(order);
+        await SelectCustomerAsync(order.Customer);
+        foreach (var l in order.Lines) Lines.Add(l);
+        OrderDiscount = order.OrderDiscount;
+        Note = order.Note ?? "";
+        Recalculate();
+    }
+
+    private void ResetOrder()
+    {
+        Lines.Clear();
+        Customer = null;
+        Credit = null;
+        Projects.Clear();
+        SelectedProject = null;
+        ReceiverName = "";
+        OrderDiscount = 0;
+        RoundDown = false;
+        CashReceived = 0;
+        BankTransfer = 0;
+        Note = "";
+        Recalculate();
+    }
+}

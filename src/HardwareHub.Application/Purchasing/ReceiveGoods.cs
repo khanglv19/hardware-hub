@@ -36,7 +36,7 @@ public sealed record ReceiveGoodsCommand(
 public sealed record ReceiveGoodsResult(Guid ReceiptId, string Number, long Total, long Payable);
 
 internal sealed class ReceiveGoodsHandler(
-    IRepository<Supplier> suppliers,
+    ISupplierRepository suppliers,
     IProductRepository products,
     IRepository<PurchaseReceipt> receipts,
     IDocumentNumberGenerator numbers,

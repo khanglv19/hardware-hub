@@ -24,6 +24,12 @@ public interface IProductRepository : IRepository<Product>
 public interface ICustomerRepository : IRepository<Customer>
 {
     Task<Customer> GetWalkInAsync(CancellationToken ct);
+    Task<bool> CodeExistsAsync(string code, CancellationToken ct);
+}
+
+public interface ISupplierRepository : IRepository<Supplier>
+{
+    Task<bool> CodeExistsAsync(string code, CancellationToken ct);
 }
 
 public interface IUserRepository : IRepository<User>

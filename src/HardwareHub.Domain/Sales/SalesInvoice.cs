@@ -155,7 +155,8 @@ public sealed class SalesInvoice : AggregateRoot
         CancelledAt = now;
 
         if (wasCompleted)
-            Raise(new SaleCancelled(Id, Number!, CustomerId, now, DebtAmount,
+            Raise(new SaleCancelled(Id, Number!, CustomerId, ShiftId, now, DebtAmount,
+                _payments.Select(p => new PaymentInput(p.Method, p.Amount)).ToList(),
                 _lines.Select(l => new SoldItem(l.ProductId, l.BaseQuantity)).ToList()));
     }
 
@@ -189,6 +190,8 @@ public sealed record SaleCancelled(
     Guid InvoiceId,
     string InvoiceNumber,
     Guid CustomerId,
+    Guid? ShiftId,
     DateTime OccurredAt,
     Money DebtAmount,
+    IReadOnlyList<PaymentInput> Payments,
     IReadOnlyList<SoldItem> Items) : IDomainEvent;

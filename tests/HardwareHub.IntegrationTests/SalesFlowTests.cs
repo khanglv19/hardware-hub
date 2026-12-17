@@ -7,7 +7,9 @@ using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Cash;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Debts;
+using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
+using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
@@ -162,6 +164,54 @@ public sealed class SalesFlowTests : IAsyncLifetime
         // Transaction rollback: không có hóa đơn và không cấp số hóa đơn
         (await Db(db => db.SalesInvoices.CountAsync())).ShouldBe(0);
         (await Db(db => db.DocumentSequences.CountAsync())).ShouldBe(0);
+    }
+
+
+    [Fact]
+    public async Task Invoice_shows_previous_debt_and_cancel_reverses_stock_debt_and_cash()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("ONG21", "Ống PVC 21", "cây", [],
+            [new PriceInput("cây", PriceTier.Retail, 20_000), new PriceInput("cây", PriceTier.Contractor, 18_000)], []));
+        var unitId = (await Query(new SearchProductsQuery("ong 21"))).Single().Units.Single().Id;
+
+        // Khách mới tự cấp mã KH0001, KH0002
+        var c1 = await Send(new SaveCustomerCommand(null, null, "Cty Xây dựng An Phú", "0281234567", null, PriceTier.Contractor, 10_000_000, 45, null));
+        var c2 = await Send(new SaveCustomerCommand(null, null, "Chú Năm", null, null, PriceTier.Retail, 0, null, null));
+        (await Query(new GetCustomerQuery(c1)))!.Code.ShouldBe("KH0001");
+        (await Query(new GetCustomerQuery(c2)))!.Code.ShouldBe("KH0002");
+        (await Query(new GetSalePricesQuery(c1, [unitId])))[unitId].Price.ShouldBe(18_000);
+
+        await Send(new OpenShiftCommand(0));
+        await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Bình Minh", null, null, null)),
+            [new ReceiveLine(productId, unitId, 100, 15_000)], PaidAmount: 0));
+
+        // Hai hóa đơn nợ: 10 cây (180k nợ hết), rồi 5 cây trả 40k (nợ 50k)
+        var first = await Send(new CheckoutSaleCommand(c1, [new CheckoutLine(productId, unitId, 10)], []));
+        var second = await Send(new CheckoutSaleCommand(c1, [new CheckoutLine(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 40_000)]));
+
+        var detail = (await Query(new GetInvoiceQuery(second.InvoiceId)))!;
+        detail.Total.ShouldBe(90_000);
+        detail.Debt.ShouldBe(50_000);
+        detail.PreviousDebt.ShouldBe(180_000);
+        detail.TotalDebtAfter.ShouldBe(230_000);
+        (await Query(new GetCustomerCreditQuery(c1))).Remaining.ShouldBe(10_000_000 - 230_000);
+
+        // In được ra PDF và ảnh K80
+        await using (var scope = _sp.CreateAsyncScope())
+        {
+            var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
+            renderer.RenderPdf(new InvoicePrint(detail), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+            renderer.RenderImages(new InvoicePrint(detail), PaperSize.K80, 203).ShouldNotBeEmpty();
+        }
+
+        // Hủy hóa đơn thứ hai: trả lại kho, xóa nợ, hoàn tiền trong ca
+        await Send(new CancelInvoiceCommand(second.InvoiceId, "Khách đổi ý"));
+        (await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId))).OnHand.Value.ShouldBe(90m);
+        (await Query(new GetCustomerCreditQuery(c1))).CurrentDebt.ShouldBe(180_000);
+        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(0);
+        (await Query(new GetInvoiceQuery(second.InvoiceId)))!.Status.ShouldBe(HardwareHub.Domain.Sales.SalesInvoiceStatus.Cancelled);
     }
 
     private sealed class TestUser : ICurrentUser

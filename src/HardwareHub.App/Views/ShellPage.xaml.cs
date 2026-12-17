@@ -8,8 +8,11 @@ public sealed partial class ShellPage : Page
 {
     private static readonly Dictionary<string, Type> Pages = new()
     {
+        ["Pos"] = typeof(PosPage),
         ["Products"] = typeof(ProductsPage),
         ["Shift"] = typeof(ShiftPage),
+        ["Customers"] = typeof(CustomersPage),
+        ["Suppliers"] = typeof(SuppliersPage),
     };
 
     private readonly INavigationService _navigation = App.Services.GetRequiredService<INavigationService>();
@@ -19,7 +22,7 @@ public sealed partial class ShellPage : Page
         InitializeComponent();
         _navigation.Attach(ContentFrame);
         UserText.Text = App.Services.GetRequiredService<UserSession>().DisplayName;
-        Nav.SelectedItem = Nav.MenuItems[5]; // Mở ca trước khi bán
+        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "Shift"); // Mở ca trước khi bán
     }
 
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

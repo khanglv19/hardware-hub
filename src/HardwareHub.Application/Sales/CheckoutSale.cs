@@ -80,9 +80,15 @@ internal sealed class CheckoutSaleHandler(
 
         var payments = cmd.Payments.Select(p => new PaymentInput(p.Method, new Money(p.Amount))).ToList();
         var creditApprover = approver?.Can(Permission.ApproveOverCreditLimit) == true ? approver.Id : (Guid?)null;
+        if (creditApprover is null && user.Can(Permission.ApproveOverCreditLimit)) creditApprover = user.UserId;
         var creditCheck = customer.IsWalkIn
             ? CreditCheck.WalkIn
             : await credit.GetCreditCheckAsync(customer, DateOnly.FromDateTime(now), creditApprover, ct);
+
+        var paidTotal = new Money(Math.Min(payments.Sum(p => p.Amount.Amount), invoice.Total.Amount));
+        var (violation, message) = creditCheck.Evaluate(invoice.Total - paidTotal);
+        if (violation is CreditViolation.OverLimit or CreditViolation.OverdueDebt && creditCheck.ApprovedBy is null)
+            throw new ApprovalRequiredException(message);
 
         if (!customer.IsWalkIn && !user.Can(Permission.SellOnCredit) && payments.Sum(p => p.Amount.Amount) < invoice.Total.Amount)
             throw new ForbiddenException("Bạn không có quyền bán nợ.");
@@ -124,7 +130,7 @@ internal sealed class CheckoutSaleHandler(
         if (percent <= 0) return;
         if (user.Can(Permission.ApproveOverLimitDiscount) || percent <= user.MaxDiscountPercent) return;
         if (approver?.Can(Permission.ApproveOverLimitDiscount) == true) return;
-        throw new ForbiddenException($"Giảm {percent:0.#}% vượt ngưỡng {user.MaxDiscountPercent:0.#}% của bạn, cần chủ cửa hàng duyệt.");
+        throw new ApprovalRequiredException($"Giảm {percent:0.#}% vượt ngưỡng {user.MaxDiscountPercent:0.#}% của bạn, cần chủ cửa hàng duyệt.");
     }
 
     private static Money? ToMoney(long? amount) => amount is { } a ? new Money(a) : null;

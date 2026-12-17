@@ -1,0 +1,25 @@
+using HardwareHub.Application.Sales;
+
+namespace HardwareHub.Application.Documents;
+
+public enum PaperSize
+{
+    K80 = 1, // Máy in nhiệt 80 mm
+    A5 = 2,
+    A4 = 3,
+}
+
+/// <summary>
+/// Dựng chứng từ in (hóa đơn, báo giá, sao kê) thành PDF để gửi Zalo, hoặc thành ảnh để in thẳng ra máy in.
+/// Một bố cục duy nhất cho cả hai đầu ra.
+/// </summary>
+public interface IDocumentRenderer
+{
+    byte[] RenderPdf(PrintableDocument document, PaperSize size);
+    IReadOnlyList<byte[]> RenderImages(PrintableDocument document, PaperSize size, int dpi);
+}
+
+/// <summary>Các loại chứng từ in được.</summary>
+public abstract record PrintableDocument;
+
+public sealed record InvoicePrint(InvoiceDetailDto Invoice) : PrintableDocument;

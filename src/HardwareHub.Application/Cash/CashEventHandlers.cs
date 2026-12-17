@@ -45,3 +45,18 @@ internal sealed class RecordPurchasePaymentInShift(IShiftRepository shifts, ICur
         shift?.Record(CashDirection.Out, CashCategory.SupplierPayment, method, e.PaidAmount, e.OccurredAt, null, e.ReceiptNumber);
     }
 }
+
+/// <summary>Hủy hóa đơn: hoàn lại tiền khách đã trả, ghi khoản chi vào ca của hóa đơn (nếu còn mở) hoặc ca đang mở của người hủy.</summary>
+internal sealed class RefundPaymentsOnSaleCancelled(IShiftRepository shifts, ICurrentUser user) : IDomainEventHandler<SaleCancelled>
+{
+    public async Task HandleAsync(SaleCancelled e, CancellationToken ct)
+    {
+        if (e.Payments.Count == 0) return;
+        var shift = e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
+        if (shift is not { Status: ShiftStatus.Open }) shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
+        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản hoàn tiền khi hủy hóa đơn.");
+
+        foreach (var p in e.Payments)
+            shift.Record(CashDirection.Out, CashCategory.SaleRefund, p.Method, p.Amount, e.OccurredAt, "Hoàn tiền hủy hóa đơn", e.InvoiceNumber);
+    }
+}

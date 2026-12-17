@@ -18,12 +18,26 @@ internal sealed class DocumentNumberGenerator(HardwareHubDbContext db) : IDocume
         [DocumentType.SupplierPayment] = "PC",
         [DocumentType.SalesReturn] = "TH",
         [DocumentType.StockAdjustment] = "DC",
+        [DocumentType.Quotation] = "BG",
+        [DocumentType.Delivery] = "GH",
+        [DocumentType.StockCount] = "KK",
+        [DocumentType.PurchaseReturn] = "TN",
     };
 
     public async Task<string> NextAsync(DocumentType type, DateTime at, CancellationToken ct)
     {
-        var prefix = Prefixes[type];
-        var year = at.Year;
+        var value = await NextValueAsync(Prefixes[type], at.Year, ct);
+        return $"{Prefixes[type]}-{at.Year}-{value:0000}";
+    }
+
+    public async Task<string> NextCodeAsync(string prefix, int digits, CancellationToken ct)
+    {
+        var value = await NextValueAsync(prefix, 0, ct);
+        return prefix + value.ToString(new string('0', digits));
+    }
+
+    private async Task<int> NextValueAsync(string prefix, int year, CancellationToken ct)
+    {
 
         var next = await db.Database.SqlQuery<int>($"""
             UPDATE [system].[DocumentSequences] WITH (UPDLOCK, HOLDLOCK)
@@ -44,6 +58,6 @@ internal sealed class DocumentNumberGenerator(HardwareHubDbContext db) : IDocume
                 """, ct);
             value = 1;
         }
-        return $"{prefix}-{year}-{value:0000}";
+        return value;
     }
 }

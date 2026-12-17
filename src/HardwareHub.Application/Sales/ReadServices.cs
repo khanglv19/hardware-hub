@@ -15,4 +15,5 @@ public interface IPricingReadService
 public interface ICreditReadService
 {
     Task<CreditCheck> GetCreditCheckAsync(Customer customer, DateOnly today, Guid? approvedBy, CancellationToken ct);
+    Task<DateTime?> GetOldestOpenDebtDateAsync(Guid customerId, CancellationToken ct);
 }

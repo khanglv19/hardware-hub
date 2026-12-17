@@ -37,4 +37,5 @@ public sealed class Supplier : AggregateRoot
     }
 
     public void Deactivate() => IsActive = false;
+    public void Reactivate() => IsActive = true;
 }

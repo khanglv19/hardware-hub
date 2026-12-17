@@ -37,6 +37,13 @@ internal sealed class CustomerRepository(HardwareHubDbContext db) : Repository<C
     public async Task<Customer> GetWalkInAsync(CancellationToken ct) =>
         await Db.Customers.FirstOrDefaultAsync(c => c.IsWalkIn, ct)
         ?? throw new InvalidOperationException("Chưa khởi tạo khách lẻ.");
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken ct) => Db.Customers.AnyAsync(c => c.Code == code, ct);
+}
+
+internal sealed class SupplierRepository(HardwareHubDbContext db) : Repository<Supplier>(db), ISupplierRepository
+{
+    public Task<bool> CodeExistsAsync(string code, CancellationToken ct) => Db.Suppliers.AnyAsync(s => s.Code == code, ct);
 }
 
 internal sealed class UserRepository(HardwareHubDbContext db) : Repository<User>(db), IUserRepository
