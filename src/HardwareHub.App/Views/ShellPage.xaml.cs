@@ -13,6 +13,9 @@ public sealed partial class ShellPage : Page
         ["Shift"] = typeof(ShiftPage),
         ["Customers"] = typeof(CustomersPage),
         ["Suppliers"] = typeof(SuppliersPage),
+        ["Purchasing"] = typeof(PurchasingPage),
+        ["Debts"] = typeof(DebtsPage),
+        ["Invoices"] = typeof(InvoicesPage),
     };
 
     private readonly INavigationService _navigation = App.Services.GetRequiredService<INavigationService>();
@@ -31,4 +34,8 @@ public sealed partial class ShellPage : Page
         if (Pages.TryGetValue(tag, out var page)) _navigation.Navigate(page);
         else _navigation.Navigate(typeof(PlaceholderPage), item.Content);
     }
+
+    public IReadOnlyList<string> MenuTags => Nav.MenuItems.OfType<NavigationViewItem>().Select(i => (string)i.Tag).ToList();
+
+    public void Select(string tag) => Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == tag);
 }

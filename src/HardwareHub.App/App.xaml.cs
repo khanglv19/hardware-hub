@@ -61,6 +61,9 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<PosViewModel>();
                 services.AddTransient<CustomersViewModel>();
                 services.AddTransient<SuppliersViewModel>();
+                services.AddSingleton<PurchasingViewModel>();
+                services.AddTransient<DebtsViewModel>();
+                services.AddTransient<InvoicesViewModel>();
                 services.AddTransient<ProductsViewModel>();
                 services.AddTransient<ShiftViewModel>();
             })
@@ -81,6 +84,9 @@ public partial class App : Microsoft.UI.Xaml.Application
         {
             await using var scope = Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+#if DEBUG
+            if (Environment.GetCommandLineArgs().Contains("--smoke")) { await SmokeTestAsync(); return; }
+#endif
             ((MainWindow)_window).ShowLogin();
         }
         catch (Exception ex)
@@ -89,4 +95,25 @@ public partial class App : Microsoft.UI.Xaml.Application
             ((MainWindow)_window).ShowFatal("Không kết nối được SQL Server. Kiểm tra dịch vụ SQL Server và chuỗi kết nối trong appsettings.json.\n\n" + ex.Message);
         }
     }
+
+#if DEBUG
+    /// <summary>Chỉ bản Debug: đăng nhập giả quyền chủ, mở lần lượt mọi màn hình để bắt lỗi XAML/binding lúc chạy, rồi thoát.</summary>
+    private async Task SmokeTestAsync()
+    {
+        Services.GetRequiredService<UserSession>().SignIn(new Application.Identity.SignedInUser(Guid.Empty, "smoke", "Kiểm thử", Domain.Identity.Role.Owner, 100));
+        var window = (MainWindow)_window!;
+        window.ShowLogin();
+        window.RootFrame.Navigate(typeof(Views.ShellPage));
+        await Task.Delay(1500);
+        var shell = (Views.ShellPage)window.RootFrame.Content;
+        foreach (var tag in shell.MenuTags)
+        {
+            shell.Select(tag);
+            await Task.Delay(1500);
+            Log.Information("SMOKE ok {Page}", tag);
+        }
+        Log.Information("SMOKE done");
+        Exit();
+    }
+#endif
 }

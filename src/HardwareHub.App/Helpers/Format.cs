@@ -8,9 +8,17 @@ public static class Format
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
     public static string Money(long amount) => amount.ToString("N0", Vi) + "đ";
+    public static string MoneyOrBlank(long amount) => amount == 0 ? "" : Money(amount);
     public static string MoneyOrDash(long? amount) => amount is { } a ? Money(a) : "—";
     public static string Quantity(decimal value) => value.ToString("#,0.###", Vi);
     public static string Tier(HardwareHub.Domain.Pricing.PriceTier tier) => HardwareHub.App.ViewModels.TierOption.NameOf(tier);
+    public static string InvoiceStatus(HardwareHub.Domain.Sales.SalesInvoiceStatus status) => status switch
+    {
+        HardwareHub.Domain.Sales.SalesInvoiceStatus.Completed => "Hoàn tất",
+        HardwareHub.Domain.Sales.SalesInvoiceStatus.Cancelled => "Đã hủy",
+        HardwareHub.Domain.Sales.SalesInvoiceStatus.OnHold => "Đang giữ",
+        _ => "Nháp",
+    };
     public static string Days(int? days) => days is { } d ? $"{d} ngày" : "—";
     public static string Date(System.DateTime? value) => value?.ToString("dd/MM/yyyy", Vi) ?? "";
     public static string DateTime(System.DateTime value) => value.ToString("dd/MM/yyyy HH:mm", Vi);

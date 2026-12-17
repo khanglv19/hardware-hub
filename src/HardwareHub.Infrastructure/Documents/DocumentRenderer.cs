@@ -29,6 +29,9 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
     private IDocument Build(PrintableDocument document, PaperSize size) => document switch
     {
         InvoicePrint p => Create(size, c => Invoice(c, p.Invoice, size)),
+        DebtStatementPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => Statement(c, p.Statement)),
+        DebtPaymentPrint p => Create(size, c => PaymentSlip(c, p.Payment, size)),
+        PurchasePrint p => Create(size == PaperSize.K80 ? PaperSize.A5 : size, c => Purchase(c, p.Receipt)),
         _ => throw new NotSupportedException(document.GetType().Name),
     };
 

@@ -7,6 +7,7 @@
                     OpenPaneLength="220" SelectionChanged="OnSelectionChanged">
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
+            <NavigationViewItem Content="Hóa đơn" Tag="Invoices" Icon="List" />
             <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
             <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
             <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />

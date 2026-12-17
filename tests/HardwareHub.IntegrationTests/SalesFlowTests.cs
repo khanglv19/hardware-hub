@@ -214,6 +214,52 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new GetInvoiceQuery(second.InvoiceId)))!.Status.ShouldBe(HardwareHub.Domain.Sales.SalesInvoiceStatus.Cancelled);
     }
 
+
+    [Fact]
+    public async Task Supplier_payment_statement_and_purchase_queries()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("DAY25", "Dây điện Cadivi 2.5", "m", [new UnitInput("cuộn", 100)],
+            [new PriceInput("m", PriceTier.Retail, 9_000)], []));
+        var units = (await Query(new SearchProductsQuery("cadivi"))).Single().Units;
+        var roll = units.Single(u => u.Name == "cuộn");
+        var supplierId = await Send(new SaveSupplierCommand(null, null, "Cadivi Miền Nam", null, null, null));
+        await Send(new OpenShiftCommand(1_000_000));
+
+        var r1 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 3, 650_000)], PaidAmount: 0));
+        var r2 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 2, 660_000)], PaidAmount: 320_000, PaymentMethod: PaymentMethod.Cash));
+        (await Query(new GetLastPurchaseCostQuery(roll.Id))).ShouldBe(660_000);
+        (await Query(new GetPurchaseQuery(r2.ReceiptId)))!.Payable.ShouldBe(1_000_000);
+        (await Query(new SearchPurchasesQuery(DateOnly.FromDateTime(DateTime.Now), DateOnly.FromDateTime(DateTime.Now)))).Count.ShouldBe(2);
+
+        var debtor = (await Query(new GetDebtorsQuery(HardwareHub.Domain.Debts.PartyType.Supplier))).ShouldHaveSingleItem();
+        debtor.Outstanding.ShouldBe(2_950_000);
+
+        // Trả quá số nợ bị chặn; trả 2.000.000 trừ hết phiếu 1 rồi 50.000 phiếu 2
+        await Should.ThrowAsync<DomainException>(() => Send(new PaySupplierCommand(supplierId, 3_000_000, PaymentMethod.Cash)));
+        var paid = await Send(new PaySupplierCommand(supplierId, 2_000_000, PaymentMethod.Cash));
+        paid.Number.ShouldStartWith("PC-");
+        paid.Allocations.Select(a => a.Amount).ShouldBe([1_950_000, 50_000]);
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var statement = await Query(new GetDebtStatementQuery(HardwareHub.Domain.Debts.PartyType.Supplier, supplierId, today, today));
+        statement.OpeningBalance.ShouldBe(0);
+        statement.Lines.Count.ShouldBe(3);
+        statement.ClosingBalance.ShouldBe(950_000);
+        (await Query(new GetOpenDebtItemsQuery(HardwareHub.Domain.Debts.PartyType.Supplier, supplierId))).ShouldHaveSingleItem().Outstanding.ShouldBe(950_000);
+
+        var slip = (await Query(new GetDebtPaymentQuery(paid.PaymentId)))!;
+        slip.BalanceAfter.ShouldBe(950_000);
+        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(1_000_000 - 320_000 - 2_000_000);
+
+        await using var scope = _sp.CreateAsyncScope();
+        var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
+        renderer.RenderPdf(new DebtStatementPrint(statement), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderImages(new DebtPaymentPrint(slip), PaperSize.K80, 203).ShouldNotBeEmpty();
+        renderer.RenderPdf(new PurchasePrint((await Query(new GetPurchaseQuery(r1.ReceiptId)))!), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+    }
+
     private sealed class TestUser : ICurrentUser
     {
         private SignedInUser? _user;

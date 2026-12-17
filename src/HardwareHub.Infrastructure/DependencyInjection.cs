@@ -21,7 +21,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<HardwareHubDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddDbContext<HardwareHubDbContext>(o => o.UseSqlServer(connectionString, sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DatabaseInitializer>();
 
@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<ICreditReadService, CreditReadService>();
         services.AddScoped<IPartnerReadService, PartnerReadService>();
         services.AddScoped<ISalesReadService, SalesReadService>();
+        services.AddScoped<Application.Debts.IDebtReadService, DebtReadService>();
+        services.AddScoped<Application.Purchasing.IPurchaseReadService, PurchaseReadService>();
 
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.AddSingleton<IClock, VietnamClock>();

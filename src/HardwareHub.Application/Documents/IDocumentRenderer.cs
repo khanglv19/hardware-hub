@@ -23,3 +23,9 @@ public interface IDocumentRenderer
 public abstract record PrintableDocument;
 
 public sealed record InvoicePrint(InvoiceDetailDto Invoice) : PrintableDocument;
+
+public sealed record DebtStatementPrint(Debts.DebtStatementDto Statement) : PrintableDocument;
+
+public sealed record DebtPaymentPrint(Debts.DebtPaymentDto Payment) : PrintableDocument;
+
+public sealed record PurchasePrint(Purchasing.PurchaseDetailDto Receipt) : PrintableDocument;
