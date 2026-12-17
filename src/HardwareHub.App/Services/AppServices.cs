@@ -41,6 +41,7 @@ public sealed class UserSession : ICurrentUser
     public Guid UserId => _user?.Id ?? Guid.Empty;
     public string DisplayName => _user?.DisplayName ?? "(chưa đăng nhập)";
     public Role Roles => _user?.Roles ?? Role.None;
+    public bool Can(Permission permission) => RolePermissions.Has(Roles, permission);
     public decimal MaxDiscountPercent => _user?.MaxDiscountPercent ?? 0;
     public bool IsAuthenticated => _user is not null;
 

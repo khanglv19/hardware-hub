@@ -65,6 +65,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddTransient<DebtsViewModel>();
                 services.AddTransient<InvoicesViewModel>();
                 services.AddTransient<ProductsViewModel>();
+                services.AddTransient<BulkPriceViewModel>();
                 services.AddTransient<ShiftViewModel>();
             })
             .Build();

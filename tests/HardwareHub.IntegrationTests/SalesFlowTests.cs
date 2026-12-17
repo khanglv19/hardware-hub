@@ -260,6 +260,42 @@ public sealed class SalesFlowTests : IAsyncLifetime
         renderer.RenderPdf(new PurchasePrint((await Query(new GetPurchaseQuery(r1.ReceiptId)))!), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
     }
 
+
+    [Fact]
+    public async Task Edit_product_units_prices_and_bulk_change()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var steel = await Send(new AddCategoryCommand("Thép xây dựng"));
+        var p10 = await Send(new CreateProductCommand("TC10", "Thép cây phi 10", "kg", [new UnitInput("cây", 7.21m)],
+            [new PriceInput("kg", PriceTier.Retail, 16_000), new PriceInput("cây", PriceTier.Retail, 115_000)], [], CategoryId: steel));
+        var p12 = await Send(new CreateProductCommand("TC12", "Thép cây phi 12", "kg", [], [new PriceInput("kg", PriceTier.Retail, 16_000)], [], CategoryId: steel));
+        await Send(new CreateProductCommand("CO21", "Co PVC 21", "cái", [], [new PriceInput("cái", PriceTier.Retail, 3_000)], []));
+
+        // Thêm đơn vị "bó" (10 cây), đổi tên gọi tắt, đặt giá Thợ cho cây
+        var d = (await Query(new GetProductDetailQuery(p10)))!;
+        await Send(new UpdateProductCommand(p10, d.Name, "sat 10", null, steel, null, 50, "Kho A", true, false, false,
+            [.. d.Units.Select(u => new UnitEdit(u.Id, u.Name, u.Factor)), new UnitEdit(null, "bó", 72.1m)], ["893100"]));
+        d = (await Query(new GetProductDetailQuery(p10)))!;
+        d.Units.Select(u => u.Name).ShouldBe(["kg", "cây", "bó"]);
+        (await Query(new SearchProductsQuery("sat 10"))).ShouldHaveSingleItem();
+        var bar = d.Units.Single(u => u.Name == "cây").Id;
+        var kg = d.Units.Single(u => u.IsBase).Id;
+
+        (await Send(new SetProductPricesCommand(p10, [new PriceChange(bar, PriceTier.Retail, 115_000), new PriceChange(bar, PriceTier.Worker, 110_000)], "Giá thợ"))).ShouldBe(1);
+
+        // Nhà máy tăng 200đ/kg cho cả nhóm thép: giá cây tăng 200 x 7,21 = 1.442 → làm tròn 1.400
+        var preview = await Query(new BulkPriceChangeQuery(steel, null, null, [PriceTier.Retail, PriceTier.Worker], 200, null));
+        preview.Select(r => r.ProductId).Distinct().Count().ShouldBe(2);
+        preview.Single(r => r.ProductUnitId == bar && r.Tier == PriceTier.Retail).NewPrice.ShouldBe(116_400);
+        preview.Single(r => r.ProductUnitId == kg).NewPrice.ShouldBe(16_200);
+        (await Send(new ApplyBulkPriceChangeCommand(preview, "Nhà máy tăng 200đ/kg"))).ShouldBe(4);
+
+        var after = (await Query(new GetProductDetailQuery(p12)))!;
+        after.Prices.Single().Price.ShouldBe(16_200);
+        (await Query(new GetPriceHistoryQuery(p10))).Count.ShouldBe(6); // 2 khởi tạo + 1 giá thợ + 3 đổi hàng loạt
+    }
+
     private sealed class TestUser : ICurrentUser
     {
         private SignedInUser? _user;

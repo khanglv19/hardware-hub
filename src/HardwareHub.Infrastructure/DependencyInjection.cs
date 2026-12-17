@@ -34,10 +34,13 @@ public static class DependencyInjection
         services.AddScoped<IRepository<SalesInvoice>, Repository<SalesInvoice>>();
         services.AddScoped<IRepository<PurchaseReceipt>, Repository<PurchaseReceipt>>();
         services.AddScoped<IRepository<PriceEntry>, Repository<PriceEntry>>();
+        services.AddScoped<IRepository<Domain.Catalog.Category>, Repository<Domain.Catalog.Category>>();
+        services.AddScoped<IRepository<Domain.Catalog.Brand>, Repository<Domain.Catalog.Brand>>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
         services.AddScoped<IRepository<Supplier>>(sp => sp.GetRequiredService<ISupplierRepository>());
 
         services.AddScoped<IProductReadService, ProductReadService>();
+        services.AddScoped<IProductAdminReadService, ProductAdminReadService>();
         services.AddScoped<IPricingReadService, PricingReadService>();
         services.AddScoped<ICreditReadService, CreditReadService>();
         services.AddScoped<IPartnerReadService, PartnerReadService>();

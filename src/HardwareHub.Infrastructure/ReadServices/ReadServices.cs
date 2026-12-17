@@ -90,3 +90,58 @@ internal sealed class CreditReadService(HardwareHubDbContext db) : ICreditReadSe
             .Where(d => d.PartyType == PartyType.Customer && d.PartyId == customerId && !d.IsVoided && d.OriginalAmount != d.SettledAmount)
             .OrderBy(d => d.IncurredAt).Select(d => (DateTime?)d.IncurredAt).FirstOrDefaultAsync(ct);
 }
+
+internal sealed class ProductAdminReadService(HardwareHubDbContext db, IClock clock) : IProductAdminReadService
+{
+    public async Task<ProductDetailDto?> GetAsync(Guid id, CancellationToken ct)
+    {
+        var p = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
+        var stock = await db.StockItems.AsNoTracking().FirstOrDefaultAsync(s => s.ProductId == id, ct);
+        var prices = await GetCurrentTierPricesAsync([id], clock.Now, ct);
+        return new ProductDetailDto(p.Id, p.Code, p.Name, p.Aliases, p.Specification, p.CategoryId, p.BrandId,
+            p.MinStock.Value, p.Location, p.SoldByWeight, p.AllowCutting, p.IsDiscontinued,
+            p.Units.OrderBy(u => u.Factor).Select(u => new ProductUnitEditDto(u.Id, u.Name, u.Factor, u.IsBase)).ToList(),
+            p.Barcodes.Select(b => b.Code).ToList(), prices, stock?.OnHand.Value ?? 0, stock?.AverageCost ?? 0);
+    }
+
+    public async Task<IReadOnlyList<TierPriceDto>> GetCurrentTierPricesAsync(IReadOnlyCollection<Guid> productIds, DateTime at, CancellationToken ct)
+    {
+        var entries = await db.PriceEntries.AsNoTracking()
+            .Where(e => productIds.Contains(e.ProductId) && e.CustomerId == null && e.EffectiveFrom <= at)
+            .ToListAsync(ct);
+        return entries.GroupBy(e => (e.ProductUnitId, e.Tier))
+            .Select(g => g.MaxBy(e => e.EffectiveFrom)!)
+            .Select(e => new TierPriceDto(e.ProductUnitId, e.Tier, e.Price.Amount, e.EffectiveFrom))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PriceHistoryDto>> GetPriceHistoryAsync(Guid productId, CancellationToken ct)
+    {
+        var p = await db.Products.AsNoTracking().FirstAsync(x => x.Id == productId, ct);
+        var units = p.Units.ToDictionary(u => u.Id, u => u.Name);
+        var entries = await db.PriceEntries.AsNoTracking().Where(e => e.ProductId == productId)
+            .OrderByDescending(e => e.EffectiveFrom).Take(300).ToListAsync(ct);
+        var userIds = entries.Select(e => e.ChangedBy).Distinct().ToList();
+        var customerIds = entries.Where(e => e.CustomerId != null).Select(e => e.CustomerId!.Value).Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, ct);
+        var customers = await db.Customers.AsNoTracking().IgnoreAutoIncludes().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        return entries.Select(e => new PriceHistoryDto(e.EffectiveFrom, units.GetValueOrDefault(e.ProductUnitId, "?"), e.Tier,
+            e.CustomerId is { } cid ? customers.GetValueOrDefault(cid) : null, e.Price.Amount, e.Reason, users.GetValueOrDefault(e.ChangedBy, ""))).ToList();
+    }
+
+    public async Task<IReadOnlyList<Guid>> FindProductIdsAsync(Guid? categoryId, Guid? brandId, string[] terms, CancellationToken ct)
+    {
+        var q = db.Products.AsNoTracking().IgnoreAutoIncludes().Where(p => !p.IsDiscontinued);
+        if (categoryId is { } c) q = q.Where(p => p.CategoryId == c);
+        if (brandId is { } b) q = q.Where(p => p.BrandId == b);
+        foreach (var t in terms) q = q.Where(p => p.SearchKey.Contains(t));
+        return await q.Select(p => p.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<NamedItem>> GetCategoriesAsync(CancellationToken ct) =>
+        await db.Categories.AsNoTracking().OrderBy(c => c.Name).Select(c => new NamedItem(c.Id, c.Name)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<NamedItem>> GetBrandsAsync(CancellationToken ct) =>
+        await db.Brands.AsNoTracking().OrderBy(c => c.Name).Select(c => new NamedItem(c.Id, c.Name)).ToListAsync(ct);
+}
