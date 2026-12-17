@@ -240,3 +240,33 @@ internal sealed class PurchaseReturnLineConfiguration : IEntityTypeConfiguration
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class StockCountConfiguration : IEntityTypeConfiguration<StockCount>
+{
+    public void Configure(EntityTypeBuilder<StockCount> b)
+    {
+        b.ToTable("StockCounts", "inventory");
+        b.Property(x => x.Number).HasMaxLength(30);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.Property(x => x.Scope).HasMaxLength(200);
+        b.Property(x => x.Note).HasMaxLength(500);
+        b.Ignore(x => x.CountedLines);
+        b.Ignore(x => x.VarianceLines);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey("StockCountId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).AutoInclude();
+    }
+}
+
+internal sealed class StockCountLineConfiguration : IEntityTypeConfiguration<StockCountLine>
+{
+    public void Configure(EntityTypeBuilder<StockCountLine> b)
+    {
+        b.ToTable("StockCountLines", "inventory");
+        b.Property(x => x.ProductCode).HasMaxLength(50);
+        b.Property(x => x.ProductName).HasMaxLength(300);
+        b.Property(x => x.BaseUnit).HasMaxLength(50);
+        b.Property(x => x.Note).HasMaxLength(300);
+        b.Ignore(x => x.Variance);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

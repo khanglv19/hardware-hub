@@ -70,6 +70,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddTransient<InvoicesViewModel>();
                 services.AddTransient<ReportsViewModel>();
                 services.AddSingleton<ReturnsViewModel>();
+                services.AddSingleton<StockCountViewModel>();
                 services.AddTransient<SettingsViewModel>();
                 services.AddSingleton<DataExchangeViewModel>();
                 services.AddSingleton<FileService>();

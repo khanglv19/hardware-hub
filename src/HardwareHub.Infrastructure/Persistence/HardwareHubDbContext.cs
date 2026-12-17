@@ -27,6 +27,7 @@ public sealed class HardwareHubDbContext(DbContextOptions<HardwareHubDbContext> 
     public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
     public DbSet<StockItem> StockItems => Set<StockItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<DebtItem> DebtItems => Set<DebtItem>();
     public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
     public DbSet<Shift> Shifts => Set<Shift>();

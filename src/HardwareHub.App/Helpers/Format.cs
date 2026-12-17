@@ -26,6 +26,13 @@ public static class Format
         _ => "Lỗi",
     };
     public static bool Not(bool value) => !value;
+    public static string StockCountLine(System.DateTime started, HardwareHub.Domain.Inventory.StockCountStatus status, int counted, int lines, int variances) =>
+        $"{DateTime(started)} · " + status switch
+        {
+            HardwareHub.Domain.Inventory.StockCountStatus.Counting => $"đang đếm {counted}/{lines}",
+            HardwareHub.Domain.Inventory.StockCountStatus.Approved => $"đã duyệt, {variances} mặt hàng lệch",
+            _ => "đã hủy",
+        };
     public static Microsoft.UI.Xaml.Visibility Visible(bool value) => value ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
     public static Microsoft.UI.Xaml.Visibility Collapsed(bool value) => Visible(!value);
     public static string RefundMethod(HardwareHub.Domain.Sales.RefundMethod method, bool supplier) => method switch

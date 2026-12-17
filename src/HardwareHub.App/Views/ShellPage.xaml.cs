@@ -17,6 +17,7 @@ public sealed partial class ShellPage : Page
         ["Debts"] = typeof(DebtsPage),
         ["Invoices"] = typeof(InvoicesPage),
         ["Returns"] = typeof(ReturnsPage),
+        ["StockCount"] = typeof(StockCountPage),
         ["Reports"] = typeof(ReportsPage),
         ["Data"] = typeof(DataExchangePage),
         ["Settings"] = typeof(SettingsPage),

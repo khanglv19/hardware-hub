@@ -31,6 +31,7 @@ public enum Permission
     ViewReports,
     ImportData,
     ManageUsers,
+    ApproveStockCount,
 }
 
 /// <summary>Bảng phân quyền theo vai trò, đúng như mục "Vai trò người dùng và phân quyền" trong tài liệu nghiệp vụ.</summary>

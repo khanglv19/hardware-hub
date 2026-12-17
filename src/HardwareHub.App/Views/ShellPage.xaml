@@ -11,6 +11,7 @@
             <NavigationViewItem Content="Trả hàng" Tag="Returns" Icon="Undo" />
             <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
             <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
+            <NavigationViewItem Content="Kiểm kho" Tag="StockCount" Icon="AllApps" />
             <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
             <NavigationViewItem Content="Nhà cung cấp" Tag="Suppliers" Icon="Globe" />
             <NavigationViewItem Content="Công nợ" Tag="Debts" Icon="Contact" />

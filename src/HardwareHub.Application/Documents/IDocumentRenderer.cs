@@ -29,3 +29,6 @@ public sealed record DebtStatementPrint(Debts.DebtStatementDto Statement) : Prin
 public sealed record DebtPaymentPrint(Debts.DebtPaymentDto Payment) : PrintableDocument;
 
 public sealed record PurchasePrint(Purchasing.PurchaseDetailDto Receipt) : PrintableDocument;
+
+/// <summary>Phiếu kiểm kho. <paramref name="ShowResult"/> = false: phiếu đếm để trống, không in số tồn để người đếm không bị ảnh hưởng.</summary>
+public sealed record StockCountPrint(Inventory.StockCountDto Count, bool ShowResult) : PrintableDocument;

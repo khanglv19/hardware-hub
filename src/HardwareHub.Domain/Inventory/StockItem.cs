@@ -59,6 +59,16 @@ public sealed class StockItem : AggregateRoot
         DocumentRef? source = null, string? note = null) =>
         Receive(quantity, unitCost, type, at, source, note);
 
+    /// <summary>Điều chỉnh theo chênh lệch kiểm kho (thực đếm − số chụp lúc bắt đầu kiểm).</summary>
+    public StockMovement? AdjustBy(Quantity delta, DateTime at, string reason, DocumentRef? source = null)
+    {
+        Guard.NotBlank(reason, "Lý do điều chỉnh");
+        if (delta.IsZero) return null;
+        OnHand += delta;
+        if (OnHand.IsNegative) Raise(new StockWentNegative(ProductId, OnHand, at));
+        return StockMovement.Create(ProductId, at, StockMovementType.Adjustment, delta, AverageCost, OnHand, AverageCost, source, reason);
+    }
+
     /// <summary>Điều chỉnh theo số kiểm kho thực tế.</summary>
     public StockMovement? AdjustTo(Quantity counted, DateTime at, string reason, DocumentRef? source = null)
     {

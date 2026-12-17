@@ -80,3 +80,16 @@ internal sealed class IssueStockOnSupplierReturn(IStockRepository stock, StoreOp
             stock.AddMovement(items[r.ProductId].Issue(r.BaseQuantity, StockMovementType.PurchaseReturn, e.OccurredAt, options.AllowNegativeStock, source, "Trả hàng NCC"));
     }
 }
+
+/// <summary>Duyệt kiểm kho: điều chỉnh tồn theo chênh lệch, ghi sổ kho loại "Điều chỉnh".</summary>
+internal sealed class AdjustStockOnCountApproved(IStockRepository stock) : IDomainEventHandler<StockCountApproved>
+{
+    public async Task HandleAsync(StockCountApproved e, CancellationToken ct)
+    {
+        if (e.Variances.Count == 0) return;
+        var items = await stock.GetOrCreateAsync(e.Variances.Select(v => v.ProductId).Distinct(), ct);
+        var source = new DocumentRef(e.CountId, e.Number);
+        foreach (var v in e.Variances)
+            if (items[v.ProductId].AdjustBy(v.Delta, e.OccurredAt, v.Reason, source) is { } m) stock.AddMovement(m);
+    }
+}

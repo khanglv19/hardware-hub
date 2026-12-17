@@ -12,6 +12,7 @@ using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
+using HardwareHub.Application.Inventory;
 using HardwareHub.Domain.Sales;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Application.Reports;
@@ -528,6 +529,68 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new DashboardQuery())).Payables.ShouldBe(20 * 60_000 - 4 * 60_000);
         (await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId))).OnHand.Value.ShouldBe(20 - 11 + 5 - 4);
         (await Query(new SearchReturnsQuery(today, today))).Count.ShouldBe(4);
+    }
+
+
+    [Fact]
+    public async Task Stock_count_adjusts_by_variance_even_with_sales_during_counting()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var unitOf = new Dictionary<Guid, Guid>();
+        async Task<Guid> Product(string code, string name)
+        {
+            var id = await Send(new CreateProductCommand(code, name, "cây", [], [new PriceInput("cây", PriceTier.Retail, 100_000)], []));
+            unitOf[id] = (await Query(new SearchProductsQuery(code))).Single().Units.Single().Id;
+            return id;
+        }
+        var phi10 = await Product("THEP10", "Thép phi 10");
+        var phi12 = await Product("THEP12", "Thép phi 12");
+        var ong = await Product("ONG27", "Ống PVC 27");
+        var supplier = await Send(new SaveSupplierCommand(null, null, "Hòa Phát", null, null, null));
+        await Send(new OpenShiftCommand(0));
+        await Send(new ReceiveGoodsCommand(supplier, [new ReceiveLine(phi10, unitOf[phi10], 50, 70_000), new ReceiveLine(phi12, unitOf[phi12], 30, 90_000),
+            new ReceiveLine(ong, unitOf[ong], 10, 20_000)], PaidAmount: 0));
+
+        // Kiểm riêng thép: chụp phi 10 = 50, phi 12 = 30, không có ống
+        var countId = await Send(new StartStockCountCommand(null, null, "thep"));
+        var count = await Query(new GetStockCountQuery(countId));
+        count.Number.ShouldStartWith("KK-");
+        count.Lines.Select(l => l.Code).ShouldBe(["THEP10", "THEP12"]);
+
+        // Đang kiểm vẫn bán 5 cây phi 10
+        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(phi10, unitOf[phi10], 5)], [new CheckoutPayment(PaymentMethod.Cash, 500_000)]));
+
+        // Đếm được phi 10 = 48 (thiếu 2 so với lúc chụp), phi 12 = 31 (thừa 1)
+        var l10 = count.Lines.Single(l => l.Code == "THEP10").Id;
+        var l12 = count.Lines.Single(l => l.Code == "THEP12").Id;
+        await Send(new RecordStockCountsCommand(countId, [new CountEntry(l10, 48, "Mất 2 cây"), new CountEntry(l12, 31)]));
+        count = await Query(new GetStockCountQuery(countId));
+        count.Shortage.ShouldBe(-140_000);
+        count.Surplus.ShouldBe(90_000);
+
+        // Quản lý không tự duyệt được, cần chủ
+        await Send(new SaveUserCommand(null, "quanly", "Anh Hai", Role.Manager, 5, true, "quanly1"));
+        _user.SignIn(await Query(new SignInQuery("quanly", "quanly1")));
+        (await Query(new GetStockCountQuery(countId))).Lines.ShouldAllBe(l => l.VarianceValue == 0);
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new ApproveStockCountCommand(countId, null)));
+        (await Send(new ApproveStockCountCommand(countId, "Kiểm cuối tháng", new ApprovalCredentials("di", "matkhau123")))).ShouldBe(2);
+
+        // Tồn = hiện tại + chênh lệch: phi 10 = 50 − 5 bán − 2 thiếu = 43; phi 12 = 31; ống không đổi
+        _user.SignIn(owner);
+        var stock = await Db(db => db.StockItems.ToDictionaryAsync(s => s.ProductId, s => s.OnHand.Value));
+        stock[phi10].ShouldBe(43m);
+        stock[phi12].ShouldBe(31m);
+        stock[ong].ShouldBe(10m);
+        (await Db(db => db.StockMovements.CountAsync(m => m.SourceDocumentId == countId))).ShouldBe(2);
+        await Should.ThrowAsync<DomainException>(() => Send(new RecordStockCountsCommand(countId, [new CountEntry(l10, 1)])));
+        (await Query(new ListStockCountsQuery())).Single().Status.ShouldBe(HardwareHub.Domain.Inventory.StockCountStatus.Approved);
+
+        await using var scope = _sp.CreateAsyncScope();
+        var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
+        var final = await Query(new GetStockCountQuery(countId));
+        renderer.RenderPdf(new StockCountPrint(final, false), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderPdf(new StockCountPrint(final, true), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
     }
 
     private sealed class TestUser : ICurrentUser

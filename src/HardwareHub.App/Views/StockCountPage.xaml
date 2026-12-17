@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="HardwareHub.App.Views.StockCountPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:HardwareHub.App.ViewModels"
+    xmlns:inv="using:HardwareHub.Application.Inventory"
+    xmlns:c="using:HardwareHub.App.Controls"
+    xmlns:h="using:HardwareHub.App.Helpers">
+    <Grid ColumnSpacing="20" RowSpacing="8">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <InfoBar Grid.ColumnSpan="2" Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+        <InfoBar Grid.Row="1" Grid.ColumnSpan="2" Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
+
+        <Grid Grid.Row="2" RowSpacing="8">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <StackPanel Spacing="6" Padding="12" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <TextBlock Text="Bắt đầu kiểm kho" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ComboBox PlaceholderText="Nhóm hàng (bỏ trống = tất cả)" ItemsSource="{x:Bind ViewModel.Categories}" DisplayMemberPath="Name"
+                          SelectedItem="{x:Bind ViewModel.NewCategory, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                <TextBox PlaceholderText="Từ khóa, ví dụ: thép, ống 21" Text="{x:Bind ViewModel.NewSearch, Mode=TwoWay}" />
+                <TextBox PlaceholderText="Tên đợt kiểm (tùy chọn): Kệ A, cuối tháng..." Text="{x:Bind ViewModel.NewScope, Mode=TwoWay}" />
+                <CheckBox Content="Chỉ hàng đang có tồn" IsChecked="{x:Bind ViewModel.NewOnlyInStock, Mode=TwoWay}" />
+                <Button Content="Chụp số tồn và bắt đầu" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.StartCommand}" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Text="Các đợt kiểm" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Counts}" SelectedItem="{x:Bind ViewModel.SelectedCount, Mode=TwoWay}">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="inv:StockCountListItem">
+                        <StackPanel Padding="0,6">
+                            <TextBlock Text="{x:Bind Number}" FontWeight="SemiBold" />
+                            <TextBlock Text="{x:Bind Scope}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind h:Format.StockCountLine(StartedAt, Status, Counted, Lines, Variances)}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+
+        <Grid Grid.Row="2" Grid.Column="1" RowSpacing="8" Visibility="{x:Bind ViewModel.HasCount, Mode=OneWay}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.Progress, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                <TextBox Width="260" PlaceholderText="Lọc theo mã, tên" Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <ToggleSwitch OffContent="Ẩn số sổ sách" OnContent="Hiện số sổ sách và chênh lệch" IsOn="{x:Bind ViewModel.ShowBook, Mode=TwoWay}" />
+                <Button Content="In phiếu đếm" Command="{x:Bind ViewModel.PrintSheetCommand}" />
+                <Button Content="PDF" Command="{x:Bind ViewModel.PdfCommand}" />
+            </StackPanel>
+            <Grid Grid.Row="2" Padding="12,0" ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="100" /><ColumnDefinition Width="130" /><ColumnDefinition Width="90" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Mã" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="Tên hàng" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="2" Text="ĐVT" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="3" Text="Sổ sách" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Text="Thực đếm" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="5" Text="Chênh lệch" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="6" Text="Ghi chú" FontWeight="SemiBold" />
+            </Grid>
+            <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Lines}" SelectionMode="None"
+                      BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="6">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CountLineViewModel">
+                        <Grid Padding="0,4" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="100" /><ColumnDefinition Width="130" /><ColumnDefinition Width="90" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind Line.Code}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Line.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind Line.BaseUnit}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind BookText}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <c:QuantityBox Grid.Column="4" Value="{x:Bind Counted, Mode=TwoWay}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="5" Text="{x:Bind VarianceText, Mode=OneWay}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <TextBox Grid.Column="6" Text="{x:Bind Note, Mode=TwoWay}" PlaceholderText="hao hụt, mất..." VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.IsCounting, Mode=OneWay}">
+                <Button Content="Lưu số đếm" Command="{x:Bind ViewModel.SaveCommand}" />
+                <TextBox Width="280" PlaceholderText="Ghi chú khi duyệt (lý do chung)" Text="{x:Bind ViewModel.ApproveNote, Mode=TwoWay}" />
+                <Button Content="Duyệt và điều chỉnh kho" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.ApproveCommand}" />
+                <Button Content="Hủy phiếu" Command="{x:Bind ViewModel.CancelCountCommand}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>
