@@ -30,6 +30,7 @@ public sealed class HardwareHubDbContext(DbContextOptions<HardwareHubDbContext> 
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<User> Users => Set<User>();
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -71,4 +72,15 @@ public sealed class DocumentSequence
     public string Prefix { get; set; } = null!;
     public int Year { get; set; }
     public int LastValue { get; set; }
+}
+
+/// <summary>Một dòng nhật ký thao tác. Chỉ ghi thêm.</summary>
+public sealed class AuditEntry
+{
+    public long Id { get; set; }
+    public DateTime At { get; set; }
+    public Guid UserId { get; set; }
+    public string UserName { get; set; } = null!;
+    public string Action { get; set; } = null!;
+    public string? Details { get; set; }
 }

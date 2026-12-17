@@ -145,3 +145,10 @@ internal sealed class ProductAdminReadService(HardwareHubDbContext db, IClock cl
     public async Task<IReadOnlyList<NamedItem>> GetBrandsAsync(CancellationToken ct) =>
         await db.Brands.AsNoTracking().OrderBy(c => c.Name).Select(c => new NamedItem(c.Id, c.Name)).ToListAsync(ct);
 }
+
+internal sealed class UserReadService(HardwareHubDbContext db) : Application.Identity.IUserReadService
+{
+    public async Task<IReadOnlyList<Application.Identity.UserDto>> ListAsync(CancellationToken ct) =>
+        await db.Users.AsNoTracking().OrderBy(u => u.Username)
+            .Select(u => new Application.Identity.UserDto(u.Id, u.Username, u.DisplayName, u.Roles, u.MaxDiscountPercent, u.IsActive)).ToListAsync(ct);
+}

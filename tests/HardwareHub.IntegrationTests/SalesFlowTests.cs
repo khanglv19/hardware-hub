@@ -12,6 +12,7 @@ using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
+using HardwareHub.Application.Behaviors;
 using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
@@ -38,6 +39,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(new StoreOptions { AllowNegativeStock = false });
         services.AddSingleton<ICurrentUser>(_user);
+        services.AddSingleton(new BackupOptions { Folder = @"C:\HardwareHub\Backup\test", KeepDays = 1 });
         services.AddApplication();
         services.AddInfrastructure(ConnectionString);
         _sp = services.BuildServiceProvider();
@@ -414,6 +416,48 @@ public sealed class SalesFlowTests : IAsyncLifetime
         _user.SignIn(owner with { Roles = Role.Cashier });
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new SalesReportQuery(today, today)));
         (await Query(new StockReportQuery())).Single().Value.ShouldBe(0);
+    }
+
+
+    [Fact]
+    public async Task Owner_manages_users_audit_log_records_commands_and_backup_works()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var cashierId = await Send(new SaveUserCommand(null, "Lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
+        (await Query(new SignInQuery("lan", "thungan1"))).Roles.ShouldBe(Role.Cashier);
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(null, "lan", "Trùng", Role.Cashier, 0, true, "abcdef")));
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(owner.Id, "di", "Dì Ba", Role.Manager, 100, true, null)));
+
+        // Khóa tài khoản: không đăng nhập được; đổi vai trò và mật khẩu
+        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, false, null));
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new SignInQuery("lan", "thungan1")));
+        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, true, "matkhaumoi"));
+        var lan = await Query(new SignInQuery("lan", "matkhaumoi"));
+        (await Query(new ListUsersQuery())).Count.ShouldBe(2);
+
+        // Thu ngân không quản lý người dùng được; tự đổi mật khẩu được
+        _user.SignIn(lan);
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Send(new SaveUserCommand(null, "x", "X", Role.Owner, 0, true, "123456")));
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new ListUsersQuery()));
+        await Should.ThrowAsync<DomainException>(() => Send(new ChangeOwnPasswordCommand("sai", "matkhau3")));
+        await Send(new ChangeOwnPasswordCommand("matkhaumoi", "matkhau3"));
+        (await Query(new SignInQuery("lan", "matkhau3"))).Id.ShouldBe(cashierId);
+
+        _user.SignIn(owner);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var log = await Query(new SearchAuditQuery(today, today));
+        log.Count.ShouldBe(5); // tạo chủ, 3 lần lưu người dùng thành công, đổi mật khẩu; lỗi thì không ghi
+        log.ShouldContain(a => a.Action == "ChangeOwnPassword" && a.UserName == "Chị Lan");
+        log.ShouldAllBe(a => a.Details == null || !a.Details.Contains("matkhau"));
+        (await Query(new SearchAuditQuery(today, today, "Lan"))).ShouldNotBeEmpty();
+
+        await using var scope = _sp.CreateAsyncScope();
+        var backup = scope.ServiceProvider.GetRequiredService<IBackupService>();
+        var info = await backup.BackupAsync(default);
+        File.Exists(info.Path).ShouldBeTrue();
+        info.SizeBytes.ShouldBeGreaterThan(100_000);
+        backup.List().ShouldContain(b => b.Path == info.Path);
     }
 
     private sealed class TestUser : ICurrentUser

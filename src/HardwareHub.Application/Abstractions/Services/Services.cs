@@ -55,3 +55,22 @@ public interface IPasswordHasher
     string Hash(string password);
     bool Verify(string password, string hash);
 }
+
+public sealed class BackupOptions
+{
+    public const string Section = "Backup";
+    /// <summary>Thư mục SQL Server ghi được (dịch vụ SQL chạy bằng tài khoản riêng, không ghi được vào thư mục người dùng).</summary>
+    public string Folder { get; set; } = @"C:\HardwareHub\Backup";
+    public int KeepDays { get; set; } = 30;
+    public int IntervalHours { get; set; } = 24;
+}
+
+public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes);
+
+/// <summary>Sao lưu toàn bộ CSDL ra file .bak (BACKUP DATABASE của SQL Server).</summary>
+public interface IBackupService
+{
+    Task<BackupInfo> BackupAsync(CancellationToken ct);
+    IReadOnlyList<BackupInfo> List();
+    int Prune();
+}

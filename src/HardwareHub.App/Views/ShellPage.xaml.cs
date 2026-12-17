@@ -18,6 +18,7 @@ public sealed partial class ShellPage : Page
         ["Invoices"] = typeof(InvoicesPage),
         ["Reports"] = typeof(ReportsPage),
         ["Data"] = typeof(DataExchangePage),
+        ["Settings"] = typeof(SettingsPage),
     };
 
     private readonly INavigationService _navigation = App.Services.GetRequiredService<INavigationService>();

@@ -16,6 +16,7 @@
             <NavigationViewItem Content="Ca làm việc" Tag="Shift" Icon="Clock" />
             <NavigationViewItem Content="Báo cáo" Tag="Reports" Icon="ViewAll" />
             <NavigationViewItem Content="Nhập/xuất Excel" Tag="Data" Icon="Import" />
+            <NavigationViewItem Content="Cài đặt" Tag="Settings" Icon="Setting" />
         </NavigationView.MenuItems>
         <NavigationView.PaneFooter>
             <TextBlock x:Name="UserText" Margin="16,8" Style="{StaticResource CaptionTextBlockStyle}" />

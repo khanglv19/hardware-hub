@@ -33,6 +33,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
         _host = Host.CreateDefaultBuilder()
             .UseContentRoot(AppContext.BaseDirectory)
+            .ConfigureAppConfiguration(cfg => cfg.AddJsonFile(SettingsService.FilePath, optional: true, reloadOnChange: false))
             .UseSerilog((ctx, cfg) => cfg
                 .ReadFrom.Configuration(ctx.Configuration)
                 .Enrich.FromLogContext()
@@ -45,6 +46,9 @@ public partial class App : Microsoft.UI.Xaml.Application
                 var store = ctx.Configuration.GetSection(StoreOptions.Section).Get<StoreOptions>() ?? new StoreOptions();
                 services.AddSingleton(store);
                 services.AddSingleton(ctx.Configuration.GetSection(PrintingOptions.Section).Get<PrintingOptions>() ?? new PrintingOptions());
+                services.AddSingleton(ctx.Configuration.GetSection(BackupOptions.Section).Get<BackupOptions>() ?? new BackupOptions());
+                services.AddSingleton<SettingsService>();
+                services.AddHostedService<AutoBackupService>();
                 services.AddSingleton<PrintService>();
                 services.AddSingleton<IDialogService, DialogService>();
 
@@ -65,6 +69,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddTransient<DebtsViewModel>();
                 services.AddTransient<InvoicesViewModel>();
                 services.AddTransient<ReportsViewModel>();
+                services.AddTransient<SettingsViewModel>();
                 services.AddSingleton<DataExchangeViewModel>();
                 services.AddSingleton<FileService>();
                 services.AddTransient<ProductsViewModel>();

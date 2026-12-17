@@ -169,3 +169,17 @@ internal sealed class DocumentSequenceConfiguration : IEntityTypeConfiguration<D
         b.Property(x => x.Prefix).HasMaxLength(10);
     }
 }
+
+internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> b)
+    {
+        b.ToTable("AuditLog", "system");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).UseIdentityColumn();
+        b.Property(x => x.UserName).HasMaxLength(100);
+        b.Property(x => x.Action).HasMaxLength(100);
+        b.Property(x => x.Details).HasMaxLength(4100);
+        b.HasIndex(x => x.At);
+    }
+}

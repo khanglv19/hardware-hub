@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using HardwareHub.Application.Abstractions.Persistence;
@@ -55,6 +56,11 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<Application.DataExchange.ISpreadsheetService, DataExchange.SpreadsheetService>();
         services.AddScoped<Application.DataExchange.IImportLookup, DataExchange.ImportLookup>();
+        services.AddScoped<Application.Behaviors.IAuditTrail, AuditTrail>();
+        services.AddScoped<Application.Behaviors.IAuditReadService, AuditReadService>();
+        services.AddScoped<Application.Identity.IUserReadService, UserReadService>();
+        services.AddScoped<IBackupService, BackupService>();
+        services.TryAddSingleton(new BackupOptions());
         return services;
     }
 }

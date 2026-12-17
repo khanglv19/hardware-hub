@@ -27,6 +27,7 @@ public static class Format
     };
     public static string Percent(double value) => value.ToString("0.0%", Vi);
     public static string Day(System.DateOnly value) => value.ToString("dd/MM/yyyy", Vi);
+    public static string FileSize(long bytes) => bytes >= 1_048_576 ? $"{bytes / 1_048_576.0:0.0} MB" : $"{bytes / 1024.0:0} KB";
     public static string Days(int? days) => days is { } d ? $"{d} ngày" : "—";
     public static string Date(System.DateTime? value) => value?.ToString("dd/MM/yyyy", Vi) ?? "";
     public static string DateTime(System.DateTime value) => value.ToString("dd/MM/yyyy HH:mm", Vi);

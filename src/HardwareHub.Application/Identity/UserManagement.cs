@@ -1,0 +1,92 @@
+using HardwareHub.Application.Abstractions;
+using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Abstractions.Persistence;
+using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Behaviors;
+using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Identity;
+
+namespace HardwareHub.Application.Identity;
+
+public sealed record UserDto(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive);
+
+public interface IUserReadService
+{
+    Task<IReadOnlyList<UserDto>> ListAsync(CancellationToken ct);
+}
+
+public sealed record ListUsersQuery : IQuery<IReadOnlyList<UserDto>>;
+
+internal sealed class ListUsersHandler(IUserReadService reader, ICurrentUser user) : IQueryHandler<ListUsersQuery, IReadOnlyList<UserDto>>
+{
+    public Task<IReadOnlyList<UserDto>> HandleAsync(ListUsersQuery q, CancellationToken ct)
+    {
+        if (!user.Can(Permission.ManageUsers)) throw new ForbiddenException("Chỉ chủ cửa hàng được quản lý người dùng.");
+        return reader.ListAsync(ct);
+    }
+}
+
+/// <param name="Password">Bắt buộc khi tạo mới; khi sửa, bỏ trống = giữ mật khẩu cũ.</param>
+public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, string? Password)
+    : ICommand<Guid>, IRequirePermission, IValidatable
+{
+    public Permission RequiredPermission => Permission.ManageUsers;
+
+    public IEnumerable<string> Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Username)) yield return "Chưa nhập tên đăng nhập.";
+        if (string.IsNullOrWhiteSpace(DisplayName)) yield return "Chưa nhập tên hiển thị.";
+        if (Roles == Role.None) yield return "Chọn ít nhất một vai trò.";
+        if (Id is null && string.IsNullOrWhiteSpace(Password)) yield return "Người dùng mới cần mật khẩu.";
+        if (!string.IsNullOrEmpty(Password) && Password.Length < 6) yield return "Mật khẩu tối thiểu 6 ký tự.";
+    }
+}
+
+internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher hasher, ICurrentUser current) : ICommandHandler<SaveUserCommand, Guid>
+{
+    public async Task<Guid> HandleAsync(SaveUserCommand cmd, CancellationToken ct)
+    {
+        var existing = await users.FindByUsernameAsync(cmd.Username.Trim().ToLowerInvariant(), ct);
+        if (cmd.Id is null)
+        {
+            if (existing is not null) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");
+            var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password!), cmd.Roles, cmd.MaxDiscountPercent);
+            if (!cmd.IsActive) user.Deactivate();
+            users.Add(user);
+            return user.Id;
+        }
+
+        var u = await users.FindAsync(cmd.Id.Value, ct) ?? throw new NotFoundException("người dùng", cmd.Id.Value);
+        if (existing is not null && existing.Id != u.Id) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");
+        var removesOwner = u.Roles.HasFlag(Role.Owner) && (!cmd.Roles.HasFlag(Role.Owner) || !cmd.IsActive);
+        if (removesOwner && u.Id == current.UserId) throw new DomainException("Không tự gỡ quyền chủ của chính mình.");
+        u.Rename(cmd.DisplayName);
+        u.ChangeRoles(cmd.Roles);
+        u.SetMaxDiscount(cmd.MaxDiscountPercent);
+        if (cmd.IsActive) u.Activate(); else u.Deactivate();
+        if (!string.IsNullOrEmpty(cmd.Password)) u.ChangePassword(hasher.Hash(cmd.Password));
+        return u.Id;
+    }
+}
+
+public sealed record ChangeOwnPasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Unit>, IValidatable
+{
+    public IEnumerable<string> Validate()
+    {
+        if (NewPassword.Length < 6) yield return "Mật khẩu mới tối thiểu 6 ký tự.";
+    }
+
+    // Không ghi mật khẩu vào nhật ký
+    public override string ToString() => nameof(ChangeOwnPasswordCommand);
+}
+
+internal sealed class ChangeOwnPasswordHandler(IUserRepository users, IPasswordHasher hasher, ICurrentUser current) : ICommandHandler<ChangeOwnPasswordCommand, Unit>
+{
+    public async Task<Unit> HandleAsync(ChangeOwnPasswordCommand cmd, CancellationToken ct)
+    {
+        var u = await users.FindAsync(current.UserId, ct) ?? throw new ForbiddenException("Chưa đăng nhập.");
+        if (!hasher.Verify(cmd.CurrentPassword, u.PasswordHash)) throw new DomainException("Mật khẩu hiện tại không đúng.");
+        u.ChangePassword(hasher.Hash(cmd.NewPassword));
+        return Unit.Value;
+    }
+}

@@ -41,4 +41,6 @@ public sealed class User : AggregateRoot
     public void ChangePassword(string passwordHash) => PasswordHash = Guard.NotBlank(passwordHash, "Mật khẩu");
     public void SetMaxDiscount(decimal percent) => MaxDiscountPercent = percent is >= 0 and <= 100 ? percent : throw new DomainException("Ngưỡng giảm giá phải từ 0 đến 100%.");
     public void Deactivate() => IsActive = false;
+    public void Activate() => IsActive = true;
+    public void Rename(string displayName) => DisplayName = Guard.NotBlank(displayName, "Tên hiển thị").Trim();
 }

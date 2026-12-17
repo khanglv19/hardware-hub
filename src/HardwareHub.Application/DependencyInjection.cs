@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandBehavior, AuthorizationBehavior>();
         services.AddScoped<ICommandBehavior, ValidationBehavior>();
         services.AddScoped<ICommandBehavior, TransactionBehavior>();
+        services.AddScoped<ICommandBehavior, AuditBehavior>(); // trong transaction: ghi nhật ký cùng lúc với dữ liệu
 
         RegisterHandlers(services);
         return services;

@@ -1,0 +1,78 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Abstractions.Services;
+
+namespace HardwareHub.Application.Behaviors;
+
+/// <summary>Sổ nhật ký thao tác (ai, lúc nào, làm gì) lưu trong CSDL, cùng transaction với thao tác.</summary>
+public interface IAuditTrail
+{
+    void Record(string action, string? details);
+}
+
+public sealed record AuditEntryDto(DateTime At, string UserName, string Action, string? Details);
+
+public interface IAuditReadService
+{
+    Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? text, int take, CancellationToken ct);
+}
+
+/// <summary>
+/// Chạy bên trong transaction, sau handler: thao tác thành công thì có đúng một dòng nhật ký, thất bại thì không có.
+/// Mật khẩu (kể cả mật khẩu chủ duyệt) được che trước khi ghi.
+/// </summary>
+internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
+
+    public async Task<TResult> HandleAsync<TResult>(ICommand<TResult> command, Func<Task<TResult>> next, CancellationToken ct)
+    {
+        var result = await next();
+        audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command));
+        return result;
+    }
+
+    internal static string? Describe(object command)
+    {
+        try
+        {
+            var node = JsonSerializer.SerializeToNode(command, command.GetType(), Json);
+            Redact(node);
+            var text = node?.ToJsonString(Json);
+            return text is { Length: > 4000 } ? text[..4000] + "…" : text;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static void Redact(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                foreach (var key in obj.Select(p => p.Key).ToList())
+                {
+                    if (key.Contains("Password", StringComparison.OrdinalIgnoreCase)) obj[key] = "***";
+                    else Redact(obj[key]);
+                }
+                break;
+            case JsonArray arr:
+                foreach (var item in arr) Redact(item);
+                break;
+        }
+    }
+}
+
+public sealed record SearchAuditQuery(DateOnly From, DateOnly To, string? Text = null) : IQuery<IReadOnlyList<AuditEntryDto>>;
+
+internal sealed class SearchAuditHandler(IAuditReadService reader, ICurrentUser user) : IQueryHandler<SearchAuditQuery, IReadOnlyList<AuditEntryDto>>
+{
+    public Task<IReadOnlyList<AuditEntryDto>> HandleAsync(SearchAuditQuery q, CancellationToken ct)
+    {
+        if (!user.Can(Domain.Identity.Permission.ManageUsers)) throw new Abstractions.ForbiddenException("Chỉ chủ cửa hàng xem được nhật ký thao tác.");
+        return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Text, 1000, ct);
+    }
+}
