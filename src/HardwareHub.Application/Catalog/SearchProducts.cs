@@ -22,6 +22,14 @@ public sealed record SearchProductsQuery(string Text, int Take = 30, bool Includ
 public interface IProductReadService
 {
     Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, string rawText, int take, bool includeDiscontinued, CancellationToken ct);
+    Task<IReadOnlyList<ProductSearchItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+}
+
+public sealed record GetProductItemsQuery(IReadOnlyCollection<Guid> Ids) : IQuery<IReadOnlyList<ProductSearchItem>>;
+
+internal sealed class GetProductItemsHandler(IProductReadService reader) : IQueryHandler<GetProductItemsQuery, IReadOnlyList<ProductSearchItem>>
+{
+    public Task<IReadOnlyList<ProductSearchItem>> HandleAsync(GetProductItemsQuery query, CancellationToken ct) => reader.GetByIdsAsync(query.Ids, ct);
 }
 
 internal sealed class SearchProductsHandler(IProductReadService reader) : IQueryHandler<SearchProductsQuery, IReadOnlyList<ProductSearchItem>>

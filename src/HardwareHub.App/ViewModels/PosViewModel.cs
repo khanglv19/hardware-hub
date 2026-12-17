@@ -84,6 +84,13 @@ public sealed partial class CartLineViewModel : ObservableObject
         _owner.Recalculate();
     }
 
+    /// <summary>Giữ giá đã báo (báo giá còn hiệu lực).</summary>
+    internal void SetQuotedPrice(long price)
+    {
+        UnitPrice = price; // OnUnitPriceChanged đánh dấu là giá sửa tay
+        PriceSourceText = "giá báo";
+    }
+
     internal CheckoutLine ToCheckoutLine() => new(Product.Id, SelectedUnit.Id, (decimal)Quantity,
         IsManualPrice ? (long)UnitPrice : null, (long)Discount);
 }
@@ -119,6 +126,25 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [ObservableProperty] public partial bool PrintAfterCheckout { get; set; } = true;
     [ObservableProperty] public partial PaperSize Paper { get; set; } = printing.DefaultInvoicePaper;
     [ObservableProperty] public partial CheckoutResult? LastResult { get; set; }
+
+    // ---------- Báo giá ----------
+    /// <summary>Báo giá đang mở trong giỏ: sửa báo giá (<see cref="EditingQuotation"/>) hoặc chuyển thành đơn.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuotation), nameof(QuotationBanner))]
+    public partial QuotationDetailDto? Quotation { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuotationBanner))]
+    public partial bool EditingQuotation { get; set; }
+    /// <summary>NaN = mặc định (thép 3 ngày, hàng khác 15 ngày).</summary>
+    [ObservableProperty] public partial double QuoteValidDays { get; set; } = double.NaN;
+    [ObservableProperty] public partial double QuoteShipping { get; set; }
+    [ObservableProperty] public partial string QuoteContact { get; set; } = "";
+
+    public bool HasQuotation => Quotation is not null;
+    public string QuotationBanner => Quotation is not { } q ? ""
+        : EditingQuotation ? $"Đang sửa báo giá {q.Number}. Bấm \"Lưu báo giá\" để lưu thay đổi."
+        : q.State == QuotationState.Expired ? $"Báo giá {q.Number} đã hết hạn ngày {q.ValidUntil:dd/MM/yyyy}: đơn tính theo giá hiện hành."
+        : $"Đơn từ báo giá {q.Number}, giữ giá đã báo đến {q.ValidUntil:dd/MM/yyyy}.";
 
     [ObservableProperty] public partial long Subtotal { get; set; }
     [ObservableProperty] public partial long RoundingAmount { get; set; }
@@ -276,7 +302,8 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
             CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(), payments,
             (long)OrderDiscount, RoundDown, SelectedProject?.Id,
             string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName, approval,
-            string.IsNullOrWhiteSpace(Note) ? null : Note));
+            string.IsNullOrWhiteSpace(Note) ? null : Note,
+            Quotation is { } q && !EditingQuotation ? q.Id : null));
 
         LastResult = result;
         var change = Change;
@@ -331,8 +358,63 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         Recalculate();
     }
 
+    [RelayCommand]
+    private Task SaveQuotationAsync() => RunAsync(async () =>
+    {
+        if (Lines.Count == 0) { ErrorMessage = "Giỏ chưa có hàng để báo giá."; return; }
+        var saved = await useCases.SendAsync(new SaveQuotationCommand(
+            EditingQuotation ? Quotation?.Id : null, CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(),
+            (long)OrderDiscount, (long)QuoteShipping, double.IsNaN(QuoteValidDays) ? null : (int)QuoteValidDays,
+            SelectedProject?.Id, string.IsNullOrWhiteSpace(QuoteContact) ? null : QuoteContact.Trim(),
+            string.IsNullOrWhiteSpace(Note) ? null : Note));
+        ResetOrder();
+        var detail = await useCases.QueryAsync(new GetQuotationQuery(saved.Id));
+        printer.SavePdf(new QuotationPrint(detail), PaperSize.A4, saved.Number);
+        InfoMessage = $"Đã lưu báo giá {saved.Number}: {Format.Money(saved.Total)}, hiệu lực đến {saved.ValidUntil:dd/MM/yyyy}. Đã mở PDF để gửi Zalo.";
+    });
+
+    /// <summary>Nạp báo giá vào giỏ: để sửa, hoặc để bán (còn hiệu lực thì giữ giá báo).</summary>
+    public Task LoadQuotationAsync(Guid quotationId, bool edit) => RunAsync(async () =>
+    {
+        var q = await useCases.QueryAsync(new GetQuotationQuery(quotationId));
+        if (q.State is QuotationState.Converted or QuotationState.Cancelled)
+        {
+            ErrorMessage = $"Báo giá {q.Number} đã chuyển đơn hoặc đã hủy.";
+            return;
+        }
+        if (Lines.Count > 0) HoldOrder();
+        ResetOrder();
+        await SelectCustomerAsync(q.IsWalkIn ? null : await useCases.QueryAsync(new GetCustomerQuery(q.CustomerId)));
+        SelectedProject = Projects.FirstOrDefault(p => p.Id == q.ProjectId);
+        var products = (await useCases.QueryAsync(new GetProductItemsQuery(q.Lines.Select(l => l.ProductId).Distinct().ToList())))
+            .ToDictionary(p => p.Id);
+        var keepPrice = edit || q.State == QuotationState.Open;
+        foreach (var l in q.Lines)
+        {
+            if (!products.TryGetValue(l.ProductId, out var product)) continue;
+            var unit = product.Units.FirstOrDefault(u => u.Id == l.ProductUnitId) ?? product.Units[0];
+            var line = new CartLineViewModel(this, product, unit, l.Quantity);
+            Lines.Add(line);
+            line.SetPrices(await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, product.Units.Select(u => u.Id).ToList())));
+            if (keepPrice) line.SetQuotedPrice(l.UnitPrice);
+            line.Discount = l.Discount;
+        }
+        OrderDiscount = q.OrderDiscount;
+        QuoteShipping = q.ShippingFee;
+        QuoteContact = q.ContactName ?? "";
+        Note = q.Note ?? "";
+        Quotation = q;
+        EditingQuotation = edit;
+        Recalculate();
+    });
+
     private void ResetOrder()
     {
+        Quotation = null;
+        EditingQuotation = false;
+        QuoteValidDays = double.NaN;
+        QuoteShipping = 0;
+        QuoteContact = "";
         Lines.Clear();
         Customer = null;
         Credit = null;

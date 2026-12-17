@@ -175,8 +175,24 @@
                     <ToggleSwitch OnContent="Khổ A5" OffContent="Khổ K80" IsOn="{x:Bind ViewModel.PrintA5, Mode=TwoWay}" />
                 </StackPanel>
 
+                <InfoBar Severity="Informational" IsClosable="False" IsOpen="{x:Bind ViewModel.HasQuotation, Mode=OneWay}"
+                         Message="{x:Bind ViewModel.QuotationBanner, Mode=OneWay}" />
                 <Button Content="THANH TOÁN (F9)" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="48" FontSize="18"
                         Command="{x:Bind ViewModel.CheckoutCommand}" />
+
+                <Expander Header="Báo giá (không trừ kho)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="6">
+                        <TextBox Header="Gửi cho (người nhận báo giá)" Text="{x:Bind ViewModel.QuoteContact, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <NumberBox Header="Hiệu lực (ngày)" PlaceholderText="tự động" Width="120" Minimum="0" Maximum="365"
+                                       Value="{x:Bind ViewModel.QuoteValidDays, Mode=TwoWay}" />
+                            <c:MoneyBox Header="Phí vận chuyển" Width="150" Value="{x:Bind ViewModel.QuoteShipping, Mode=TwoWay}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                                   Text="Bỏ trống hiệu lực: có thép thì 3 ngày, hàng khác 15 ngày." />
+                        <Button Content="Lưu báo giá và mở PDF" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.SaveQuotationCommand}" />
+                    </StackPanel>
+                </Expander>
 
                 <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                          Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />

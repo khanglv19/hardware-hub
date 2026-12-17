@@ -20,7 +20,12 @@ public sealed partial class PosPage : Page
         NavigationCacheMode = NavigationCacheMode.Required;
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e) => ProductSearch.Focus(FocusState.Programmatic);
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        ProductSearch.Focus(FocusState.Programmatic);
+        // Từ màn hình Báo giá: (id, true) = sửa báo giá, (id, false) = chuyển thành đơn
+        if (e.Parameter is (Guid quotationId, bool edit)) await ViewModel.LoadQuotationAsync(quotationId, edit);
+    }
 
     private void OnProductQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
         ViewModel.SubmitProductSearchCommand.Execute(args.ChosenSuggestion as ProductSearchItem);

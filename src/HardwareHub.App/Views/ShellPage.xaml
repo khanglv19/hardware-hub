@@ -8,6 +8,7 @@
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
             <NavigationViewItem Content="Hóa đơn" Tag="Invoices" Icon="List" />
+            <NavigationViewItem Content="Báo giá" Tag="Quotations" Icon="Document" />
             <NavigationViewItem Content="Trả hàng" Tag="Returns" Icon="Undo" />
             <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
             <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
