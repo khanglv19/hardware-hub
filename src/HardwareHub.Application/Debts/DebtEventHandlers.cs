@@ -43,3 +43,27 @@ internal sealed class OpenPayableOnGoodsReceived(IDebtRepository debts) : IDomai
         return Task.CompletedTask;
     }
 }
+
+/// <summary>Trả hàng trừ vào công nợ: giảm khoản của hóa đơn gốc trước.</summary>
+internal sealed class CreditReceivableOnCustomerReturn(IDebtRepository debts, ICurrentUser user) : IDomainEventHandler<GoodsReturnedByCustomer>
+{
+    public async Task HandleAsync(GoodsReturnedByCustomer e, CancellationToken ct)
+    {
+        if (e.RefundMethod != RefundMethod.DebtCredit || !e.RefundAmount.IsPositive) return;
+        var open = await debts.GetOpenItemsAsync(PartyType.Customer, e.CustomerId, ct);
+        debts.AddPayment(DebtPayment.ReturnCredit(e.ReturnNumber, PartyType.Customer, e.CustomerId, e.RefundAmount, open, e.InvoiceId,
+            user.UserId, e.OccurredAt, "Trả hàng trừ nợ"));
+    }
+}
+
+/// <summary>Trả hàng NCC: giảm nợ phải trả.</summary>
+internal sealed class CreditPayableOnSupplierReturn(IDebtRepository debts, ICurrentUser user) : IDomainEventHandler<GoodsReturnedToSupplier>
+{
+    public async Task HandleAsync(GoodsReturnedToSupplier e, CancellationToken ct)
+    {
+        if (e.RefundMethod != RefundMethod.DebtCredit || !e.Total.IsPositive) return;
+        var open = await debts.GetOpenItemsAsync(PartyType.Supplier, e.SupplierId, ct);
+        debts.AddPayment(DebtPayment.ReturnCredit(e.ReturnNumber, PartyType.Supplier, e.SupplierId, e.Total, open, null,
+            user.UserId, e.OccurredAt, "Trả hàng NCC trừ nợ"));
+    }
+}

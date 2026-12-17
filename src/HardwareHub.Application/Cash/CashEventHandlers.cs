@@ -60,3 +60,30 @@ internal sealed class RefundPaymentsOnSaleCancelled(IShiftRepository shifts, ICu
             shift.Record(CashDirection.Out, CashCategory.SaleRefund, p.Method, p.Amount, e.OccurredAt, "Hoàn tiền hủy hóa đơn", e.InvoiceNumber);
     }
 }
+
+/// <summary>Hoàn tiền mặt/chuyển khoản cho khách trả hàng: ghi chi vào ca.</summary>
+internal sealed class RefundOnCustomerReturn(IShiftRepository shifts) : IDomainEventHandler<GoodsReturnedByCustomer>
+{
+    public async Task HandleAsync(GoodsReturnedByCustomer e, CancellationToken ct)
+    {
+        if (e.RefundMethod == RefundMethod.DebtCredit || !e.RefundAmount.IsPositive) return;
+        var shift = e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
+        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản hoàn tiền trả hàng.");
+        shift.Record(CashDirection.Out, CashCategory.SaleRefund, Method(e.RefundMethod), e.RefundAmount, e.OccurredAt, "Hoàn tiền khách trả hàng", e.ReturnNumber);
+    }
+
+    internal static Domain.Common.PaymentMethod Method(RefundMethod m) =>
+        m == RefundMethod.BankTransfer ? Domain.Common.PaymentMethod.BankTransfer : Domain.Common.PaymentMethod.Cash;
+}
+
+/// <summary>NCC hoàn tiền khi cửa hàng trả hàng: ghi thu vào ca.</summary>
+internal sealed class ReceiveRefundOnSupplierReturn(IShiftRepository shifts) : IDomainEventHandler<GoodsReturnedToSupplier>
+{
+    public async Task HandleAsync(GoodsReturnedToSupplier e, CancellationToken ct)
+    {
+        if (e.RefundMethod == RefundMethod.DebtCredit || !e.Total.IsPositive) return;
+        var shift = e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
+        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản nhà cung cấp hoàn tiền.");
+        shift.Record(CashDirection.In, CashCategory.SupplierRefund, RefundOnCustomerReturn.Method(e.RefundMethod), e.Total, e.OccurredAt, "NCC hoàn tiền trả hàng", e.ReturnNumber);
+    }
+}

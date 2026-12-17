@@ -6,6 +6,7 @@ public enum DebtPaymentKind
 {
     Payment = 1,  // Tiền mặt/chuyển khoản
     WriteOff = 2, // Xóa nợ lẻ, cần lý do
+    ReturnCredit = 3, // Trả hàng, trừ vào công nợ
 }
 
 /// <summary>
@@ -51,6 +52,24 @@ public sealed class DebtPayment : AggregateRoot
             Guard.NotBlank(reason, "Lý do xóa nợ"));
         payment.Allocate(openItems, null);
         if (payment.UnallocatedAmount.IsPositive) throw new DomainException("Số tiền xóa nợ lớn hơn số đang nợ.");
+        return payment;
+    }
+
+    /// <summary>
+    /// Trả hàng trừ vào công nợ: trừ khoản của chứng từ gốc trước (nếu còn mở), rồi các khoản cũ nhất.
+    /// Không phát sinh tiền nên không vào quỹ ca.
+    /// </summary>
+    public static DebtPayment ReturnCredit(string number, PartyType partyType, Guid partyId, Money amount,
+        IReadOnlyList<DebtItem> openItems, Guid? preferredSourceDocumentId, Guid createdBy, DateTime at, string note)
+    {
+        var payment = Create(number, partyType, partyId, amount, DebtPaymentKind.ReturnCredit, null, createdBy, at, null, note);
+        var order = openItems
+            .OrderBy(i => i.SourceDocumentId == preferredSourceDocumentId ? 0 : 1)
+            .ThenBy(i => i.IncurredAt).ThenBy(i => i.SourceDocumentNumber)
+            .Select(i => i.Id).ToList();
+        payment.Allocate(openItems, order);
+        if (payment.UnallocatedAmount.IsPositive)
+            throw new DomainException($"Chỉ trừ được {amount - payment.UnallocatedAmount} vào công nợ (số đang nợ). Chọn hoàn tiền mặt hoặc chuyển khoản.");
         return payment;
     }
 

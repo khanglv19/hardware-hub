@@ -12,4 +12,9 @@ public sealed partial class InvoicesPage : Page
     public InvoicesPage() => InitializeComponent();
 
     protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.SearchCommand.ExecuteAsync(null);
+
+    private void OnReturn(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is { } d) ShellPage.Current?.Select("Returns", d.Id);
+    }
 }

@@ -12,6 +12,7 @@ using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
+using HardwareHub.Domain.Sales;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
@@ -458,6 +459,75 @@ public sealed class SalesFlowTests : IAsyncLifetime
         File.Exists(info.Path).ShouldBeTrue();
         info.SizeBytes.ShouldBeGreaterThan(100_000);
         backup.List().ShouldContain(b => b.Path == info.Path);
+    }
+
+
+    [Fact]
+    public async Task Customer_and_supplier_returns_adjust_stock_debt_cash_and_revenue()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("CB16", "CB 16A", "cái", [],
+            [new PriceInput("cái", PriceTier.Retail, 100_000)], []));
+        var unitId = (await Query(new SearchProductsQuery("cb 16"))).Single().Units.Single().Id;
+        var supplierId = await Send(new SaveSupplierCommand(null, null, "Điện Quang", null, null, null));
+        var customer = await Send(new SaveCustomerCommand(null, null, "Anh Tư thợ điện", "0909", null, PriceTier.Retail, 5_000_000, 30, null));
+        await Send(new OpenShiftCommand(0));
+        await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 60_000)], PaidAmount: 0));
+
+        // Bán nợ 10 cái, giảm cả đơn 50k → mỗi cái hoàn 95k
+        var sale = await Send(new CheckoutSaleCommand(customer, [new CheckoutLine(productId, unitId, 10)], [], OrderDiscount: 50_000));
+        sale.Debt.ShouldBe(950_000);
+        var returnable = await Query(new GetReturnableInvoiceQuery(sale.InvoiceId));
+        var line = returnable.Lines.ShouldHaveSingleItem();
+        line.RefundUnitPrice.ShouldBe(95_000);
+
+        // Trả 3 cái trừ nợ (2 nhập lại kho, 1 hỏng)
+        var r1 = await Send(new CreateSalesReturnCommand(sale.InvoiceId, null,
+            [new ReturnLineRequest(line.InvoiceLineId, 2), new ReturnLineRequest(line.InvoiceLineId, 1, Restock: false)], null, 0, RefundMethod.DebtCredit, "Dư hàng"));
+        r1.Refund.ShouldBe(285_000);
+        r1.Number.ShouldStartWith("TH-");
+        (await Query(new GetCustomerCreditQuery(customer))).CurrentDebt.ShouldBe(950_000 - 285_000);
+        (await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId))).OnHand.Value.ShouldBe(12m);
+
+        // Trả thêm 2 cái lấy tiền mặt, trừ phí 10k; không được trả quá số đã mua
+        var r2 = await Send(new CreateSalesReturnCommand(sale.InvoiceId, null, [new ReturnLineRequest(line.InvoiceLineId, 2)], null, 10_000, RefundMethod.Cash, null));
+        r2.Refund.ShouldBe(180_000);
+        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(-180_000);
+        await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(sale.InvoiceId, null,
+            [new ReturnLineRequest(line.InvoiceLineId, 6)], null, 0, RefundMethod.Cash, null)));
+        (await Query(new GetReturnableInvoiceQuery(sale.InvoiceId))).Lines[0].Remaining.ShouldBe(5);
+
+        // Khách lẻ không trừ nợ được; trả không hóa đơn thì thu ngân cần chủ duyệt
+        var walkInSale = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unitId, 1)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]));
+        var walkInLine = (await Query(new GetReturnableInvoiceQuery(walkInSale.InvoiceId))).Lines[0].InvoiceLineId;
+        await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(walkInSale.InvoiceId, null,
+            [new ReturnLineRequest(walkInLine, 1)], null, 0, RefundMethod.DebtCredit, null)));
+
+        var cashierId = await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
+        _user.SignIn(await Query(new SignInQuery("lan", "thungan1")));
+        await Send(new OpenShiftCommand(0));
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new CreateSalesReturnCommand(null, customer, [],
+            [new FreeReturnLine(productId, unitId, 1, 90_000)], 0, RefundMethod.DebtCredit, "Không còn hóa đơn")));
+        await Send(new CreateSalesReturnCommand(null, customer, [], [new FreeReturnLine(productId, unitId, 1, 90_000)], 0, RefundMethod.DebtCredit,
+            "Không còn hóa đơn", new ApprovalCredentials("di", "matkhau123")));
+        (await Query(new GetCustomerCreditQuery(customer))).CurrentDebt.ShouldBe(950_000 - 285_000 - 90_000);
+
+        // Báo cáo: doanh thu 950k + 100k − 285k − 180k − 90k; giá vốn chỉ trừ phần nhập lại kho
+        _user.SignIn(owner);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var report = await Query(new SalesReportQuery(today, today));
+        report.Revenue.ShouldBe(950_000 + 100_000 - 285_000 - 180_000 - 90_000);
+        report.Cost.ShouldBe(11 * 60_000 - 5 * 60_000);
+        report.Days.Single().Returns.ShouldBe(555_000);
+        report.Products.Single().BaseQuantity.ShouldBe(11 - 6);
+
+        // Trả NCC 4 cái: trừ kho, giảm nợ phải trả
+        var pr = await Send(new CreatePurchaseReturnCommand(supplierId, null, [new SupplierReturnLine(productId, unitId, 4, 60_000)], RefundMethod.DebtCredit, "Hàng lỗi"));
+        pr.Number.ShouldStartWith("TN-");
+        (await Query(new DashboardQuery())).Payables.ShouldBe(20 * 60_000 - 4 * 60_000);
+        (await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId))).OnHand.Value.ShouldBe(20 - 11 + 5 - 4);
+        (await Query(new SearchReturnsQuery(today, today))).Count.ShouldBe(4);
     }
 
     private sealed class TestUser : ICurrentUser

@@ -23,6 +23,7 @@ public enum CashCategory
     SupplierPayment = 4,
     Expense = 5,     // Chi vặt: xăng, ăn uống, bốc vác thuê
     SaleRefund = 6,
+    SupplierRefund = 7, // NCC hoàn tiền khi trả hàng
     Other = 9,
 }
 

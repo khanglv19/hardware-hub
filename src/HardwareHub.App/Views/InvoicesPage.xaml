@@ -70,6 +70,7 @@
                     <Button Content="In K80" Command="{x:Bind ViewModel.PrintK80Command}" />
                     <Button Content="In A5" Command="{x:Bind ViewModel.PrintA5Command}" />
                     <Button Content="PDF" Command="{x:Bind ViewModel.PdfCommand}" />
+                    <Button Content="Trả hàng" Click="OnReturn" IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
                     <Button Content="Hủy hóa đơn" Command="{x:Bind ViewModel.CancelCommand}" IsEnabled="{x:Bind ViewModel.CanCancel, Mode=OneWay}" />
                 </StackPanel>
                 <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />

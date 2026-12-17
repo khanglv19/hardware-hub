@@ -183,3 +183,60 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         b.HasIndex(x => x.At);
     }
 }
+
+internal sealed class SalesReturnConfiguration : IEntityTypeConfiguration<SalesReturn>
+{
+    public void Configure(EntityTypeBuilder<SalesReturn> b)
+    {
+        b.ToTable("SalesReturns", "sales");
+        b.Property(x => x.Number).HasMaxLength(30);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.InvoiceId);
+        b.HasIndex(x => x.ReturnedAt);
+        b.Property(x => x.InvoiceNumber).HasMaxLength(30);
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey("SalesReturnId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).AutoInclude();
+    }
+}
+
+internal sealed class SalesReturnLineConfiguration : IEntityTypeConfiguration<SalesReturnLine>
+{
+    public void Configure(EntityTypeBuilder<SalesReturnLine> b)
+    {
+        b.ToTable("SalesReturnLines", "sales");
+        b.Property(x => x.ProductName).HasMaxLength(300);
+        b.Property(x => x.UnitName).HasMaxLength(50);
+        b.HasIndex(x => x.InvoiceLineId);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PurchaseReturnConfiguration : IEntityTypeConfiguration<PurchaseReturn>
+{
+    public void Configure(EntityTypeBuilder<PurchaseReturn> b)
+    {
+        b.ToTable("PurchaseReturns", "purchasing");
+        b.Property(x => x.Number).HasMaxLength(30);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.ReturnedAt);
+        b.Property(x => x.ReceiptNumber).HasMaxLength(30);
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey("PurchaseReturnId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).AutoInclude();
+    }
+}
+
+internal sealed class PurchaseReturnLineConfiguration : IEntityTypeConfiguration<PurchaseReturnLine>
+{
+    public void Configure(EntityTypeBuilder<PurchaseReturnLine> b)
+    {
+        b.ToTable("PurchaseReturnLines", "purchasing");
+        b.Property(x => x.ProductName).HasMaxLength(300);
+        b.Property(x => x.UnitName).HasMaxLength(50);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

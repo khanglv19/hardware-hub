@@ -145,12 +145,12 @@ internal sealed class ExportHandler(
                 var to = q.To ?? today;
                 var r = await dispatcher.QueryAsync(new SalesReportQuery(from, to), ct);
                 var sub = $"Từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}";
-                List<ExportColumn> dayCols = [new("Ngày", Date), new("Số HĐ"), new("Doanh thu", Money, Sum: true), new("Giảm giá", Money, Sum: true)];
+                List<ExportColumn> dayCols = [new("Ngày", Date), new("Số HĐ"), new("Doanh thu (đã trừ trả hàng)", Money, Width: 18, Sum: true), new("Hàng trả", Money, Sum: true), new("Giảm giá", Money, Sum: true)];
                 if (r.IncludesCost) dayCols.AddRange([new("Giá vốn", Money, Sum: true), new("Lãi gộp", Money, Sum: true)]);
                 dayCols.AddRange([new("Tiền mặt", Money, Sum: true), new("Chuyển khoản", Money, Sum: true), new("Ghi nợ", Money, Sum: true)]);
                 var dayRows = r.Days.Select(d => r.IncludesCost
-                    ? new object?[] { d.Date, d.Invoices, d.Revenue, d.Discounts, d.Cost, d.GrossProfit, d.Cash, d.Transfer, d.Debt }
-                    : new object?[] { d.Date, d.Invoices, d.Revenue, d.Discounts, d.Cash, d.Transfer, d.Debt }).ToList();
+                    ? new object?[] { d.Date, d.Invoices, d.Revenue, d.Returns, d.Discounts, d.Cost, d.GrossProfit, d.Cash, d.Transfer, d.Debt }
+                    : new object?[] { d.Date, d.Invoices, d.Revenue, d.Returns, d.Discounts, d.Cash, d.Transfer, d.Debt }).ToList();
                 List<ExportColumn> pCols = [new("Mã hàng"), new("Tên hàng", Width: 40), new("ĐVT gốc"), new("Số lượng", Quantity, Sum: true), new("Doanh thu", Money, Sum: true)];
                 if (r.IncludesCost) pCols.AddRange([new("Giá vốn", Money, Sum: true), new("Lãi gộp", Money, Sum: true)]);
                 var pRows = r.Products.Select(p => r.IncludesCost

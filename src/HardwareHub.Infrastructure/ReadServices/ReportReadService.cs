@@ -50,27 +50,45 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
         var costByInvoice = movements.GroupBy(m => m.SourceDocumentId!.Value).ToDictionary(g => g.Key, g => -g.Sum(m => m.CostAmount.Amount));
         var costByProduct = movements.GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => -g.Sum(m => m.CostAmount.Amount));
 
-        var days = done.GroupBy(i => DateOnly.FromDateTime(i.CompletedAt!.Value)).OrderBy(g => g.Key).Select(g =>
+        // Hàng khách trả trong kỳ: giảm doanh thu theo tiền hoàn, giảm giá vốn theo phần nhập lại kho
+        var returns = await db.SalesReturns.AsNoTracking().Where(r => r.ReturnedAt >= start && r.ReturnedAt < end).ToListAsync(ct);
+        var returnIds = returns.Select(r => r.Id).ToList();
+        var restocked = await db.StockMovements.AsNoTracking()
+            .Where(m => m.Type == StockMovementType.SaleReturn && m.SourceDocumentId != null && returnIds.Contains(m.SourceDocumentId.Value))
+            .ToListAsync(ct);
+        var restockByReturn = restocked.GroupBy(m => m.SourceDocumentId!.Value).ToDictionary(g => g.Key, g => g.Sum(m => m.CostAmount.Amount));
+        var restockByProduct = restocked.GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => g.Sum(m => m.CostAmount.Amount));
+
+        var dates = done.Select(i => DateOnly.FromDateTime(i.CompletedAt!.Value))
+            .Concat(returns.Select(r => DateOnly.FromDateTime(r.ReturnedAt))).Distinct().Order();
+        var days = dates.Select(date =>
         {
-            var revenue = g.Sum(i => i.Total.Amount);
-            var cost = g.Sum(i => costByInvoice.GetValueOrDefault(i.Id));
+            var g = done.Where(i => DateOnly.FromDateTime(i.CompletedAt!.Value) == date).ToList();
+            var dayReturns = returns.Where(r => DateOnly.FromDateTime(r.ReturnedAt) == date).ToList();
+            var returned = dayReturns.Sum(r => r.RefundAmount.Amount);
+            var revenue = g.Sum(i => i.Total.Amount) - returned;
+            var cost = g.Sum(i => costByInvoice.GetValueOrDefault(i.Id)) - dayReturns.Sum(r => restockByReturn.GetValueOrDefault(r.Id));
             var discounts = g.Sum(i => i.Lines.Sum(l => l.Discount.Amount) + i.OrderDiscount.Amount + i.RoundingDiscount.Amount);
             var payments = g.SelectMany(i => i.Payments).ToList();
-            return new SalesDayRow(g.Key, g.Count(), revenue, discounts, cost, revenue - cost,
+            return new SalesDayRow(date, g.Count, revenue, discounts, cost, revenue - cost,
                 payments.Where(p => p.Method == PaymentMethod.Cash).Sum(p => p.Amount.Amount),
                 payments.Where(p => p.Method == PaymentMethod.BankTransfer).Sum(p => p.Amount.Amount),
-                g.Sum(i => i.DebtAmount.Amount));
+                g.Sum(i => i.DebtAmount.Amount), returned);
         }).ToList();
 
-        var productIds = done.SelectMany(i => i.Lines.Select(l => l.ProductId)).Distinct().ToList();
+        var returnLines = returns.SelectMany(r => r.Lines.Select(l => (l, Share: r.GoodsAmount.IsZero ? 0m : (decimal)r.RefundAmount.Amount / r.GoodsAmount.Amount))).ToList();
+        var productIds = done.SelectMany(i => i.Lines.Select(l => l.ProductId)).Concat(returnLines.Select(x => x.l.ProductId)).Distinct().ToList();
         var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
-        var byProduct = done.SelectMany(i => i.Lines).GroupBy(l => l.ProductId).Select(g =>
+        var byProduct = productIds.Select(id =>
         {
-            var p = products.GetValueOrDefault(g.Key);
-            var revenue = g.Sum(l => l.Amount.Amount);
-            var cost = costByProduct.GetValueOrDefault(g.Key);
-            return new ProductSalesRow(g.Key, p?.Code ?? "", p?.Name ?? g.First().ProductName, p?.Units.Single(u => u.IsBase).Name ?? "",
-                g.Sum(l => l.BaseQuantity.Value), revenue, cost, revenue - cost);
+            var sold = done.SelectMany(i => i.Lines).Where(l => l.ProductId == id).ToList();
+            var back = returnLines.Where(x => x.l.ProductId == id).ToList();
+            var p = products.GetValueOrDefault(id);
+            var revenue = sold.Sum(l => l.Amount.Amount) - back.Sum(x => (long)Math.Round(x.l.Amount.Amount * x.Share));
+            var cost = costByProduct.GetValueOrDefault(id) - restockByProduct.GetValueOrDefault(id);
+            return new ProductSalesRow(id, p?.Code ?? "", p?.Name ?? sold.Concat([]).Select(l => l.ProductName).FirstOrDefault() ?? back.First().l.ProductName,
+                p?.Units.Single(u => u.IsBase).Name ?? "",
+                sold.Sum(l => l.BaseQuantity.Value) - back.Sum(x => x.l.BaseQuantity.Value), revenue, cost, revenue - cost);
         }).OrderByDescending(r => r.Revenue).ToList();
 
         var expenses = await db.Shifts.AsNoTracking()

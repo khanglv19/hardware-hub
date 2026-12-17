@@ -46,3 +46,37 @@ internal sealed class ReceiveStockOnGoodsReceived(IStockRepository stock) : IDom
             stock.AddMovement(items[received.ProductId].Receive(received.BaseQuantity, received.UnitCost, StockMovementType.Purchase, e.OccurredAt, source));
     }
 }
+
+/// <summary>Khách trả hàng còn bán được: nhập lại kho theo giá vốn lúc bán (nếu có hóa đơn gốc), hàng hỏng không nhập.</summary>
+internal sealed class RestockOnCustomerReturn(IStockRepository stock) : IDomainEventHandler<GoodsReturnedByCustomer>
+{
+    public async Task HandleAsync(GoodsReturnedByCustomer e, CancellationToken ct)
+    {
+        var restock = e.Items.Where(i => i.Restock).ToList();
+        if (restock.Count == 0) return;
+        var items = await stock.GetOrCreateAsync(restock.Select(i => i.ProductId).Distinct(), ct);
+        var saleCost = e.InvoiceId is { } invoiceId
+            ? (await stock.GetMovementsBySourceAsync(invoiceId, ct)).Where(m => m.Type == StockMovementType.Sale)
+                .GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => g.First().UnitCost)
+            : [];
+        var source = new DocumentRef(e.ReturnId, e.ReturnNumber);
+        foreach (var r in restock)
+        {
+            var item = items[r.ProductId];
+            var cost = saleCost.TryGetValue(r.ProductId, out var c) ? c : item.AverageCost;
+            stock.AddMovement(item.Restore(r.BaseQuantity, cost, StockMovementType.SaleReturn, e.OccurredAt, source, "Khách trả hàng"));
+        }
+    }
+}
+
+/// <summary>Trả hàng nhà cung cấp: xuất kho theo giá vốn bình quân.</summary>
+internal sealed class IssueStockOnSupplierReturn(IStockRepository stock, StoreOptions options) : IDomainEventHandler<GoodsReturnedToSupplier>
+{
+    public async Task HandleAsync(GoodsReturnedToSupplier e, CancellationToken ct)
+    {
+        var items = await stock.GetOrCreateAsync(e.Items.Select(i => i.ProductId).Distinct(), ct);
+        var source = new DocumentRef(e.ReturnId, e.ReturnNumber);
+        foreach (var r in e.Items)
+            stock.AddMovement(items[r.ProductId].Issue(r.BaseQuantity, StockMovementType.PurchaseReturn, e.OccurredAt, options.AllowNegativeStock, source, "Trả hàng NCC"));
+    }
+}

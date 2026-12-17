@@ -10,7 +10,8 @@ namespace HardwareHub.Application.Reports;
 public sealed record StockRow(Guid ProductId, string Code, string Name, string? Category, string BaseUnit, decimal OnHand, decimal MinStock,
     decimal AverageCost, long Value, bool IsLow, bool IsNegative);
 
-public sealed record SalesDayRow(DateOnly Date, int Invoices, long Revenue, long Discounts, long Cost, long GrossProfit, long Cash, long Transfer, long Debt);
+/// <summary>Doanh thu đã trừ hàng khách trả trong ngày (<paramref name="Returns"/>); giá vốn đã trừ phần nhập lại kho.</summary>
+public sealed record SalesDayRow(DateOnly Date, int Invoices, long Revenue, long Discounts, long Cost, long GrossProfit, long Cash, long Transfer, long Debt, long Returns = 0);
 
 public sealed record ProductSalesRow(Guid ProductId, string Code, string Name, string BaseUnit, decimal BaseQuantity, long Revenue, long Cost, long GrossProfit);
 

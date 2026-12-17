@@ -25,6 +25,15 @@ public static class Format
         HardwareHub.Application.DataExchange.RowStatus.Duplicate => "Trùng",
         _ => "Lỗi",
     };
+    public static bool Not(bool value) => !value;
+    public static Microsoft.UI.Xaml.Visibility Visible(bool value) => value ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public static Microsoft.UI.Xaml.Visibility Collapsed(bool value) => Visible(!value);
+    public static string RefundMethod(HardwareHub.Domain.Sales.RefundMethod method, bool supplier) => method switch
+    {
+        HardwareHub.Domain.Sales.RefundMethod.Cash => supplier ? "NCC trả tiền mặt" : "Hoàn tiền mặt",
+        HardwareHub.Domain.Sales.RefundMethod.BankTransfer => supplier ? "NCC chuyển khoản" : "Hoàn chuyển khoản",
+        _ => supplier ? "Trừ nợ NCC" : "Trừ công nợ",
+    };
     public static string Percent(double value) => value.ToString("0.0%", Vi);
     public static string Day(System.DateOnly value) => value.ToString("dd/MM/yyyy", Vi);
     public static string FileSize(long bytes) => bytes >= 1_048_576 ? $"{bytes / 1_048_576.0:0.0} MB" : $"{bytes / 1024.0:0} KB";
