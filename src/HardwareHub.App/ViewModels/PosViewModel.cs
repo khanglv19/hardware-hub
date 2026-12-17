@@ -10,6 +10,7 @@ using HardwareHub.Application.Partners;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Pricing;
+using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.App.ViewModels;
 
@@ -146,6 +147,29 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         : q.State == QuotationState.Expired ? $"Báo giá {q.Number} đã hết hạn ngày {q.ValidUntil:dd/MM/yyyy}: đơn tính theo giá hiện hành."
         : $"Đơn từ báo giá {q.Number}, giữ giá đã báo đến {q.ValidUntil:dd/MM/yyyy}.";
 
+    // ---------- Giao hàng ----------
+    [ObservableProperty] public partial bool IsDelivery { get; set; }
+    [ObservableProperty] public partial string DeliveryAddress { get; set; } = "";
+    [ObservableProperty] public partial string DeliveryPhone { get; set; } = "";
+    [ObservableProperty] public partial DateTimeOffset? DeliveryDate { get; set; }
+    [ObservableProperty] public partial double DeliveryFee { get; set; }
+    /// <summary>Lập luôn phiếu giao cho toàn bộ hàng; tắt khi muốn giao nhiều đợt.</summary>
+    [ObservableProperty] public partial bool DeliverAllAtOnce { get; set; } = true;
+
+    partial void OnIsDeliveryChanged(bool value)
+    {
+        if (value && string.IsNullOrWhiteSpace(DeliveryAddress)) DeliveryAddress = SelectedProject?.Address ?? Customer?.Address ?? "";
+        if (value && string.IsNullOrWhiteSpace(DeliveryPhone)) DeliveryPhone = Customer is { IsWalkIn: false } c ? c.Phone ?? "" : "";
+        Recalculate();
+    }
+
+    partial void OnDeliveryFeeChanged(double value) => Recalculate();
+
+    private DeliveryRequest? BuildDelivery() => !IsDelivery ? null : new DeliveryRequest(
+        new DeliveryDetails(DeliveryAddress.Trim(), string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName.Trim(),
+            string.IsNullOrWhiteSpace(DeliveryPhone) ? null : DeliveryPhone.Trim(), DeliveryDate?.Date),
+        (long)DeliveryFee, DeliverAllAtOnce);
+
     [ObservableProperty] public partial long Subtotal { get; set; }
     [ObservableProperty] public partial long RoundingAmount { get; set; }
     [ObservableProperty] public partial long Total { get; set; }
@@ -173,7 +197,7 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         Subtotal = Lines.Sum(l => l.Amount);
         var afterDiscount = Subtotal - (long)OrderDiscount;
         RoundingAmount = RoundDown ? afterDiscount % store.RoundingUnit : 0;
-        Total = Math.Max(0, afterDiscount - RoundingAmount);
+        Total = Math.Max(0, afterDiscount - RoundingAmount + (IsDelivery ? (long)DeliveryFee : 0));
         var paid = (long)CashReceived + (long)BankTransfer;
         Change = Math.Max(0, paid - Total);
         DebtAmount = Math.Max(0, Total - paid);
@@ -303,7 +327,8 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
             (long)OrderDiscount, RoundDown, SelectedProject?.Id,
             string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName, approval,
             string.IsNullOrWhiteSpace(Note) ? null : Note,
-            Quotation is { } q && !EditingQuotation ? q.Id : null));
+            Quotation is { } q && !EditingQuotation ? q.Id : null,
+            BuildDelivery()));
 
         LastResult = result;
         var change = Change;
@@ -410,6 +435,12 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
 
     private void ResetOrder()
     {
+        IsDelivery = false;
+        DeliveryAddress = "";
+        DeliveryPhone = "";
+        DeliveryDate = null;
+        DeliveryFee = 0;
+        DeliverAllAtOnce = true;
         Quotation = null;
         EditingQuotation = false;
         QuoteValidDays = double.NaN;

@@ -43,7 +43,7 @@
                             <TextBlock Text="{x:Bind Code}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="2">
-                                <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" />
+                                <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" /><Run Text="{x:Bind h:Format.AwaitingDelivery(AwaitingDelivery)}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </TextBlock>
                         </Grid>
                     </DataTemplate>
@@ -169,6 +169,17 @@
                 <TextBlock><Run Text="Tiền thối: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
                 <TextBlock Foreground="{ThemeResource SystemFillColorCautionBrush}"><Run Text="Ghi nợ: " /><Run Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
                 <TextBox Header="Ghi chú" Text="{x:Bind ViewModel.Note, Mode=TwoWay}" />
+
+                <CheckBox Content="Giao hàng tận nơi (trừ kho khi xuất giao)" IsChecked="{x:Bind ViewModel.IsDelivery, Mode=TwoWay}" />
+                <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.IsDelivery, Mode=OneWay}">
+                    <TextBox Header="Địa chỉ giao" Text="{x:Bind ViewModel.DeliveryAddress, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Header="SĐT người nhận" Width="140" Text="{x:Bind ViewModel.DeliveryPhone, Mode=TwoWay}" />
+                        <CalendarDatePicker Header="Ngày hẹn" Date="{x:Bind ViewModel.DeliveryDate, Mode=TwoWay}" DateFormat="{}{day.integer}/{month.integer}/{year.full}" />
+                    </StackPanel>
+                    <c:MoneyBox Header="Phí giao (0 = miễn phí)" Width="150" HorizontalAlignment="Left" Value="{x:Bind ViewModel.DeliveryFee, Mode=TwoWay}" />
+                    <CheckBox Content="Giao một lần toàn bộ (bỏ chọn để giao nhiều đợt)" IsChecked="{x:Bind ViewModel.DeliverAllAtOnce, Mode=TwoWay}" />
+                </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <CheckBox Content="In hóa đơn" IsChecked="{x:Bind ViewModel.PrintAfterCheckout, Mode=TwoWay}" />

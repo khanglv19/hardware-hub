@@ -16,25 +16,15 @@ Giai đoạn 1:
 Giai đoạn 2:
 - Trả hàng: khách trả theo hóa đơn/không hóa đơn, trả nhà cung cấp
 - Kiểm kho: chụp tồn, phiếu đếm, duyệt chênh lệch
+- Báo giá: lưu từ màn hình bán hàng, hiệu lực 3 ngày (thép) / 15 ngày, chuyển thành đơn giữ giá báo, sửa, hủy, PDF
+- Giao hàng: đơn "Giao hàng tận nơi" có phí giao, giao nhiều đợt, trừ kho khi xuất giao,
+  giao thiếu nhập lại kho, tiền thu hộ vào quỹ ca và trừ nợ hóa đơn, tìm hàng hiện "chờ giao", in phiếu giao A5
 
-## Đang làm
+## Còn lại (giai đoạn sau)
 
-- Báo giá: phần nghiệp vụ xong và đã test (commit c789b1e): `Quotation`, `SaveQuotationCommand`,
-  `CancelQuotationCommand`, `SearchQuotationsQuery`, `GetQuotationQuery`, mẫu in `QuotationPrint`,
-  `CheckoutSaleCommand.QuotationId` đánh dấu đã chuyển đơn.
-  Việc tiếp theo là màn hình:
-  1. POS: nút "Lưu báo giá" (dùng giỏ hàng hiện tại, thêm ô hạn hiệu lực, phí vận chuyển, người nhận).
-  2. POS nhận tham số quotationId qua `ShellPage.Current.Select("Pos", id)`: nạp khách (GetCustomerQuery)
-     và hàng (tìm theo mã bằng SearchProductsQuery, chưa có query lấy theo Id). Còn hiệu lực thì đặt
-     giá sửa tay bằng giá báo; hết hạn thì dùng giá hiện hành và báo cho người bán.
-     Khi chốt đơn thì truyền QuotationId.
-  3. Trang Báo giá: danh sách, chi tiết, In/PDF, Chuyển thành đơn, Sửa, Hủy; thêm vào Shell và --smoke.
-
-## Còn lại
-
-- Phiếu giao hàng: giao nhiều đợt, phân xe/tài xế, phí giao, tiền thu hộ vào quỹ ca,
-  trừ kho khi xuất giao, "tồn đã bán chờ giao"
-- Giai đoạn sau: phiếu mượn/trả dụng cụ, giữ hàng cho báo giá, bù trừ công nợ, khách đặt cọc
+- Trả hàng của đơn giao: hiện kiểm theo số trên hóa đơn, chưa giới hạn theo số đã giao thực tế
+- Phiếu mượn/trả dụng cụ, giữ hàng cho báo giá, bù trừ công nợ, khách đặt cọc
+- Ảnh/chữ ký xác nhận giao hàng, nối cân điện tử, hóa đơn điện tử
 
 ## Cách kiểm tra
 

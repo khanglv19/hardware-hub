@@ -35,6 +35,7 @@ internal sealed partial class DocumentRenderer
             Row(col, "Tiền hàng", M(inv.Subtotal));
             if (inv.LineDiscounts + inv.OrderDiscount > 0) Row(col, "Giảm giá", "-" + M(inv.LineDiscounts + inv.OrderDiscount));
             if (inv.RoundingDiscount > 0) Row(col, "Bớt lẻ", "-" + M(inv.RoundingDiscount));
+            if (inv.ShippingFee > 0) Row(col, "Phí giao hàng", M(inv.ShippingFee));
             Row(col, "TỔNG CỘNG", M(inv.Total), bold: true);
             foreach (var p in inv.Payments)
                 Row(col, p.Method == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản", M(p.Amount));
