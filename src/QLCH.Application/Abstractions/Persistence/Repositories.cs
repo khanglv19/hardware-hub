@@ -1,0 +1,62 @@
+using QLCH.Domain.Cash;
+using QLCH.Domain.Catalog;
+using QLCH.Domain.Common;
+using QLCH.Domain.Debts;
+using QLCH.Domain.Identity;
+using QLCH.Domain.Inventory;
+using QLCH.Domain.Partners;
+
+namespace QLCH.Application.Abstractions.Persistence;
+
+/// <summary>Kho chứa aggregate: chỉ tải/thêm nguyên aggregate, không lộ IQueryable ra ngoài.</summary>
+public interface IRepository<T> where T : AggregateRoot
+{
+    Task<T?> FindAsync(Guid id, CancellationToken ct);
+    void Add(T aggregate);
+}
+
+public interface IProductRepository : IRepository<Product>
+{
+    Task<IReadOnlyList<Product>> GetManyAsync(IEnumerable<Guid> ids, CancellationToken ct);
+    Task<bool> CodeExistsAsync(string code, CancellationToken ct);
+}
+
+public interface ICustomerRepository : IRepository<Customer>
+{
+    Task<Customer> GetWalkInAsync(CancellationToken ct);
+}
+
+public interface IUserRepository : IRepository<User>
+{
+    Task<User?> FindByUsernameAsync(string username, CancellationToken ct);
+    Task<bool> AnyAsync(CancellationToken ct);
+}
+
+public interface IStockRepository
+{
+    /// <summary>Lấy số dư tồn của các mặt hàng, tạo mới nếu chưa có (mặt hàng chưa từng nhập).</summary>
+    Task<IReadOnlyDictionary<Guid, StockItem>> GetOrCreateAsync(IEnumerable<Guid> productIds, CancellationToken ct);
+    void AddMovement(StockMovement movement);
+    Task<IReadOnlyList<StockMovement>> GetMovementsBySourceAsync(Guid sourceDocumentId, CancellationToken ct);
+}
+
+public interface IDebtRepository : IRepository<DebtItem>
+{
+    Task<IReadOnlyList<DebtItem>> GetOpenItemsAsync(PartyType partyType, Guid partyId, CancellationToken ct);
+    Task<DebtItem?> FindBySourceAsync(Guid sourceDocumentId, CancellationToken ct);
+    void AddPayment(DebtPayment payment);
+}
+
+public interface IShiftRepository : IRepository<Shift>
+{
+    Task<Shift?> GetOpenShiftAsync(Guid cashierId, CancellationToken ct);
+}
+
+/// <summary>
+/// Đơn vị công việc: lưu mọi thay đổi trong một transaction, kèm phát domain event
+/// cho đến khi không còn event nào (sự kiện có thể sinh sự kiện mới).
+/// </summary>
+public interface IUnitOfWork
+{
+    Task<TResult> ExecuteInTransactionAsync<TResult>(Func<Task<TResult>> work, CancellationToken ct);
+}

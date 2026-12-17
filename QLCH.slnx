@@ -1,0 +1,18 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/QLCH.Domain/QLCH.Domain.csproj" />
+    <Project Path="src/QLCH.Application/QLCH.Application.csproj" />
+    <Project Path="src/QLCH.Infrastructure/QLCH.Infrastructure.csproj" />
+    <Project Path="src/QLCH.App/QLCH.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QLCH.Domain.Tests/QLCH.Domain.Tests.csproj" />
+    <Project Path="tests/QLCH.Architecture.Tests/QLCH.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/architecture.md" />
+  </Folder>
+</Solution>

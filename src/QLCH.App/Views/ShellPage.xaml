@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="QLCH.App.Views.ShellPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <NavigationView x:Name="Nav" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" PaneDisplayMode="Left"
+                    OpenPaneLength="220" SelectionChanged="OnSelectionChanged">
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
+            <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
+            <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
+            <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
+            <NavigationViewItem Content="Công nợ" Tag="Debts" Icon="Contact" />
+            <NavigationViewItem Content="Ca làm việc" Tag="Shift" Icon="Clock" />
+            <NavigationViewItem Content="Báo cáo" Tag="Reports" Icon="ViewAll" />
+        </NavigationView.MenuItems>
+        <NavigationView.PaneFooter>
+            <TextBlock x:Name="UserText" Margin="16,8" Style="{StaticResource CaptionTextBlockStyle}" />
+        </NavigationView.PaneFooter>
+        <Frame x:Name="ContentFrame" Padding="24" />
+    </NavigationView>
+</Page>
