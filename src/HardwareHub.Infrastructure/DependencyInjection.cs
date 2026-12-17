@@ -40,6 +40,9 @@ public static class DependencyInjection
         services.AddScoped<Application.Sales.IReturnReadService, ReturnReadService>();
         services.AddScoped<IRepository<SalesQuotation>, Repository<SalesQuotation>>();
         services.AddScoped<Application.Sales.IQuotationReadService, QuotationReadService>();
+        services.AddScoped<IRepository<Domain.Sales.DeliveryNote>, Repository<Domain.Sales.DeliveryNote>>();
+        services.AddScoped<Application.Sales.IDeliveryRepository, DeliveryRepository>();
+        services.AddScoped<Application.Sales.IDeliveryReadService, DeliveryReadService>();
         services.AddScoped<IRepository<Domain.Inventory.StockCount>, Repository<Domain.Inventory.StockCount>>();
         services.AddScoped<Application.Inventory.IStockCountReadService, StockCountReadService>();
         services.AddScoped<IRepository<PriceEntry>, Repository<PriceEntry>>();

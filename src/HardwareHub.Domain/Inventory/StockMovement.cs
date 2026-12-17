@@ -11,6 +11,7 @@ public enum StockMovementType
     PurchaseReturn = 5,   // Trả hàng NCC
     SaleCancellation = 6, // Hủy hóa đơn → hoàn kho
     Adjustment = 7,       // Điều chỉnh sau kiểm kho
+    DeliveryReturn = 8,   // Giao không hết, phần còn lại nhập lại kho
 }
 
 /// <summary>

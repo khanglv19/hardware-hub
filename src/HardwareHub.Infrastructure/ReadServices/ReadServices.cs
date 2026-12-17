@@ -52,11 +52,33 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
             .GroupBy(e => e.ProductUnitId)
             .ToDictionary(g => g.Key, g => g.MaxBy(e => e.EffectiveFrom)!.Price.Amount);
 
+        var awaiting = await AwaitingDeliveryAsync(productIds, ct);
+
         return products.Select(p => new ProductSearchItem(
             p.Id, p.Code, p.Name, p.Units.Single(u => u.IsBase).Name, stock.GetValueOrDefault(p.Id), p.IsDiscontinued,
             p.Units.OrderBy(u => u.Factor)
                 .Select(u => new ProductUnitDto(u.Id, u.Name, u.Factor, u.IsBase, retail.TryGetValue(u.Id, out var price) ? price : null))
-                .ToList())).ToList();
+                .ToList(), awaiting.GetValueOrDefault(p.Id))).ToList();
+    }
+
+    /// <summary>Hàng đã bán (đơn giao tận nơi) nhưng chưa xuất kho, theo đơn vị gốc.</summary>
+    private async Task<Dictionary<Guid, decimal>> AwaitingDeliveryAsync(List<Guid> productIds, CancellationToken ct)
+    {
+        var since = clock.Now.AddDays(-365);
+        var invoices = db.SalesInvoices.Where(i => i.ForDelivery && i.Status == SalesInvoiceStatus.Completed && i.CompletedAt >= since);
+        var sold = await invoices.SelectMany(i => i.Lines).Where(l => productIds.Contains(l.ProductId))
+            .Select(l => new { l.ProductId, l.Quantity, l.ConversionFactor }).ToListAsync(ct);
+        if (sold.Count == 0) return [];
+        var invoiceIds = invoices.Select(i => i.Id);
+        var shipped = await db.DeliveryNotes
+            .Where(n => invoiceIds.Contains(n.InvoiceId) && (n.Status == DeliveryStatus.Dispatched || n.Status == DeliveryStatus.Delivered))
+            .SelectMany(n => n.Lines.Select(l => new { n.Status, l.ProductId, l.Quantity, l.DeliveredQuantity, l.ConversionFactor }))
+            .Where(x => productIds.Contains(x.ProductId)).ToListAsync(ct);
+        var result = sold.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity.Value * x.ConversionFactor));
+        foreach (var x in shipped)
+            result[x.ProductId] = result.GetValueOrDefault(x.ProductId)
+                                  - (x.Status == DeliveryStatus.Delivered ? x.DeliveredQuantity?.Value ?? x.Quantity.Value : x.Quantity.Value) * x.ConversionFactor;
+        return result.Where(kv => kv.Value > 0).ToDictionary();
     }
 }
 

@@ -32,6 +32,7 @@ public enum Permission
     ImportData,
     ManageUsers,
     ApproveStockCount,
+    ManageDeliveries,
 }
 
 /// <summary>Bảng phân quyền theo vai trò, đúng như mục "Vai trò người dùng và phân quyền" trong tài liệu nghiệp vụ.</summary>
@@ -44,11 +45,11 @@ public static class RolePermissions
         [
             Permission.SellAtCounter, Permission.SellOnCredit, Permission.ManageProducts, Permission.ChangePrices,
             Permission.ReceiveGoods, Permission.CollectDebt, Permission.ManageShift, Permission.AdjustStock,
-            Permission.ViewReports, Permission.ImportData,
+            Permission.ViewReports, Permission.ImportData, Permission.ManageDeliveries,
         ],
-        [Role.Cashier] = [Permission.SellAtCounter, Permission.SellOnCredit, Permission.CollectDebt, Permission.ManageShift],
-        [Role.Warehouse] = [Permission.ReceiveGoods, Permission.AdjustStock],
-        [Role.Driver] = [],
+        [Role.Cashier] = [Permission.SellAtCounter, Permission.SellOnCredit, Permission.CollectDebt, Permission.ManageShift, Permission.ManageDeliveries],
+        [Role.Warehouse] = [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ManageDeliveries],
+        [Role.Driver] = [Permission.ManageDeliveries],
     };
 
     public static bool Has(Role roles, Permission permission) =>

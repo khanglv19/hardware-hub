@@ -639,6 +639,95 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new SearchInvoicesQuery(today, today))).Count.ShouldBe(1);
     }
 
+
+    [Fact]
+    public async Task Delivery_issues_stock_on_dispatch_supports_split_shortfall_cod_and_cancellation()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var steel = await Send(new CreateProductCommand("THEP10", "Thép cây phi 10", "cây", [], [new PriceInput("cây", PriceTier.Retail, 100_000)], []));
+        var steelUnit = (await Query(new SearchProductsQuery("THEP10"))).Single().Units.Single().Id;
+        var pipe = await Send(new CreateProductCommand("ONG21", "Ống PVC 21", "cây", [], [new PriceInput("cây", PriceTier.Retail, 20_000)], []));
+        var pipeUnit = (await Query(new SearchProductsQuery("ONG21"))).Single().Units.Single().Id;
+        var supplier = await Send(new SaveSupplierCommand(null, null, "Hòa Phát", null, null, null));
+        await Send(new ReceiveGoodsCommand(supplier, [new ReceiveLine(steel, steelUnit, 200, 80_000), new ReceiveLine(pipe, pipeUnit, 100, 15_000)], PaidAmount: 0));
+        await Send(new OpenShiftCommand(0));
+        async Task<decimal> OnHand(Guid id) => (await Db(db => db.StockItems.SingleAsync(x => x.ProductId == id))).OnHand.Value;
+
+        // Khách lẻ đặt giao: 100 thép + 50 ống, phí giao 200.000, chưa trả → tài xế thu hộ; giao nhiều đợt nên không lập sẵn phiếu
+        var sale = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(steel, steelUnit, 100), new CheckoutLine(pipe, pipeUnit, 50)], [],
+            Delivery: new DeliveryRequest(new DeliveryDetails("Công trình 12 Lê Lợi", "Anh Tư", "0909"), Fee: 200_000, PlanAllNow: false)));
+        sale.Total.ShouldBe(10_000_000 + 1_000_000 + 200_000);
+        sale.Debt.ShouldBe(sale.Total);
+        (await OnHand(steel)).ShouldBe(200); // chưa trừ kho khi lập đơn
+        var found = (await Query(new SearchProductsQuery("THEP10"))).Single();
+        found.AwaitingDelivery.ShouldBe(100);
+        found.Available.ShouldBe(100);
+        (await Query(new ListAwaitingDeliveryQuery())).ShouldHaveSingleItem().InvoiceId.ShouldBe(sale.InvoiceId);
+
+        // Đợt 1: thép. Không lập quá số còn chờ giao
+        var plan = await Query(new GetDeliverableInvoiceQuery(sale.InvoiceId));
+        var steelLine = plan.Lines.Single(l => l.ProductName.StartsWith("Thép")).InvoiceLineId;
+        var pipeLine = plan.Lines.Single(l => l.ProductName.StartsWith("Ống")).InvoiceLineId;
+        await Should.ThrowAsync<DomainException>(() => Send(new PlanDeliveryCommand(sale.InvoiceId, [new DeliveryLineInput(steelLine, 101)],
+            new DeliveryDetails("Công trình 12 Lê Lợi"))));
+        var first = await Send(new PlanDeliveryCommand(sale.InvoiceId, [new DeliveryLineInput(steelLine, 100)],
+            new DeliveryDetails(plan.DefaultAddress ?? "Công trình 12 Lê Lợi", DriverName: "Chú Năm", Vehicle: "Xe tải 1T5"), CodAmount: 5_000_000));
+        first.Number.ShouldStartWith("GH-");
+        await Send(new DispatchDeliveryCommand(first.Id));
+        (await OnHand(steel)).ShouldBe(100);
+
+        // Khách nhận 95 cây, trả lại 5; tài xế thu 5 triệu → nhập lại 5, thu tiền vào ca, trừ nợ hóa đơn
+        var firstLine = (await Query(new GetDeliveryQuery(first.Id))).Lines.Single().Id;
+        await Send(new ConfirmDeliveryCommand(first.Id, [new DeliveryLineInput(firstLine, 95)], Collected: 5_000_000));
+        (await OnHand(steel)).ShouldBe(105);
+        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(5_000_000);
+        var debt = await Db(db => db.DebtItems.SingleAsync(d => d.SourceDocumentId == sale.InvoiceId));
+        debt.Outstanding.ShouldBe(new Money(sale.Total - 5_000_000));
+        plan = await Query(new GetDeliverableInvoiceQuery(sale.InvoiceId));
+        plan.Lines.Single(l => l.InvoiceLineId == steelLine).Remaining.ShouldBe(5);
+        (await Query(new SearchProductsQuery("THEP10"))).Single().AwaitingDelivery.ShouldBe(5);
+
+        // Đợt 2 lập rồi hủy phiếu; đợt 3 giao nốt 50 ống + 5 thép
+        var second = await Send(new PlanDeliveryCommand(sale.InvoiceId, [new DeliveryLineInput(pipeLine, 50)], new DeliveryDetails("Công trình 12 Lê Lợi")));
+        await Send(new CancelDeliveryCommand(second.Id));
+        var third = await Send(new PlanDeliveryCommand(sale.InvoiceId, [new DeliveryLineInput(pipeLine, 50), new DeliveryLineInput(steelLine, 5)],
+            new DeliveryDetails("Công trình 12 Lê Lợi")));
+        await Send(new DispatchDeliveryCommand(third.Id));
+        (await OnHand(pipe)).ShouldBe(50);
+        (await OnHand(steel)).ShouldBe(100);
+        await Send(new ConfirmDeliveryCommand(third.Id, []));
+        (await Query(new ListAwaitingDeliveryQuery())).ShouldBeEmpty();
+
+        // Đơn khác: xuất kho một phần rồi hủy hóa đơn → kho hoàn đúng phần đã xuất, phiếu hủy theo
+        var other = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(steel, steelUnit, 30), new CheckoutLine(pipe, pipeUnit, 20)], [],
+            Delivery: new DeliveryRequest(new DeliveryDetails("Hẻm 9"), PlanAllNow: false)));
+        var otherSteel = (await Query(new GetDeliverableInvoiceQuery(other.InvoiceId))).Lines.Single(l => l.ProductName.StartsWith("Thép")).InvoiceLineId;
+        var partial = await Send(new PlanDeliveryCommand(other.InvoiceId, [new DeliveryLineInput(otherSteel, 30)], new DeliveryDetails("Hẻm 9")));
+        await Send(new DispatchDeliveryCommand(partial.Id));
+        var partialLine = (await Query(new GetDeliveryQuery(partial.Id))).Lines.Single().Id;
+        await Send(new ConfirmDeliveryCommand(partial.Id, [new DeliveryLineInput(partialLine, 20)]));
+        (await OnHand(steel)).ShouldBe(80);
+        var pending = await Send(new PlanDeliveryCommand(other.InvoiceId, [new DeliveryLineInput(otherSteel, 10)], new DeliveryDetails("Hẻm 9")));
+        await Send(new DispatchDeliveryCommand(pending.Id));
+        (await OnHand(steel)).ShouldBe(70);
+        await Send(new CancelInvoiceCommand(other.InvoiceId, "Khách hủy công trình"));
+        (await OnHand(steel)).ShouldBe(100);
+        (await OnHand(pipe)).ShouldBe(50);
+        (await Query(new GetDeliveryQuery(pending.Id))).Status.ShouldBe(DeliveryStatus.Cancelled);
+
+        // Đơn giao lập sẵn một phiếu cho toàn bộ hàng, khách lẻ thì thu hộ bằng phần chưa trả
+        var full = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(pipe, pipeUnit, 10)], [new CheckoutPayment(PaymentMethod.Cash, 50_000)],
+            Delivery: new DeliveryRequest(new DeliveryDetails("Hẻm 5 Trần Phú"))));
+        var auto = (await Query(new SearchDeliveriesQuery(DateOnly.FromDateTime(DateTime.Today), DateOnly.FromDateTime(DateTime.Today))))
+            .Single(d => d.InvoiceNumber == full.Number);
+        auto.Status.ShouldBe(DeliveryStatus.Planned);
+        auto.CodAmount.ShouldBe(150_000);
+        await using (var scope = _sp.CreateAsyncScope())
+            scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
+                .RenderPdf(new DeliveryPrint(await Query(new GetDeliveryQuery(auto.Id))), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+    }
+
     private sealed class TestUser : ICurrentUser
     {
         private SignedInUser? _user;

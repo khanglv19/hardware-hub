@@ -1,6 +1,7 @@
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Inventory;
 using HardwareHub.Domain.Purchasing;
 using HardwareHub.Domain.Sales;
@@ -12,11 +13,44 @@ internal sealed class IssueStockOnSaleCompleted(IStockRepository stock, StoreOpt
 {
     public async Task HandleAsync(SaleCompleted e, CancellationToken ct)
     {
+        if (e.ForDelivery) return; // đơn giao tận nơi: trừ kho khi phiếu giao xuất kho
         var items = await stock.GetOrCreateAsync(e.Items.Select(i => i.ProductId).Distinct(), ct);
         var source = new DocumentRef(e.InvoiceId, e.InvoiceNumber);
 
         foreach (var sold in e.Items)
             stock.AddMovement(items[sold.ProductId].Issue(sold.BaseQuantity, StockMovementType.Sale, e.OccurredAt, options.AllowNegativeStock, source));
+    }
+}
+
+/// <summary>Phiếu giao xuất kho: trừ tồn, ghi sổ kho theo hóa đơn gốc (để hủy hóa đơn, trả hàng, báo cáo lãi tìm được giá vốn).</summary>
+internal sealed class IssueStockOnDeliveryDispatched(IStockRepository stock, StoreOptions options) : IDomainEventHandler<DeliveryDispatched>
+{
+    public async Task HandleAsync(DeliveryDispatched e, CancellationToken ct)
+    {
+        var items = await stock.GetOrCreateAsync(e.Items.Select(i => i.ProductId).Distinct(), ct);
+        var source = new DocumentRef(e.InvoiceId, e.Number);
+        foreach (var sold in e.Items)
+            stock.AddMovement(items[sold.ProductId].Issue(sold.BaseQuantity, StockMovementType.Sale, e.OccurredAt, options.AllowNegativeStock, source,
+                "Xuất giao " + e.Number));
+    }
+}
+
+/// <summary>Giao thiếu / khách từ chối một phần: nhập lại kho đúng giá vốn lúc xuất.</summary>
+internal sealed class RestockOnDeliveryShortfall(IStockRepository stock) : IDomainEventHandler<DeliveryCompleted>
+{
+    public async Task HandleAsync(DeliveryCompleted e, CancellationToken ct)
+    {
+        if (e.Returned.Count == 0) return;
+        var issued = (await stock.GetMovementsBySourceAsync(e.InvoiceId, ct)).Where(m => m.Type == StockMovementType.Sale).ToList();
+        var items = await stock.GetOrCreateAsync(e.Returned.Select(i => i.ProductId).Distinct(), ct);
+        var source = new DocumentRef(e.InvoiceId, e.Number);
+        foreach (var r in e.Returned)
+        {
+            var cost = issued.Where(m => m.ProductId == r.ProductId).OrderByDescending(m => m.SourceDocumentNumber == e.Number)
+                .Select(m => (decimal?)m.UnitCost).FirstOrDefault() ?? items[r.ProductId].AverageCost;
+            stock.AddMovement(items[r.ProductId].Restore(r.BaseQuantity, cost, StockMovementType.DeliveryReturn, e.OccurredAt, source,
+                "Giao không hết " + e.Number));
+        }
     }
 }
 
@@ -29,8 +63,15 @@ internal sealed class RestoreStockOnSaleCancelled(IStockRepository stock) : IDom
         var items = await stock.GetOrCreateAsync(issued.Select(m => m.ProductId).Distinct(), ct);
         var source = new DocumentRef(e.InvoiceId, e.InvoiceNumber);
 
-        foreach (var m in issued.Where(m => m.Type == StockMovementType.Sale))
-            stock.AddMovement(items[m.ProductId].Restore(-m.Quantity, m.UnitCost, StockMovementType.SaleCancellation, e.OccurredAt, source, "Hủy hóa đơn"));
+        // Tính ròng: đơn giao nhiều đợt có thể đã nhập lại phần giao không hết
+        foreach (var g in issued.Where(m => m.Type is StockMovementType.Sale or StockMovementType.DeliveryReturn).GroupBy(m => m.ProductId))
+        {
+            var net = g.Aggregate(new Quantity(0), (sum, m) => sum + m.Quantity);
+            if (net.Value >= 0) continue;
+            var sold = g.Where(m => m.Type == StockMovementType.Sale).ToList();
+            var cost = sold.Sum(m => -m.Quantity.Value * m.UnitCost) / sold.Sum(m => -m.Quantity.Value);
+            stock.AddMovement(items[g.Key].Restore(-net, cost, StockMovementType.SaleCancellation, e.OccurredAt, source, "Hủy hóa đơn"));
+        }
     }
 }
 

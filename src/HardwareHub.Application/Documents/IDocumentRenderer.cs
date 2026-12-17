@@ -34,3 +34,5 @@ public sealed record PurchasePrint(Purchasing.PurchaseDetailDto Receipt) : Print
 public sealed record StockCountPrint(Inventory.StockCountDto Count, bool ShowResult) : PrintableDocument;
 
 public sealed record QuotationPrint(Sales.QuotationDetailDto Quotation) : PrintableDocument;
+
+public sealed record DeliveryPrint(Sales.DeliveryDetailDto Delivery) : PrintableDocument;

@@ -298,3 +298,37 @@ internal sealed class QuotationLineConfiguration : IEntityTypeConfiguration<Quot
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class DeliveryNoteConfiguration : IEntityTypeConfiguration<DeliveryNote>
+{
+    public void Configure(EntityTypeBuilder<DeliveryNote> b)
+    {
+        b.ToTable("DeliveryNotes", "sales");
+        b.Property(x => x.Number).HasMaxLength(30);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.InvoiceId);
+        b.HasIndex(x => new { x.Status, x.CreatedAt });
+        b.Property(x => x.InvoiceNumber).HasMaxLength(30);
+        b.Property(x => x.Address).HasMaxLength(500);
+        b.Property(x => x.ReceiverName).HasMaxLength(200);
+        b.Property(x => x.ReceiverPhone).HasMaxLength(30);
+        b.Property(x => x.Vehicle).HasMaxLength(100);
+        b.Property(x => x.DriverName).HasMaxLength(100);
+        b.Property(x => x.Note).HasMaxLength(1000);
+        b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey("DeliveryNoteId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).AutoInclude();
+    }
+}
+
+internal sealed class DeliveryLineConfiguration : IEntityTypeConfiguration<DeliveryLine>
+{
+    public void Configure(EntityTypeBuilder<DeliveryLine> b)
+    {
+        b.ToTable("DeliveryLines", "sales");
+        b.Property(x => x.ProductName).HasMaxLength(300);
+        b.Property(x => x.UnitName).HasMaxLength(50);
+        b.HasIndex(x => x.ProductId);
+    }
+}
