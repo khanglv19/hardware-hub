@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<IDispatcher, Dispatcher>();
         services.AddScoped<IApprovalService, ApprovalService>();
         services.AddScoped<DataExchange.ImportPlanner>();
+        services.AddScoped<Sales.SaleLineResolver>();
 
         // Thứ tự = thứ tự bọc: log ngoài cùng, rồi phân quyền, kiểm tra dữ liệu, cuối cùng là transaction.
         services.AddScoped<ICommandBehavior, LoggingBehavior>();

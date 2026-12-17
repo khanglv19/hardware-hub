@@ -32,6 +32,7 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
         DebtStatementPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => Statement(c, p.Statement)),
         DebtPaymentPrint p => Create(size, c => PaymentSlip(c, p.Payment, size)),
         PurchasePrint p => Create(size == PaperSize.K80 ? PaperSize.A5 : size, c => Purchase(c, p.Receipt)),
+        QuotationPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => QuotationSheet(c, p.Quotation)),
         StockCountPrint p => Create(PaperSize.A4, c => StockCountSheet(c, p.Count, p.ShowResult)),
         _ => throw new NotSupportedException(document.GetType().Name),
     };

@@ -593,6 +593,52 @@ public sealed class SalesFlowTests : IAsyncLifetime
         renderer.RenderPdf(new StockCountPrint(final, true), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
     }
 
+
+    [Fact]
+    public async Task Quotation_keeps_quoted_price_converts_to_invoice_once_and_prints()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
+        _user.SignIn(owner);
+        var steel = await Send(new CreateProductCommand("THEP10", "Thép cây phi 10", "cây", [], [new PriceInput("cây", PriceTier.Retail, 110_000)], []));
+        var steelUnit = (await Query(new SearchProductsQuery("THEP10"))).Single().Units.Single().Id;
+        var pipe = await Send(new CreateProductCommand("ONG21", "Ống PVC 21", "cây", [], [new PriceInput("cây", PriceTier.Retail, 20_000)], []));
+        var pipeUnit = (await Query(new SearchProductsQuery("ONG21"))).Single().Units.Single().Id;
+        var contractor = await Send(new SaveCustomerCommand(null, null, "Nhà thầu Minh", "0912", null, PriceTier.Retail, 50_000_000, 30, null));
+
+        // Có thép → hiệu lực mặc định 3 ngày; chỉ ống → 15 ngày
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var q = await Send(new SaveQuotationCommand(null, contractor,
+            [new CheckoutLine(steel, steelUnit, 100), new CheckoutLine(pipe, pipeUnit, 50, LineDiscount: 50_000)], OrderDiscount: 100_000, ShippingFee: 300_000));
+        q.Number.ShouldStartWith("BG-");
+        q.ValidUntil.ShouldBe(today.AddDays(3));
+        q.Total.ShouldBe(11_000_000 + 1_000_000 - 50_000 - 100_000 + 300_000);
+        (await Send(new SaveQuotationCommand(null, null, [new CheckoutLine(pipe, pipeUnit, 1)], ContactName: "Anh Bảy"))).ValidUntil.ShouldBe(today.AddDays(15));
+
+        var detail = await Query(new GetQuotationQuery(q.Id));
+        detail.State.ShouldBe(QuotationState.Open);
+        detail.Lines.Count.ShouldBe(2);
+        (await Query(new SearchQuotationsQuery(today, today, "minh"))).ShouldHaveSingleItem().Id.ShouldBe(q.Id);
+        await using (var scope = _sp.CreateAsyncScope())
+            scope.ServiceProvider.GetRequiredService<IDocumentRenderer>().RenderPdf(new QuotationPrint(detail), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+
+        // Giá thép tăng sau khi báo; chuyển đơn vẫn giữ giá báo (giá sửa tay = giá báo), chuyển một phần (chỉ thép)
+        await Send(new SetProductPricesCommand(steel, [new PriceChange(steelUnit, PriceTier.Retail, 120_000)], "Nhà máy tăng giá"));
+        await Send(new OpenShiftCommand(0));
+        var supplier = await Send(new SaveSupplierCommand(null, null, "Hòa Phát", null, null, null));
+        await Send(new ReceiveGoodsCommand(supplier, [new ReceiveLine(steel, steelUnit, 200, 90_000)], PaidAmount: 0));
+        var sale = await Send(new CheckoutSaleCommand(contractor, [new CheckoutLine(steel, steelUnit, 100, UnitPriceOverride: 110_000)], [],
+            QuotationId: q.Id));
+        sale.Total.ShouldBe(11_000_000);
+        var converted = await Query(new GetQuotationQuery(q.Id));
+        converted.State.ShouldBe(QuotationState.Converted);
+        converted.InvoiceNumber.ShouldBe(sale.Number);
+
+        // Không chuyển đơn lần hai, không sửa được nữa; hóa đơn rollback khi lỗi
+        await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(contractor, [new CheckoutLine(steel, steelUnit, 1)], [], QuotationId: q.Id)));
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveQuotationCommand(q.Id, contractor, [new CheckoutLine(steel, steelUnit, 1)])));
+        (await Query(new SearchInvoicesQuery(today, today))).Count.ShouldBe(1);
+    }
+
     private sealed class TestUser : ICurrentUser
     {
         private SignedInUser? _user;

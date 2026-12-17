@@ -28,7 +28,8 @@ public sealed record CheckoutSaleCommand(
     Guid? CustomerProjectId = null,
     string? ReceiverName = null,
     ApprovalCredentials? Approval = null,
-    string? Note = null) : ICommand<CheckoutResult>, IRequirePermission, IValidatable
+    string? Note = null,
+    Guid? QuotationId = null) : ICommand<CheckoutResult>, IRequirePermission, IValidatable
 {
     public Permission RequiredPermission => Permission.SellAtCounter;
 
@@ -45,11 +46,11 @@ public sealed record CheckoutResult(Guid InvoiceId, string Number, long Total, l
 
 internal sealed class CheckoutSaleHandler(
     ICustomerRepository customers,
-    IProductRepository products,
+    SaleLineResolver lineResolver,
+    IRepository<Quotation> quotations,
     IRepository<SalesInvoice> invoices,
     IApprovalService approvals,
     IShiftRepository shifts,
-    IPricingReadService pricing,
     ICreditReadService credit,
     IDocumentNumberGenerator numbers,
     ICurrentUser user,
@@ -97,30 +98,22 @@ internal sealed class CheckoutSaleHandler(
         invoice.Complete(number, payments, creditCheck, shift.Id, now);
         invoices.Add(invoice);
 
+        if (cmd.QuotationId is { } quotationId)
+        {
+            var quotation = await quotations.FindAsync(quotationId, ct) ?? throw new NotFoundException("báo giá", quotationId);
+            if (quotation.CustomerId != customer.Id) throw new DomainException("Khách trên đơn khác khách trên báo giá.");
+            quotation.MarkConverted(invoice.Id, number, now);
+        }
+
         return new CheckoutResult(invoice.Id, number, invoice.Total.Amount, invoice.PaidAmount.Amount, invoice.DebtAmount.Amount);
     }
 
     private async Task AddLinesAsync(SalesInvoice invoice, Customer customer, IReadOnlyList<CheckoutLine> lines, DateTime now, CancellationToken ct)
     {
-        var productMap = (await products.GetManyAsync(lines.Select(l => l.ProductId).Distinct(), ct)).ToDictionary(p => p.Id);
-        var priceMap = await pricing.GetEffectivePricesAsync(customer, lines.Select(l => l.ProductUnitId).Distinct().ToList(), now, ct);
-
-        foreach (var line in lines)
+        foreach (var (item, discount) in await lineResolver.ResolveAsync(customer, lines, now, ct))
         {
-            if (!productMap.TryGetValue(line.ProductId, out var product)) throw new NotFoundException("mặt hàng", line.ProductId);
-            if (product.IsDiscontinued) throw new DomainException($"{product.Name} đã ngưng kinh doanh.");
-            var unit = product.GetUnit(line.ProductUnitId);
-
-            priceMap.TryGetValue(unit.Id, out var p);
-            var resolved = PriceResolver.Resolve(ToMoney(p?.CustomerPrice), ToMoney(p?.TierPrice), ToMoney(p?.RetailPrice));
-
-            ResolvedPrice price = line.UnitPriceOverride is { } manual
-                ? new(new Money(manual), PriceSource.Manual)
-                : resolved ?? throw new DomainException($"{product.Name} ({unit.Name}) chưa có giá bán. Hãy nhập giá.");
-
-            var added = invoice.AddLine(new SaleLineItem(product.Id, unit.Id, product.Name, unit.Name, unit.Factor,
-                line.Quantity, price.Price, price.Source));
-            if (line.LineDiscount > 0) invoice.ApplyLineDiscount(added.Id, new Money(line.LineDiscount));
+            var added = invoice.AddLine(item);
+            if (discount.IsPositive) invoice.ApplyLineDiscount(added.Id, discount);
         }
     }
 
@@ -131,6 +124,35 @@ internal sealed class CheckoutSaleHandler(
         if (user.Can(Permission.ApproveOverLimitDiscount) || percent <= user.MaxDiscountPercent) return;
         if (approver?.Can(Permission.ApproveOverLimitDiscount) == true) return;
         throw new ApprovalRequiredException($"Giảm {percent:0.#}% vượt ngưỡng {user.MaxDiscountPercent:0.#}% của bạn, cần chủ cửa hàng duyệt.");
+    }
+
+}
+
+/// <summary>Tra tên, đơn vị, giá bán hiệu lực cho các dòng hàng (dùng chung cho bán hàng và báo giá).</summary>
+internal sealed class SaleLineResolver(IProductRepository products, IPricingReadService pricing)
+{
+    public async Task<IReadOnlyList<(SaleLineItem Item, Money Discount)>> ResolveAsync(Customer customer, IReadOnlyList<CheckoutLine> lines,
+        DateTime now, CancellationToken ct)
+    {
+        var productMap = (await products.GetManyAsync(lines.Select(l => l.ProductId).Distinct(), ct)).ToDictionary(p => p.Id);
+        var priceMap = await pricing.GetEffectivePricesAsync(customer, lines.Select(l => l.ProductUnitId).Distinct().ToList(), now, ct);
+        var result = new List<(SaleLineItem, Money)>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (!productMap.TryGetValue(line.ProductId, out var product)) throw new NotFoundException("mặt hàng", line.ProductId);
+            if (product.IsDiscontinued) throw new DomainException($"{product.Name} đã ngưng kinh doanh.");
+            var unit = product.GetUnit(line.ProductUnitId);
+
+            priceMap.TryGetValue(unit.Id, out var p);
+            var resolved = PriceResolver.Resolve(ToMoney(p?.CustomerPrice), ToMoney(p?.TierPrice), ToMoney(p?.RetailPrice));
+            ResolvedPrice price = line.UnitPriceOverride is { } manual
+                ? new(new Money(manual), PriceSource.Manual)
+                : resolved ?? throw new DomainException($"{product.Name} ({unit.Name}) chưa có giá bán. Hãy nhập giá.");
+
+            result.Add((new SaleLineItem(product.Id, unit.Id, product.Name, unit.Name, unit.Factor, line.Quantity, price.Price, price.Source),
+                new Money(line.LineDiscount)));
+        }
+        return result;
     }
 
     private static Money? ToMoney(long? amount) => amount is { } a ? new Money(a) : null;

@@ -270,3 +270,31 @@ internal sealed class StockCountLineConfiguration : IEntityTypeConfiguration<Sto
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotation>
+{
+    public void Configure(EntityTypeBuilder<Quotation> b)
+    {
+        b.ToTable("Quotations", "sales");
+        b.Property(x => x.Number).HasMaxLength(30);
+        b.HasIndex(x => x.Number).IsUnique();
+        b.HasIndex(x => x.CreatedAt);
+        b.Property(x => x.ContactName).HasMaxLength(200);
+        b.Property(x => x.Note).HasMaxLength(1000);
+        b.Property(x => x.ConvertedInvoiceNumber).HasMaxLength(30);
+        b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey("QuotationId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Lines).AutoInclude();
+    }
+}
+
+internal sealed class QuotationLineConfiguration : IEntityTypeConfiguration<QuotationLine>
+{
+    public void Configure(EntityTypeBuilder<QuotationLine> b)
+    {
+        b.ToTable("QuotationLines", "sales");
+        b.Property(x => x.ProductName).HasMaxLength(300);
+        b.Property(x => x.UnitName).HasMaxLength(50);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -32,3 +32,5 @@ public sealed record PurchasePrint(Purchasing.PurchaseDetailDto Receipt) : Print
 
 /// <summary>Phiếu kiểm kho. <paramref name="ShowResult"/> = false: phiếu đếm để trống, không in số tồn để người đếm không bị ảnh hưởng.</summary>
 public sealed record StockCountPrint(Inventory.StockCountDto Count, bool ShowResult) : PrintableDocument;
+
+public sealed record QuotationPrint(Sales.QuotationDetailDto Quotation) : PrintableDocument;

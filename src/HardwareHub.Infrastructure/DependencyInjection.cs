@@ -1,3 +1,4 @@
+using SalesQuotation = HardwareHub.Domain.Sales.Quotation;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<IRepository<SalesReturn>, Repository<SalesReturn>>();
         services.AddScoped<IRepository<PurchaseReturn>, Repository<PurchaseReturn>>();
         services.AddScoped<Application.Sales.IReturnReadService, ReturnReadService>();
+        services.AddScoped<IRepository<SalesQuotation>, Repository<SalesQuotation>>();
+        services.AddScoped<Application.Sales.IQuotationReadService, QuotationReadService>();
         services.AddScoped<IRepository<Domain.Inventory.StockCount>, Repository<Domain.Inventory.StockCount>>();
         services.AddScoped<Application.Inventory.IStockCountReadService, StockCountReadService>();
         services.AddScoped<IRepository<PriceEntry>, Repository<PriceEntry>>();
