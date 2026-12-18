@@ -49,6 +49,11 @@ public sealed partial class PosPage : Page
         if (sender is FrameworkElement { Tag: CartLineViewModel line }) ViewModel.RemoveLineCommand.Execute(line);
     }
 
+    private void OnCashNote(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: CashNote note }) ViewModel.AddCashNoteCommand.Execute(note);
+    }
+
     private void OnResumeHeld(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is HeldOrder order) ViewModel.ResumeOrderCommand.Execute(order);

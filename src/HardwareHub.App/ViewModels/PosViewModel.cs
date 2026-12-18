@@ -96,6 +96,12 @@ public sealed partial class CartLineViewModel : ObservableObject
         IsManualPrice ? (long)UnitPrice : null, (long)Discount);
 }
 
+/// <summary>Một tờ tiền trên bàn phím mệnh giá: bấm để cộng vào tiền khách đưa.</summary>
+public sealed record CashNote(long Value)
+{
+    public string Label => Value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+}
+
 /// <summary>Đơn đang giữ tạm (khách đi lấy thêm tiền, phục vụ nhiều khách cùng lúc).</summary>
 public sealed record HeldOrder(string Label, CustomerDto? Customer, IReadOnlyList<CartLineViewModel> Lines, double OrderDiscount, string? Note);
 
@@ -121,8 +127,29 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [ObservableProperty] public partial string ReceiverName { get; set; } = "";
     [ObservableProperty] public partial double OrderDiscount { get; set; }
     [ObservableProperty] public partial bool RoundDown { get; set; }
+    // ---------- Thanh toán ----------
+    /// <summary>Thứ tự khớp nút chọn trên màn hình: tiền mặt, chuyển khoản, MoMo, ZaloPay.</summary>
+    public static readonly PaymentMethod[] Methods = [PaymentMethod.Cash, PaymentMethod.BankTransfer, PaymentMethod.MoMo, PaymentMethod.ZaloPay];
+    public string[] MethodNames { get; } = Methods.Select(m => m.DisplayName()).ToArray();
+
+    /// <summary>Các tờ tiền Việt Nam đang lưu hành hay gặp tại quầy.</summary>
+    public CashNote[] CashNotes { get; } =
+        [new(1_000), new(2_000), new(5_000), new(10_000), new(20_000), new(50_000), new(100_000), new(200_000), new(500_000)];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Method), nameof(IsCash), nameof(IsElectronic), nameof(ElectronicHeader))]
+    public partial int MethodIndex { get; set; }
+
+    public PaymentMethod Method => Methods[Math.Clamp(MethodIndex, 0, Methods.Length - 1)];
+    public bool IsCash => Method == PaymentMethod.Cash;
+    public bool IsElectronic => !IsCash;
+    public string ElectronicHeader => $"Số tiền {Method.DisplayName()} (mặc định bằng tổng, sửa nếu trả một phần)";
+
     [ObservableProperty] public partial double CashReceived { get; set; }
-    [ObservableProperty] public partial double BankTransfer { get; set; }
+    [ObservableProperty] public partial double ElectronicAmount { get; set; }
+    /// <summary>Thu ngân đã sửa tay số tiền chuyển khoản/ví: không tự theo tổng đơn nữa.</summary>
+    private bool _electronicEdited;
+    private bool _syncingElectronic;
     [ObservableProperty] public partial string Note { get; set; } = "";
     [ObservableProperty] public partial bool PrintAfterCheckout { get; set; } = true;
     [ObservableProperty] public partial PaperSize Paper { get; set; } = printing.DefaultInvoicePaper;
@@ -190,7 +217,18 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     partial void OnOrderDiscountChanged(double value) => Recalculate();
     partial void OnRoundDownChanged(bool value) => Recalculate();
     partial void OnCashReceivedChanged(double value) => Recalculate();
-    partial void OnBankTransferChanged(double value) => Recalculate();
+
+    partial void OnElectronicAmountChanged(double value)
+    {
+        if (!_syncingElectronic) _electronicEdited = true;
+        Recalculate();
+    }
+
+    partial void OnMethodIndexChanged(int value)
+    {
+        _electronicEdited = false;
+        Recalculate();
+    }
 
     internal void Recalculate()
     {
@@ -198,10 +236,25 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         var afterDiscount = Subtotal - (long)OrderDiscount;
         RoundingAmount = RoundDown ? afterDiscount % store.RoundingUnit : 0;
         Total = Math.Max(0, afterDiscount - RoundingAmount + (IsDelivery ? (long)DeliveryFee : 0));
-        var paid = (long)CashReceived + (long)BankTransfer;
-        Change = Math.Max(0, paid - Total);
+
+        // Chuyển khoản/ví: khách thường trả đúng tổng, nên số tiền tự theo tổng đơn cho tới khi thu ngân sửa tay.
+        if (IsElectronic && !_electronicEdited && (long)ElectronicAmount != Total)
+        {
+            _syncingElectronic = true;
+            ElectronicAmount = Total;
+            _syncingElectronic = false;
+        }
+
+        var paid = IsCash ? (long)CashReceived : (long)ElectronicAmount;
+        Change = IsCash ? Math.Max(0, paid - Total) : 0;
         DebtAmount = Math.Max(0, Total - paid);
+        OnPropertyChanged(nameof(CashSummary));
     }
+
+    /// <summary>Dòng tóm tắt dưới bàn phím mệnh giá: "Khách đưa 30.000đ · thối 5.000đ".</summary>
+    public string CashSummary => CashReceived <= 0 ? "Bấm mệnh giá khách đưa (bấm nhiều lần để cộng dồn)"
+        : $"Khách đưa {Format.Money((long)CashReceived)}" + (Change > 0 ? $" · thối {Format.Money(Change)}"
+            : DebtAmount > 0 ? $" · còn thiếu {Format.Money(DebtAmount)}" : " · vừa đủ");
 
     // ---------- Tìm và thêm hàng ----------
 
@@ -296,18 +349,23 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
 
     // ---------- Thanh toán ----------
 
+    /// <summary>Bấm một tờ tiền: cộng mệnh giá vào số tiền khách đưa.</summary>
     [RelayCommand]
-    private void PayAllCash()
-    {
-        BankTransfer = 0;
-        CashReceived = Total;
-    }
+    private void AddCashNote(CashNote note) => CashReceived += note.Value;
 
     [RelayCommand]
-    private void PayAllTransfer()
+    private void ClearCash() => CashReceived = 0;
+
+    /// <summary>Khách đưa vừa đủ tiền.</summary>
+    [RelayCommand]
+    private void PayExact()
     {
-        CashReceived = 0;
-        BankTransfer = Total;
+        if (IsCash) CashReceived = Total;
+        else
+        {
+            _electronicEdited = false;
+            Recalculate();
+        }
     }
 
     [RelayCommand]
@@ -315,12 +373,10 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     {
         if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
 
-        // Tiền thối không ghi vào thanh toán: tiền mặt ghi nhận = phần còn lại sau chuyển khoản.
-        var bank = Math.Min((long)BankTransfer, Total);
-        var cash = Math.Min((long)CashReceived, Total - bank);
+        // Tiền thối không ghi vào thanh toán: tiền mặt ghi nhận tối đa bằng tổng đơn, phần thiếu ghi nợ.
+        var paid = Math.Min(IsCash ? (long)CashReceived : (long)ElectronicAmount, Total);
         var payments = new List<CheckoutPayment>();
-        if (cash > 0) payments.Add(new CheckoutPayment(PaymentMethod.Cash, cash));
-        if (bank > 0) payments.Add(new CheckoutPayment(PaymentMethod.BankTransfer, bank));
+        if (paid > 0) payments.Add(new CheckoutPayment(Method, paid));
 
         var result = await useCases.SendAsync(new CheckoutSaleCommand(
             CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(), payments,
@@ -332,8 +388,10 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
 
         LastResult = result;
         var change = Change;
+        var method = Method;
         ResetOrder();
         InfoMessage = $"Đã lưu {result.Number}: {Format.Money(result.Total)}" +
+                      (method != PaymentMethod.Cash && result.Total > result.Debt ? $", thu qua {method.DisplayName()}" : "") +
                       (change > 0 ? $", thối {Format.Money(change)}" : "") +
                       (result.Debt > 0 ? $", ghi nợ {Format.Money(result.Debt)}" : "") + ".";
 
@@ -454,8 +512,12 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         ReceiverName = "";
         OrderDiscount = 0;
         RoundDown = false;
+        MethodIndex = 0;
         CashReceived = 0;
-        BankTransfer = 0;
+        _syncingElectronic = true;
+        ElectronicAmount = 0;
+        _syncingElectronic = false;
+        _electronicEdited = false;
         Note = "";
         Recalculate();
     }

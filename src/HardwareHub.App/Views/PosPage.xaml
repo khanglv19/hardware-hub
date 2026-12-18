@@ -8,6 +8,10 @@
     xmlns:partners="using:HardwareHub.Application.Partners"
     xmlns:c="using:HardwareHub.App.Controls"
     xmlns:h="using:HardwareHub.App.Helpers">
+    <Page.Resources>
+        <!-- Giỏ hàng giữ đủ chỗ cho các cột; màn hình hẹp hơn thì cuộn ngang. -->
+        <x:Double x:Key="CartMinWidth">780</x:Double>
+    </Page.Resources>
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F2" Invoked="OnFocusSearch" />
         <KeyboardAccelerator Key="F3" Invoked="OnFocusCustomer" />
@@ -15,11 +19,39 @@
         <KeyboardAccelerator Key="F4" Invoked="OnHold" />
     </Page.KeyboardAccelerators>
 
-    <Grid ColumnSpacing="16">
+    <!-- Responsive: màn hình rộng chia 2 cột (giỏ | thanh toán); hẹp (laptop nhỏ, cửa sổ thu nhỏ) xếp thanh toán xuống dưới giỏ. -->
+    <Grid x:Name="Root" ColumnSpacing="16" RowSpacing="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="380" />
+            <ColumnDefinition x:Name="SideColumn" Width="400" />
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition x:Name="BottomRow" Height="0" />
+        </Grid.RowDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="1280" /></VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="SideColumn.Width" Value="420" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Medium">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="1000" /></VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="Narrow">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="0" /></VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="SideColumn.Width" Value="0" />
+                        <Setter Target="BottomRow.Height" Value="*" />
+                        <Setter Target="SidePanel.(Grid.Column)" Value="0" />
+                        <Setter Target="SidePanel.(Grid.Row)" Value="1" />
+                        <Setter Target="ActionBar.Orientation" Value="Vertical" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
         <!-- Cột trái: tìm hàng + giỏ -->
         <Grid RowSpacing="10">
@@ -50,7 +82,7 @@
                 </AutoSuggestBox.ItemTemplate>
             </AutoSuggestBox>
 
-            <Grid Grid.Row="1" Padding="12,0" ColumnSpacing="8">
+            <Grid Grid.Row="1" Padding="12,0" ColumnSpacing="8" MinWidth="{StaticResource CartMinWidth}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="120" />
                     <ColumnDefinition Width="130" /><ColumnDefinition Width="100" /><ColumnDefinition Width="120" /><ColumnDefinition Width="40" />
@@ -64,10 +96,11 @@
             </Grid>
 
             <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Lines}" SelectionMode="None"
+                      ScrollViewer.HorizontalScrollMode="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="6">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:CartLineViewModel">
-                        <Grid Padding="0,6" ColumnSpacing="8">
+                        <Grid Padding="0,6" ColumnSpacing="8" MinWidth="{StaticResource CartMinWidth}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="130" /><ColumnDefinition Width="100" /><ColumnDefinition Width="120" /><ColumnDefinition Width="40" />
@@ -92,7 +125,8 @@
                 </ListView.ItemTemplate>
             </ListView>
 
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+            <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="ActionBar" Orientation="Horizontal" Spacing="8">
                 <Button Content="Đơn mới" Command="{x:Bind ViewModel.NewOrderCommand}" />
                 <Button Content="Giữ đơn (F4)" Command="{x:Bind ViewModel.HoldOrderCommand}" />
                 <DropDownButton Content="Đơn đang giữ">
@@ -111,10 +145,11 @@
                 <Button Content="In lại hóa đơn vừa bán" Command="{x:Bind ViewModel.ReprintLastCommand}" IsEnabled="{x:Bind ViewModel.HasLastResult, Mode=OneWay}" />
                 <Button Content="PDF gửi Zalo" Command="{x:Bind ViewModel.SaveLastPdfCommand}" IsEnabled="{x:Bind ViewModel.HasLastResult, Mode=OneWay}" />
             </StackPanel>
+            </ScrollViewer>
         </Grid>
 
         <!-- Cột phải: khách + thanh toán -->
-        <ScrollViewer Grid.Column="1">
+        <ScrollViewer x:Name="SidePanel" Grid.Column="1">
             <StackPanel Spacing="10" Padding="0,0,12,0">
                 <TextBlock Text="{x:Bind ViewModel.CustomerTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <AutoSuggestBox x:Name="CustomerSearch" PlaceholderText="F3: tìm khách theo tên, SĐT, mã"
@@ -160,14 +195,51 @@
                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
 
-                <c:MoneyBox Header="Khách đưa tiền mặt" Value="{x:Bind ViewModel.CashReceived, Mode=TwoWay}" />
-                <c:MoneyBox Header="Chuyển khoản" Value="{x:Bind ViewModel.BankTransfer, Mode=TwoWay}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Đủ tiền mặt" Command="{x:Bind ViewModel.PayAllCashCommand}" />
-                    <Button Content="Đủ chuyển khoản" Command="{x:Bind ViewModel.PayAllTransferCommand}" />
+                <!-- Phương thức thanh toán -->
+                <RadioButtons Header="Phương thức thanh toán" MaxColumns="4" ItemsSource="{x:Bind ViewModel.MethodNames}"
+                              SelectedIndex="{x:Bind ViewModel.MethodIndex, Mode=TwoWay}" />
+
+                <!-- Tiền mặt: bấm mệnh giá khách đưa, cộng dồn -->
+                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsCash, Mode=OneWay}">
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.CashNotes}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="96" MinItemHeight="44" MinRowSpacing="6" MinColumnSpacing="6"
+                                               ItemsStretch="Fill" MaximumRowsOrColumns="3" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CashNote">
+                                <Button Content="{x:Bind Label}" Tag="{x:Bind}" Click="OnCashNote" FontSize="16" FontWeight="SemiBold"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <c:MoneyBox Header="Khách đưa" Value="{x:Bind ViewModel.CashReceived, Mode=TwoWay}" />
+                        <Button Grid.Column="1" Content="Vừa đủ" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PayExactCommand}" />
+                        <Button Grid.Column="2" Content="Xóa" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.ClearCashCommand}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.CashSummary, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <TextBlock><Run Text="Tiền thối: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-                <TextBlock Foreground="{ThemeResource SystemFillColorCautionBrush}"><Run Text="Ghi nợ: " /><Run Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+
+                <!-- Chuyển khoản, MoMo, ZaloPay: mặc định đúng tổng đơn -->
+                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsElectronic, Mode=OneWay}">
+                    <c:MoneyBox Header="{x:Bind ViewModel.ElectronicHeader, Mode=OneWay}" Value="{x:Bind ViewModel.ElectronicAmount, Mode=TwoWay}" />
+                    <Button Content="Đúng bằng tổng đơn" Command="{x:Bind ViewModel.PayExactCommand}" />
+                </StackPanel>
+
+                <Border Padding="12,8" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid ColumnSpacing="8" RowSpacing="4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <TextBlock Text="TIỀN THỐI" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}"
+                                   Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <TextBlock Grid.Row="1" Text="Ghi nợ" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    </Grid>
+                </Border>
                 <TextBox Header="Ghi chú" Text="{x:Bind ViewModel.Note, Mode=TwoWay}" />
 
                 <CheckBox Content="Giao hàng tận nơi (trừ kho khi xuất giao)" IsChecked="{x:Bind ViewModel.IsDelivery, Mode=TwoWay}" />

@@ -23,6 +23,11 @@ dotnet run --project src/HardwareHub.App
 
 Lần chạy đầu, app tự tạo CSDL `HardwareHub` (migration) và hỏi tạo tài khoản chủ cửa hàng.
 
+Muốn dùng thử: vào **Nhập/xuất Excel → Nạp dữ liệu mẫu** để thêm 81 mặt hàng (11 nhóm, kèm bảng giá 4 nhóm khách và tồn đầu kỳ) và 11 nhà cung cấp.
+Mã hàng 6 số = đầu mã nhóm 2 số + số thứ tự 4 số (nhóm 10 Thép xây dựng → 100001); thêm hàng mới để trống mã thì phần mềm tự cấp theo nhóm.
+
+Mật khẩu băm bằng Argon2id (64 MiB, 3 vòng, 4 luồng). Tài khoản còn mã băm PBKDF2 cũ được băm lại bằng Argon2id ở lần đăng nhập đúng tiếp theo.
+
 ## Tạo migration mới
 
 ```powershell
