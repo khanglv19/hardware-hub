@@ -4,14 +4,26 @@
   </Configurations>
   <Folder Name="/src/">
     <Project Path="src/HardwareHub.App/HardwareHub.App.csproj" />
-    <Project Path="src/HardwareHub.Domain/HardwareHub.Domain.csproj" />
-    <Project Path="src/HardwareHub.Application/HardwareHub.Application.csproj" />
-    <Project Path="src/HardwareHub.Infrastructure/HardwareHub.Infrastructure.csproj" />
+    <Project Path="src/HardwareHub.Domain/HardwareHub.Domain.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="src/HardwareHub.Application/HardwareHub.Application.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="src/HardwareHub.Infrastructure/HardwareHub.Infrastructure.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/HardwareHub.Domain.Tests/HardwareHub.Domain.Tests.csproj" />
-    <Project Path="tests/HardwareHub.Architecture.Tests/HardwareHub.Architecture.Tests.csproj" />
-    <Project Path="tests/HardwareHub.IntegrationTests/HardwareHub.IntegrationTests.csproj" />
+    <Project Path="tests/HardwareHub.Domain.Tests/HardwareHub.Domain.Tests.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="tests/HardwareHub.Architecture.Tests/HardwareHub.Architecture.Tests.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="tests/HardwareHub.IntegrationTests/HardwareHub.IntegrationTests.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/architecture.md" />
