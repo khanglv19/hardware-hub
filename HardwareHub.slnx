@@ -3,7 +3,9 @@
     <Platform Name="x64" />
   </Configurations>
   <Folder Name="/src/">
-    <Project Path="src/HardwareHub.App/HardwareHub.App.csproj" />
+    <Project Path="src/HardwareHub.App/HardwareHub.App.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/HardwareHub.Domain/HardwareHub.Domain.csproj">
       <Platform Project="AnyCPU" />
     </Project>
