@@ -72,7 +72,7 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
             var payments = g.SelectMany(i => i.Payments).ToList();
             return new SalesDayRow(date, g.Count, revenue, discounts, cost, revenue - cost,
                 payments.Where(p => p.Method == PaymentMethod.Cash).Sum(p => p.Amount.Amount),
-                payments.Where(p => p.Method == PaymentMethod.BankTransfer).Sum(p => p.Amount.Amount),
+                payments.Where(p => p.Method != PaymentMethod.Cash).Sum(p => p.Amount.Amount),
                 g.Sum(i => i.DebtAmount.Amount), returned);
         }).ToList();
 

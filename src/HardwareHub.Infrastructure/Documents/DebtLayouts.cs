@@ -86,7 +86,7 @@ internal sealed partial class DocumentRenderer
             col.Item().AlignCenter().Text($"Số: {p.Number}   {D(p.PaidAt)}");
             col.Item().PaddingTop(4).Text(t => { t.Span(customer ? "Khách: " : "Nhà cung cấp: ").SemiBold(); t.Span(p.PartyName); });
             Row(col, "Số tiền", M(p.Amount), bold: true);
-            if (p.Method is { } m) Row(col, "Hình thức", m == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản");
+            if (p.Method is { } m) Row(col, "Hình thức", m.DisplayName());
             if (p.Allocations.Count > 0)
             {
                 col.Item().PaddingTop(4).Text("Trừ vào:").SemiBold();

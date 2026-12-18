@@ -217,7 +217,8 @@ public sealed partial class ProductsViewModel(IUseCases useCases, UserSession se
                 Units.Where(u => !u.IsBase).Select(u => new UnitInput(u.Name, (decimal)u.Factor)).ToList(),
                 CanChangePrices ? Units.SelectMany(u => u.Prices().Select(p => new PriceInput(u.Name, p.Tier, p.Price))).ToList() : [],
                 barcodes, Category?.Id, Brand?.Id, Empty(Aliases), Empty(Specification), SoldByWeight, AllowCutting, (decimal)MinStock));
-            InfoMessage = $"Đã thêm {Name}.";
+            var created = await useCases.QueryAsync(new GetProductDetailQuery(id));
+            InfoMessage = $"Đã thêm {created?.Code} {Name}.";
         }
         else
         {

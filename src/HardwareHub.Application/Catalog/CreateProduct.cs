@@ -33,7 +33,7 @@ public sealed record CreateProductCommand(
 
     public IEnumerable<string> Validate()
     {
-        if (string.IsNullOrWhiteSpace(Code)) yield return "Chưa nhập mã hàng.";
+        if (string.IsNullOrWhiteSpace(Code) && CategoryId is null) yield return "Chưa nhập mã hàng (hoặc chọn nhóm hàng để tự cấp mã).";
         if (string.IsNullOrWhiteSpace(Name)) yield return "Chưa nhập tên hàng.";
         if (string.IsNullOrWhiteSpace(BaseUnit)) yield return "Chưa chọn đơn vị gốc.";
         foreach (var p in Prices.Where(p => p.Price < 0)) yield return $"Giá {p.UnitName} không được âm.";
@@ -45,15 +45,25 @@ public sealed record CreateProductCommand(
 internal sealed class CreateProductHandler(
     IProductRepository products,
     IRepository<PriceEntry> prices,
+    IRepository<Category> categories,
     ICurrentUser user,
     IClock clock) : ICommandHandler<CreateProductCommand, Guid>
 {
     public async Task<Guid> HandleAsync(CreateProductCommand cmd, CancellationToken ct)
     {
-        if (await products.CodeExistsAsync(cmd.Code.Trim().ToUpperInvariant(), ct))
-            throw new DomainException($"Mã hàng {cmd.Code} đã tồn tại.");
+        var code = cmd.Code?.Trim().ToUpperInvariant() ?? "";
+        if (code.Length == 0)
+        {
+            // Bỏ trống mã: cấp mã 6 số theo đầu mã của nhóm hàng (nhóm 20 → 200001, 200002...).
+            var category = cmd.CategoryId is { } cid ? await categories.FindAsync(cid, ct) : null;
+            if (category?.CodePrefix is not { } prefix)
+                throw new DomainException("Nhóm hàng này chưa có đầu mã, hãy nhập mã hàng.");
+            code = await products.NextCodeAsync(prefix, ct);
+        }
+        if (await products.CodeExistsAsync(code, ct))
+            throw new DomainException($"Mã hàng {code} đã tồn tại.");
 
-        var product = Product.Create(cmd.Code, cmd.Name, cmd.BaseUnit, cmd.CategoryId, cmd.BrandId);
+        var product = Product.Create(code, cmd.Name, cmd.BaseUnit, cmd.CategoryId, cmd.BrandId);
         product.UpdateInfo(cmd.Name, cmd.Aliases, cmd.Specification, cmd.CategoryId, cmd.BrandId, null);
         product.SetFlags(cmd.SoldByWeight, cmd.AllowCutting);
         product.SetMinStock(cmd.MinStock);

@@ -54,6 +54,8 @@ public interface IPasswordHasher
 {
     string Hash(string password);
     bool Verify(string password, string hash);
+    /// <summary>Mã băm dùng thuật toán hoặc thông số cũ: nên băm lại khi người dùng đăng nhập đúng.</summary>
+    bool NeedsRehash(string hash);
 }
 
 public sealed class BackupOptions

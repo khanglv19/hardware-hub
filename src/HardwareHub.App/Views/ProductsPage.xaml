@@ -46,7 +46,7 @@
                         <Grid ColumnSpacing="10" RowSpacing="8">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                            <TextBox Header="Mã hàng" Text="{x:Bind ViewModel.Code, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsNew, Mode=OneWay}" />
+                            <TextBox Header="Mã hàng" PlaceholderText="Bỏ trống: tự cấp theo nhóm hàng" Text="{x:Bind ViewModel.Code, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsNew, Mode=OneWay}" />
                             <TextBox Grid.Column="1" Header="Đơn vị gốc tính tồn (kg, m, cái)" Text="{x:Bind ViewModel.BaseUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{x:Bind ViewModel.IsNew, Mode=OneWay}" />
                             <TextBox Grid.Row="1" Grid.ColumnSpan="2" Header="Tên hàng" Text="{x:Bind ViewModel.Name, Mode=TwoWay}" />
                             <TextBox Grid.Row="2" Header="Tên gọi tắt (thợ hay gọi)" Text="{x:Bind ViewModel.Aliases, Mode=TwoWay}" />

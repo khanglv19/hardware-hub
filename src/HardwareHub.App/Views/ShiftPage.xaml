@@ -18,7 +18,7 @@
                 <Run Text="Tiền mặt lý thuyết trong két: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Current.ExpectedCash), Mode=OneWay}" />
             </TextBlock>
             <TextBlock>
-                <Run Text="Chuyển khoản trong ca: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Current.BankTransfer), Mode=OneWay}" />
+                <Run Text="Chuyển khoản, MoMo, ZaloPay trong ca: " /><Run Text="{x:Bind h:Format.Money(ViewModel.Current.BankTransfer), Mode=OneWay}" />
             </TextBlock>
 
             <TextBlock Text="Chi vặt" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />

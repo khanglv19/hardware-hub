@@ -50,8 +50,9 @@ public sealed class Shift : AggregateRoot
         .Where(t => t.Method == PaymentMethod.Cash)
         .Aggregate(Money.Zero, (s, t) => s + t.SignedAmount);
 
+    /// <summary>Tiền không qua két: chuyển khoản, MoMo, ZaloPay.</summary>
     public Money TotalBankTransfer => _transactions
-        .Where(t => t.Method == PaymentMethod.BankTransfer)
+        .Where(t => !t.Method.IsCash())
         .Aggregate(Money.Zero, (s, t) => s + t.SignedAmount);
 
     public Money? Variance => CountedCash is { } counted ? counted - ExpectedCash : null;

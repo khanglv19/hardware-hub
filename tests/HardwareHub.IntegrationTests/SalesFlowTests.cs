@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using HardwareHub.Application;
+using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Cash;
@@ -726,6 +727,61 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await using (var scope = _sp.CreateAsyncScope())
             scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
                 .RenderPdf(new DeliveryPrint(await Query(new GetDeliveryQuery(auto.Id))), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+    }
+
+    [Fact]
+    public async Task Sample_data_loads_cleanly_with_six_digit_codes_by_category()
+    {
+        _user.SignIn(await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123")));
+
+        var products = await Send(new ImportDataCommand(ImportKind.Products, SampleData.ProductRows()));
+        products.Rows.ShouldAllBe(r => r.Status == RowStatus.Ok);
+        (await Send(new ImportDataCommand(ImportKind.Suppliers, SampleData.SupplierRows()))).Valid.ShouldBe(SampleData.Suppliers.Count);
+        var stock = await Send(new ImportDataCommand(ImportKind.OpeningStock, SampleData.OpeningStockRows()));
+        stock.Rows.ShouldAllBe(r => r.Status == RowStatus.Ok && r.Message == null);
+
+        var codes = await Db(db => db.Products.Select(p => p.Code).ToListAsync());
+        codes.Count.ShouldBe(SampleData.ProductCount);
+        codes.ShouldAllBe(c => c.Length == 6 && c.All(char.IsAsciiDigit));
+        var categories = await Db(db => db.Categories.ToListAsync());
+        categories.ShouldAllBe(c => c.CodePrefix != null);
+        var steel = categories.Single(c => c.CodePrefix == "10");
+        steel.Name.ShouldBe("Thép xây dựng");
+        (await Query(new SearchProductsQuery("100003"))).ShouldHaveSingleItem().Units.Single(u => u.Name == "cây").RetailPrice.ShouldBe(116_000);
+
+        // Bỏ trống mã khi thêm hàng: tự cấp số kế tiếp trong nhóm
+        var lastSteel = codes.Where(c => c.StartsWith("10")).Max()!;
+        var newId = await Send(new CreateProductCommand("", "Thép vằn D22 Pomina CB400", "kg", [], [], [], CategoryId: steel.Id));
+        (await Db(db => db.Products.Where(p => p.Id == newId).Select(p => p.Code).SingleAsync()))
+            .ShouldBe("10" + (int.Parse(lastSteel[2..]) + 1).ToString("D4"));
+
+        // Nhóm mới nhận đầu mã kế tiếp sau đầu mã lớn nhất
+        var paintId = await Send(new AddCategoryCommand("Thiết bị năng lượng mặt trời"));
+        (await Db(db => db.Categories.Where(c => c.Id == paintId).Select(c => c.CodePrefix).SingleAsync())).ShouldBe("51");
+    }
+
+    [Fact]
+    public async Task Legacy_pbkdf2_password_is_upgraded_to_argon2id_on_sign_in()
+    {
+        var salt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+        var hash = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("matkhau123", salt, 100_000,
+            System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
+        var legacy = $"v1.100000.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
+        await Db(async db =>
+        {
+            db.Users.Add(User.Create("chu", "Chủ", legacy, Role.Owner));
+            return await db.SaveChangesAsync();
+        });
+
+        await Should.ThrowAsync<ForbiddenException>(() => Query(new SignInQuery("chu", "saimatkhau")));
+        (await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync())).ShouldBe(legacy);
+
+        (await Query(new SignInQuery("chu", "matkhau123"))).Username.ShouldBe("chu");
+        var upgraded = await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync());
+        upgraded.ShouldStartWith("$argon2id$v=19$m=65536,t=3,p=4$");
+
+        (await Query(new SignInQuery("chu", "matkhau123"))).Username.ShouldBe("chu");
+        (await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync())).ShouldBe(upgraded);
     }
 
     private sealed class TestUser : ICurrentUser

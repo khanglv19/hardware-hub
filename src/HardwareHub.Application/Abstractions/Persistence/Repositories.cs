@@ -19,6 +19,8 @@ public interface IProductRepository : IRepository<Product>
 {
     Task<IReadOnlyList<Product>> GetManyAsync(IEnumerable<Guid> ids, CancellationToken ct);
     Task<bool> CodeExistsAsync(string code, CancellationToken ct);
+    /// <summary>Mã 6 số tiếp theo của nhóm có đầu mã <paramref name="prefix"/>: số thứ tự lớn nhất đang dùng + 1.</summary>
+    Task<string> NextCodeAsync(string prefix, CancellationToken ct);
 }
 
 public interface ICustomerRepository : IRepository<Customer>

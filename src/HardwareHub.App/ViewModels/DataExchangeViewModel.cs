@@ -116,6 +116,20 @@ public sealed partial class DataExchangeViewModel(IUseCases useCases, ISpreadshe
         Summary = "";
     });
 
+    /// <summary>Nạp bộ dữ liệu mẫu (hàng hóa, bảng giá, nhà cung cấp, tồn đầu kỳ) qua đúng luồng nhập Excel. Mã đã có thì bỏ qua.</summary>
+    [RelayCommand]
+    private Task LoadSampleDataAsync() => RunAsync(async () =>
+    {
+        if (!await Dialogs.ConfirmAsync("Nạp dữ liệu mẫu",
+                $"Thêm {SampleData.ProductCount} mặt hàng mẫu (11 nhóm, mã 6 số theo nhóm) kèm bảng giá 4 nhóm khách và tồn đầu kỳ, "
+                + $"cùng {SampleData.Suppliers.Count} nhà cung cấp mẫu và số còn nợ. Hàng hoặc nhà cung cấp đã có thì bỏ qua. Tiếp tục?", "Nạp")) return;
+        var products = await useCases.SendAsync(new ImportDataCommand(ImportKind.Products, SampleData.ProductRows()));
+        var suppliers = await useCases.SendAsync(new ImportDataCommand(ImportKind.Suppliers, SampleData.SupplierRows()));
+        var stock = await useCases.SendAsync(new ImportDataCommand(ImportKind.OpeningStock, SampleData.OpeningStockRows()));
+        InfoMessage = $"Đã nạp dữ liệu mẫu: {products.Rows.Count(r => r.Status == RowStatus.Ok)} dòng hàng và đơn vị, "
+                    + $"{suppliers.Valid} nhà cung cấp, {stock.Rows.Count(r => r.Status == RowStatus.Ok && r.Message is null)} mặt hàng có tồn đầu kỳ.";
+    });
+
     [RelayCommand]
     private Task ExportAsync(ExportOption option) => RunAsync(async () =>
     {

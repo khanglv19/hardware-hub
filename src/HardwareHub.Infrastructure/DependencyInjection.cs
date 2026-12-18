@@ -64,7 +64,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.AddSingleton<IClock, VietnamClock>();
         services.AddSingleton<Application.Documents.IDocumentRenderer, Documents.DocumentRenderer>();
-        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
         services.AddSingleton<Application.DataExchange.ISpreadsheetService, DataExchange.SpreadsheetService>();
         services.AddScoped<Application.DataExchange.IImportLookup, DataExchange.ImportLookup>();
         services.AddScoped<Application.Behaviors.IAuditTrail, AuditTrail>();

@@ -17,6 +17,8 @@
                 <Button Content="Tải file mẫu" Command="{x:Bind ViewModel.TemplateCommand}" />
                 <Button Content="Chọn file Excel..." Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PickCommand}" />
                 <Button Content="Nhập các dòng hợp lệ" Command="{x:Bind ViewModel.ImportCommand}" IsEnabled="{x:Bind ViewModel.CanImport, Mode=OneWay}" />
+                <Button Content="Nạp dữ liệu mẫu" Command="{x:Bind ViewModel.LoadSampleDataCommand}"
+                        ToolTipService.ToolTip="Thêm hàng hóa, bảng giá, nhà cung cấp và tồn đầu kỳ mẫu để dùng thử" />
             </StackPanel>
             <TextBlock Text="{x:Bind ViewModel.Hint, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />

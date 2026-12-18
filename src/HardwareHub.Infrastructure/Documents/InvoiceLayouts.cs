@@ -38,7 +38,7 @@ internal sealed partial class DocumentRenderer
             if (inv.ShippingFee > 0) Row(col, "Phí giao hàng", M(inv.ShippingFee));
             Row(col, "TỔNG CỘNG", M(inv.Total), bold: true);
             foreach (var p in inv.Payments)
-                Row(col, p.Method == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản", M(p.Amount));
+                Row(col, p.Method.DisplayName(), M(p.Amount));
 
             if (!inv.IsWalkIn)
             {

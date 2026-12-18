@@ -13,13 +13,21 @@ public sealed record SignedInUser(Guid Id, string Username, string DisplayName, 
 /// <summary>Đăng nhập: trả thông tin người dùng nếu đúng mật khẩu.</summary>
 public sealed record SignInQuery(string Username, string Password) : IQuery<SignedInUser>;
 
-internal sealed class SignInHandler(IUserRepository users, IPasswordHasher hasher) : IQueryHandler<SignInQuery, SignedInUser>
+internal sealed class SignInHandler(IUserRepository users, IPasswordHasher hasher, IUnitOfWork unitOfWork) : IQueryHandler<SignInQuery, SignedInUser>
 {
     public async Task<SignedInUser> HandleAsync(SignInQuery q, CancellationToken ct)
     {
         var user = await users.FindByUsernameAsync(q.Username, ct);
         if (user is not { IsActive: true } || !hasher.Verify(q.Password, user.PasswordHash))
             throw new ForbiddenException("Sai tên đăng nhập hoặc mật khẩu.");
+
+        // Mật khẩu còn băm theo cách cũ (PBKDF2): đăng nhập đúng thì băm lại bằng Argon2id.
+        if (hasher.NeedsRehash(user.PasswordHash))
+            await unitOfWork.ExecuteInTransactionAsync(() =>
+            {
+                user.ChangePassword(hasher.Hash(q.Password));
+                return Task.FromResult(true);
+            }, ct);
         return user.ToDto();
     }
 }

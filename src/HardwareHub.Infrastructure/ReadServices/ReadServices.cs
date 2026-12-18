@@ -169,7 +169,12 @@ internal sealed class ProductAdminReadService(HardwareHubDbContext db, IClock cl
     }
 
     public async Task<IReadOnlyList<NamedItem>> GetCategoriesAsync(CancellationToken ct) =>
-        await db.Categories.AsNoTracking().OrderBy(c => c.Name).Select(c => new NamedItem(c.Id, c.Name)).ToListAsync(ct);
+        (await db.Categories.AsNoTracking().Select(c => new { c.Id, c.Name, c.CodePrefix }).ToListAsync(ct))
+            .OrderBy(c => c.CodePrefix ?? "zz").ThenBy(c => c.Name)
+            .Select(c => new NamedItem(c.Id, c.CodePrefix is null ? c.Name : $"{c.CodePrefix} · {c.Name}")).ToList();
+
+    public async Task<IReadOnlyList<string>> GetCategoryPrefixesAsync(CancellationToken ct) =>
+        await db.Categories.AsNoTracking().Where(c => c.CodePrefix != null).Select(c => c.CodePrefix!).ToListAsync(ct);
 
     public async Task<IReadOnlyList<NamedItem>> GetBrandsAsync(CancellationToken ct) =>
         await db.Brands.AsNoTracking().OrderBy(c => c.Name).Select(c => new NamedItem(c.Id, c.Name)).ToListAsync(ct);

@@ -34,7 +34,9 @@ public interface IProductAdminReadService
     Task<IReadOnlyList<TierPriceDto>> GetCurrentTierPricesAsync(IReadOnlyCollection<Guid> productIds, DateTime at, CancellationToken ct);
     Task<IReadOnlyList<PriceHistoryDto>> GetPriceHistoryAsync(Guid productId, CancellationToken ct);
     Task<IReadOnlyList<Guid>> FindProductIdsAsync(Guid? categoryId, Guid? brandId, string[] terms, CancellationToken ct);
+    /// <summary>Nhóm hàng, tên hiển thị kèm đầu mã: "10 · Thép xây dựng".</summary>
     Task<IReadOnlyList<NamedItem>> GetCategoriesAsync(CancellationToken ct);
+    Task<IReadOnlyList<string>> GetCategoryPrefixesAsync(CancellationToken ct);
     Task<IReadOnlyList<NamedItem>> GetBrandsAsync(CancellationToken ct);
 }
 
@@ -61,18 +63,27 @@ internal sealed class GetCatalogListsHandler(IProductAdminReadService reader)
         (await reader.GetCategoriesAsync(ct), await reader.GetBrandsAsync(ct));
 }
 
-public sealed record AddCategoryCommand(string Name) : ICommand<Guid>, IRequirePermission
+/// <param name="CodePrefix">Đầu mã 2 số; bỏ trống thì lấy đầu mã kế tiếp chưa dùng.</param>
+public sealed record AddCategoryCommand(string Name, string? CodePrefix = null) : ICommand<Guid>, IRequirePermission
 {
     public Permission RequiredPermission => Permission.ManageProducts;
 }
 
-internal sealed class AddCategoryHandler(IRepository<Category> categories) : ICommandHandler<AddCategoryCommand, Guid>
+internal sealed class AddCategoryHandler(IRepository<Category> categories, IProductAdminReadService reader) : ICommandHandler<AddCategoryCommand, Guid>
 {
-    public Task<Guid> HandleAsync(AddCategoryCommand cmd, CancellationToken ct)
+    public async Task<Guid> HandleAsync(AddCategoryCommand cmd, CancellationToken ct)
     {
-        var c = Category.Create(cmd.Name.Trim());
+        var used = await reader.GetCategoryPrefixesAsync(ct);
+        // Mặc định: đầu mã sau đầu mã lớn nhất đang dùng; hết chỗ thì lấy số trống đầu tiên; hết hẳn thì nhóm không có đầu mã.
+        var free = Enumerable.Range(10, 90).Select(n => n.ToString()).Where(p => !used.Contains(p)).ToList();
+        var max = used.Select(int.Parse).DefaultIfEmpty(9).Max();
+        var prefix = string.IsNullOrWhiteSpace(cmd.CodePrefix)
+            ? free.FirstOrDefault(p => int.Parse(p) > max) ?? free.FirstOrDefault()
+            : cmd.CodePrefix.Trim();
+        if (prefix is not null && used.Contains(prefix)) throw new DomainException($"Đầu mã {prefix} đã thuộc nhóm hàng khác.");
+        var c = Category.Create(cmd.Name.Trim(), codePrefix: prefix);
         categories.Add(c);
-        return Task.FromResult(c.Id);
+        return c.Id;
     }
 }
 

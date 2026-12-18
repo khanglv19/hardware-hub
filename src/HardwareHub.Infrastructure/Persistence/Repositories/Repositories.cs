@@ -30,6 +30,15 @@ internal sealed class ProductRepository(HardwareHubDbContext db) : Repository<Pr
     }
 
     public Task<bool> CodeExistsAsync(string code, CancellationToken ct) => Db.Products.AnyAsync(p => p.Code == code, ct);
+
+    public async Task<string> NextCodeAsync(string prefix, CancellationToken ct)
+    {
+        var length = Category.PrefixLength + Category.SequenceLength;
+        var codes = await Db.Products.Where(p => p.Code.StartsWith(prefix) && p.Code.Length == length).Select(p => p.Code).ToListAsync(ct);
+        var last = codes.Select(c => int.TryParse(c[prefix.Length..], out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        if (last >= 9999) throw new DomainException($"Nhóm có đầu mã {prefix} đã dùng hết 9999 mã.");
+        return prefix + (last + 1).ToString("D4");
+    }
 }
 
 internal sealed class CustomerRepository(HardwareHubDbContext db) : Repository<Customer>(db), ICustomerRepository

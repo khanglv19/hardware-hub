@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using HardwareHub.Domain.Common;
 using HardwareHub.Application.Debts;
 using HardwareHub.Application.Purchasing;
 using HardwareHub.Domain.Debts;
@@ -101,7 +102,7 @@ internal sealed class DebtReadService(HardwareHubDbContext db) : IDebtReadServic
 
     private static string Describe(PartyType type, DebtPayment p) => p.Kind == DebtPaymentKind.WriteOff
         ? $"Xóa nợ: {p.Note}"
-        : (type == PartyType.Customer ? "Trả nợ" : "Trả tiền NCC") + (p.Method == Domain.Common.PaymentMethod.BankTransfer ? " (chuyển khoản)" : " (tiền mặt)");
+        : (type == PartyType.Customer ? "Trả nợ" : "Trả tiền NCC") + $" ({(p.Method ?? PaymentMethod.Cash).DisplayName().ToLowerInvariant()})";
 
     public async Task<DebtPaymentDto?> GetPaymentAsync(Guid id, CancellationToken ct)
     {

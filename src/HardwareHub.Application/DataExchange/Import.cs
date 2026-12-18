@@ -3,6 +3,7 @@ using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Domain.Catalog;
 using HardwareHub.Domain.Common;
@@ -210,6 +211,7 @@ internal sealed class ImportDataHandler(
     IRepository<PriceEntry> prices,
     IRepository<Category> categories,
     IRepository<Brand> brands,
+    IProductAdminReadService catalog,
     ICustomerRepository customers,
     ISupplierRepository suppliers,
     IDebtRepository debts,
@@ -230,6 +232,7 @@ internal sealed class ImportDataHandler(
             case ImportKind.Products:
                 var categoryIds = await planner.Lookup.CategoriesAsync(ct);
                 var brandIds = await planner.Lookup.BrandsAsync(ct);
+                var usedPrefixes = (await catalog.GetCategoryPrefixesAsync(ct)).ToHashSet();
                 Guid? Named(string? name, Dictionary<string, Guid> map, Func<string, AggregateRoot> create, Action<AggregateRoot> add)
                 {
                     if (string.IsNullOrWhiteSpace(name)) return null;
@@ -242,7 +245,11 @@ internal sealed class ImportDataHandler(
                 }
                 foreach (var p in plan.Products)
                 {
-                    var categoryId = Named(p.Category, categoryIds, n => Category.Create(n), e => categories.Add((Category)e));
+                    // Mã hàng 6 số: nhóm mới nhận đầu mã theo 2 số đầu của mã hàng đầu tiên (nếu đầu mã còn trống).
+                    var prefix = Category.PrefixOf(p.Code);
+                    var categoryId = Named(p.Category, categoryIds,
+                        n => Category.Create(n, codePrefix: prefix is not null && usedPrefixes.Add(prefix) ? prefix : null),
+                        e => categories.Add((Category)e));
                     var brandId = Named(p.Brand, brandIds, n => Brand.Create(n), e => brands.Add((Brand)e));
                     var product = Product.Create(p.Code, p.Name, p.Units[0].Name, categoryId, brandId);
                     product.UpdateInfo(p.Name, p.Aliases, null, categoryId, brandId, null);
