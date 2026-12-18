@@ -3,10 +3,10 @@
     <Platform Name="x64" />
   </Configurations>
   <Folder Name="/src/">
+    <Project Path="src/HardwareHub.App/HardwareHub.App.csproj" />
     <Project Path="src/HardwareHub.Domain/HardwareHub.Domain.csproj" />
     <Project Path="src/HardwareHub.Application/HardwareHub.Application.csproj" />
     <Project Path="src/HardwareHub.Infrastructure/HardwareHub.Infrastructure.csproj" />
-    <Project Path="src/HardwareHub.App/HardwareHub.App.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HardwareHub.Domain.Tests/HardwareHub.Domain.Tests.csproj" />
