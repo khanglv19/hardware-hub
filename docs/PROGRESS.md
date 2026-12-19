@@ -40,6 +40,8 @@ Giai đoạn 2:
 - Đăng xuất ở góc dưới menu trái. Admin (quản trị) toàn quyền, tạo người dùng và tick từng tính năng được dùng (có mẫu Quản lý/Thu ngân/
   Thủ kho/Giao hàng); menu chỉ hiện màn hình được phép. Bán hàng và Tra cứu giá: ô nhập, nút và bàn phím giữ chỗ cố định, camera nổi
   ở góc khung trên nên bật tắt camera/bàn phím không làm giao diện co giãn
+- Bán hàng gọn lại: bỏ ghi chú/giao hàng và báo giá khỏi màn bán, nút Thanh toán ngay dưới Tổng cộng, camera cạnh bàn phím số, giỏ hàng
+  hiện đủ cột không kéo ngang. Camera đọc khung tới 1920px, nhận cả khung GPU, hiện "Đã đọc: mã"; tem thử có thêm mã QR (dễ đọc hơn)
 
 ## Còn lại (giai đoạn sau)
 

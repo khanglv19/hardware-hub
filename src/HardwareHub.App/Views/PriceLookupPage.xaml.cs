@@ -65,7 +65,11 @@ public sealed partial class PriceLookupPage : Page
 
     private async void OnCameraClose(object sender, RoutedEventArgs e) => await StopCameraAsync();
 
-    private void OnCameraDetected(string code) => ViewModel.LookupCommand.Execute(code);
+    private void OnCameraDetected(string code)
+    {
+        CameraStatus.Text = $"Đã đọc: {code}";
+        ViewModel.LookupCommand.Execute(code);
+    }
 
     private async Task StopCameraAsync()
     {

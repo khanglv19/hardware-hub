@@ -143,7 +143,11 @@ public sealed partial class PosPage : Page
         }
     }
 
-    private void OnCameraDetected(string code) => ViewModel.SubmitScanCommand.Execute(code);
+    private void OnCameraDetected(string code)
+    {
+        CameraStatus.Text = $"Đã đọc: {code}";
+        ViewModel.SubmitScanCommand.Execute(code);
+    }
 
     private async Task StopCameraAsync()
     {

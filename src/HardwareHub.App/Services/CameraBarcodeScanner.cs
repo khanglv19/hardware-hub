@@ -80,10 +80,12 @@ public sealed partial class CameraBarcodeScanner : IAsyncDisposable
         }
 
         var source = _capture.FrameSources[info.Id];
-        // Ưu tiên khung 640–1280 px ngang: đủ nét để đọc mã vạch mà không nặng máy.
+        // Ưu tiên khung lớn nhất tới 1920 px ngang: camera laptop thường mờ khi đưa gần,
+        // nhiều điểm ảnh hơn thì vạch của mã vẫn đủ dày để đọc.
         var format = source.SupportedFormats
-            .Where(f => f.VideoFormat.Width is >= 640 and <= 1280)
+            .Where(f => f.VideoFormat.Width is >= 640 and <= 1920)
             .OrderByDescending(f => f.VideoFormat.Width)
+            .ThenByDescending(f => f.FrameRate.Denominator == 0 ? 0 : (double)f.FrameRate.Numerator / f.FrameRate.Denominator)
             .FirstOrDefault();
         if (format is not null) await source.SetFormatAsync(format);
 
@@ -107,14 +109,19 @@ public sealed partial class CameraBarcodeScanner : IAsyncDisposable
         _capture = null;
     }
 
-    private void OnFrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
+    private async void OnFrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
     {
         if (DateTime.UtcNow - _lastDecode < DecodeInterval || Interlocked.Exchange(ref _busy, 1) == 1) return;
         try
         {
             _lastDecode = DateTime.UtcNow;
             using var frame = sender.TryAcquireLatestFrame();
-            if (frame?.VideoMediaFrame?.SoftwareBitmap is not { } bitmap) return;
+            if (frame?.VideoMediaFrame is not { } video) return;
+            // Có camera chỉ trả khung trên GPU (Direct3DSurface), không có SoftwareBitmap: chép về bộ nhớ thường để đọc.
+            using var copied = video.SoftwareBitmap is null && video.Direct3DSurface is { } surface
+                ? await SoftwareBitmap.CreateCopyFromSurfaceAsync(surface, BitmapAlphaMode.Ignore)
+                : null;
+            if ((video.SoftwareBitmap ?? copied) is not { } bitmap) return;
             using var bgra = bitmap.BitmapPixelFormat == BitmapPixelFormat.Bgra8 ? null : SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8);
             var image = bgra ?? bitmap;
             var size = image.PixelWidth * image.PixelHeight * 4;
