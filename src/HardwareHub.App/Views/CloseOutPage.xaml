@@ -48,6 +48,8 @@
 
             <InfoBar Grid.Row="1" Grid.ColumnSpan="3" Severity="Error" IsClosable="False"
                      IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <InfoBar Grid.Row="1" Grid.ColumnSpan="3" Severity="Success" IsClosable="False"
+                     IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
 
             <!-- Bảng đếm mệnh giá -->
             <StackPanel x:Name="CountPanel" Grid.Row="2" Spacing="4">
@@ -112,7 +114,7 @@
             <!-- Kết toán: chỉ Lưu và Hủy -->
             <StackPanel Grid.Row="2" Grid.Column="2" Spacing="16" VerticalAlignment="Bottom" Visibility="{x:Bind ViewModel.IsCloseOutMode, Mode=OneWay}">
                 <Button Style="{StaticResource AccentActionButton}" Command="{x:Bind ViewModel.SaveCommand}" AutomationProperties.Name="Lưu" IsEnabled="{x:Bind ViewModel.HasShift, Mode=OneWay}"
-                        ToolTipService.ToolTip="Chốt ca và xuất phiếu kết toán ra PDF khổ A6">
+                        ToolTipService.ToolTip="Chốt ca và xuất phiếu kết toán ra PDF khổ A5">
                     <StackPanel Orientation="Horizontal" Spacing="10"><SymbolIcon Symbol="Save" /><TextBlock Text="Lưu" /></StackPanel>
                 </Button>
                 <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.CancelCommand}" AutomationProperties.Name="Hủy" ToolTipService.ToolTip="Bỏ kết toán, không lưu, quay về bán hàng">

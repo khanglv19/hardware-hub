@@ -158,16 +158,18 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     {
         if (Preview is null) { ErrorMessage = "Không có ca đang mở để kết toán."; return; }
         if (!await Dialogs.ConfirmAsync("Lưu kết toán",
-                $"Tổng tiền đếm được {CountedTotalText}.\nLưu xong ca này được chốt, phiếu kết toán được xuất ra file PDF khổ A6 và màn hình quay về đăng nhập.", "Lưu"))
+                $"Tổng tiền đếm được {CountedTotalText}.\nLưu xong ca này được chốt, phiếu kết toán được xuất ra file PDF khổ A5.", "Lưu"))
             return;
 
         var result = await _useCases.SendAsync(new CloseOutShiftCommand(Rows.Select(r => r.ToLine()).ToList()));
-        // Chưa có máy in: xuất phiếu kết toán ra PDF khổ A6 (lưu trong Documents\HardwareHub) và mở ra xem.
-        var pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A6, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}");
-        await Dialogs.ShowAsync("Đã kết toán", $"Đã lưu phiếu kết toán: {pdf}");
+        // Chưa có máy in: xuất phiếu kết toán ra PDF khổ A5 (lưu trong Documents\HardwareHub) và mở ra xem.
+        var pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A5, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}");
 
+        // Lưu xong vẫn ở màn hình kết toán: xóa số đã đếm, mở ca mới với tiền dự phòng.
         foreach (var r in Rows) r.CountText = "";
         Preview = null;
+        await LoadAsync();
+        InfoMessage = $"Đã kết toán ca, phiếu lưu tại {pdf}";
         Completed?.Invoke();
     });
 

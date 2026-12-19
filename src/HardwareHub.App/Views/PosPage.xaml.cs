@@ -99,6 +99,7 @@ public sealed partial class PosPage : Page
     private void OnKeypad(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: string key }) return;
+        if (key == "enter") { SubmitKeypadTarget(); return; } // nút OK = phím Enter
         if (_keypadOnQuantity && ViewModel.Scanned is { } item)
         {
             var text = item.QuantityText;
@@ -186,6 +187,19 @@ public sealed partial class PosPage : Page
 
     private void OnFocusSearch(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ScanBox.Focus(FocusState.Keyboard); e.Handled = true; }
     private void OnFocusCustomer(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { CustomerSearch.Focus(FocusState.Keyboard); e.Handled = true; }
-    private void OnCheckout(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ViewModel.CheckoutCommand.Execute(null); e.Handled = true; }
+    // F9: ở giỏ hàng thì sang màn hình thanh toán, ở màn hình thanh toán thì hoàn tất.
+    private void OnCheckout(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        if (ViewModel.IsPaying) ViewModel.CheckoutCommand.Execute(null);
+        else ViewModel.OpenPaymentCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void OnEscape(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        if (!ViewModel.IsPaying) return;
+        ViewModel.BackToCartCommand.Execute(null);
+        e.Handled = true;
+    }
     private void OnHold(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ViewModel.HoldOrderCommand.Execute(null); e.Handled = true; }
 }

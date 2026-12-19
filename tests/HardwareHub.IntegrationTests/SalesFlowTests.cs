@@ -239,21 +239,26 @@ public sealed class SalesFlowTests : IAsyncLifetime
 
         await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 10)], [new CheckoutPayment(PaymentMethod.Cash, 450_000)]));
         await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 2)], [new CheckoutPayment(PaymentMethod.MoMo, 90_000)]));
+        // Trả kết hợp: 20.000 tiền mặt + 25.000 chuyển khoản cho 1 cái 45.000
+        var split = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 1)],
+            [new CheckoutPayment(PaymentMethod.Cash, 20_000), new CheckoutPayment(PaymentMethod.BankTransfer, 25_000)]));
+        split.Debt.ShouldBe(0);
         await Send(new RecordExpenseCommand(30_000, "Tiền xăng"));
 
         var preview = (await Query(new GetCloseOutQuery()))!;
         preview.Float.ShouldBe(1_765_000);
-        preview.CashRevenue.ShouldBe(450_000);
+        preview.CashRevenue.ShouldBe(470_000);
         preview.CashOut.ShouldBe(30_000);
-        preview.ExpectedCash.ShouldBe(1_765_000 + 450_000 - 30_000);
-        preview.Revenue.ShouldBe(540_000);
+        preview.ExpectedCash.ShouldBe(1_765_000 + 470_000 - 30_000);
+        preview.Revenue.ShouldBe(585_000);
+        preview.RevenueByMethod.Single(p => p.Method == PaymentMethod.BankTransfer).Amount.ShouldBe(25_000);
         preview.RevenueByMethod.Single(p => p.Method == PaymentMethod.MoMo).Amount.ShouldBe(90_000);
 
-        // Đếm 2.180.000 (thiếu 5.000): 4 tờ 500k, 1 tờ 100k, 4 tờ 20k
+        // Đếm 2.180.000 (thiếu 25.000): 4 tờ 500k, 1 tờ 100k, 4 tờ 20k
         var count = CashCounts.Denominations.Select(d => new CashCountLine(d, d switch { 500_000 => 4, 100_000 => 1, 20_000 => 4, _ => 0 })).ToList();
         var closed = await Send(new CloseOutShiftCommand(count));
         closed.CountedCash.ShouldBe(2_180_000);
-        closed.Variance.ShouldBe(-5_000);
+        closed.Variance.ShouldBe(-25_000);
         closed.CashToHandIn.ShouldBe(2_180_000 - 1_765_000);
         closed.Count.Single(l => l.Denomination == 500_000).Count.ShouldBe(4);
         (await Query(new GetCloseOutQuery())).ShouldBeNull();
@@ -262,7 +267,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
             .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
-            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.A6).Length.ShouldBeGreaterThan(1000);
+            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
 
         // Ca sau: mở lại ca mới
         (await Send(new EnsureShiftOpenCommand())).ShouldNotBe(shiftId);

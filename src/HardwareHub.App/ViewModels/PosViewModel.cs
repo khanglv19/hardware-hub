@@ -202,7 +202,13 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     public PaymentMethod Method => Methods[Math.Clamp(MethodIndex, 0, Methods.Length - 1)];
     public bool IsCash => Method == PaymentMethod.Cash;
     public bool IsElectronic => !IsCash;
-    public string ElectronicHeader => $"Số tiền {Method.DisplayName()} (mặc định bằng tổng, sửa nếu trả một phần)";
+    public string ElectronicHeader => $"Số tiền {Method.DisplayName()}";
+
+    /// <summary>Đang ở màn hình thanh toán (sau khi bấm THANH TOÁN trên giỏ hàng).</summary>
+    [ObservableProperty] public partial bool IsPaying { get; set; }
+    /// <summary>Tổng khách đã trả được tính vào đơn (tiền mặt tối đa phần còn lại, chuyển khoản/ví).</summary>
+    [ObservableProperty] public partial long PaidTotal { get; set; }
+    public string ShortfallLabel => IsRegisteredCustomer ? "Còn thiếu (ghi nợ)" : "Còn thiếu";
 
     [ObservableProperty] public partial double CashReceived { get; set; }
     [ObservableProperty] public partial double ElectronicAmount { get; set; }
@@ -210,6 +216,7 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     private bool _electronicEdited;
     private bool _syncingElectronic;
     [ObservableProperty] public partial string Note { get; set; } = "";
+    /// <summary>Hoàn tất thanh toán thì xuất hóa đơn ra PDF khổ A5 (chưa có máy in).</summary>
     [ObservableProperty] public partial bool PrintAfterCheckout { get; set; } = true;
     [ObservableProperty] public partial PaperSize Paper { get; set; } = printing.DefaultInvoicePaper;
     [ObservableProperty] public partial CheckoutResult? LastResult { get; set; }
@@ -296,18 +303,29 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         RoundingAmount = RoundDown ? afterDiscount % store.RoundingUnit : 0;
         Total = Math.Max(0, afterDiscount - RoundingAmount + (IsDelivery ? (long)DeliveryFee : 0));
 
-        // Chuyển khoản/ví: khách thường trả đúng tổng, nên số tiền tự theo tổng đơn cho tới khi thu ngân sửa tay.
-        if (IsElectronic && !_electronicEdited && (long)ElectronicAmount != Total)
+        // Chuyển khoản/ví: tự bằng phần còn lại sau tiền mặt khách đưa (trả kết hợp), cho tới khi thu ngân sửa tay.
+        var cash = Math.Max(0, (long)CashReceived);
+        if (IsElectronic && !_electronicEdited && (long)ElectronicAmount != Math.Max(0, Total - cash))
         {
             _syncingElectronic = true;
-            ElectronicAmount = Total;
+            ElectronicAmount = Math.Max(0, Total - cash);
             _syncingElectronic = false;
         }
 
-        var paid = IsCash ? (long)CashReceived : (long)ElectronicAmount;
-        Change = IsCash ? Math.Max(0, paid - Total) : 0;
-        DebtAmount = Math.Max(0, Total - paid);
+        var (cashApplied, electronic) = SplitPayment();
+        Change = cash - cashApplied;
+        PaidTotal = cashApplied + electronic;
+        DebtAmount = Math.Max(0, Total - PaidTotal);
         OnPropertyChanged(nameof(CashSummary));
+        OnPropertyChanged(nameof(ShortfallLabel));
+    }
+
+    /// <summary>Chuyển khoản/ví tính trước (tối đa bằng tổng đơn), tiền mặt chỉ ghi nhận phần còn lại; dư thì thối.</summary>
+    private (long Cash, long Electronic) SplitPayment()
+    {
+        var electronic = IsElectronic ? Math.Clamp((long)ElectronicAmount, 0, Total) : 0;
+        var cash = Math.Clamp((long)CashReceived, 0, Total - electronic);
+        return (cash, electronic);
     }
 
     /// <summary>Dòng tóm tắt dưới bàn phím mệnh giá: "Khách đưa 30.000đ · thối 5.000đ".</summary>
@@ -506,17 +524,31 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [RelayCommand]
     private void ClearCash() => CashReceived = 0;
 
-    /// <summary>Khách đưa vừa đủ tiền.</summary>
+    /// <summary>Tiền mặt vừa đủ phần còn phải thu (sau chuyển khoản nếu có).</summary>
     [RelayCommand]
-    private void PayExact()
+    private void PayExact() => CashReceived = IsElectronic ? Math.Max(0, Total - (long)ElectronicAmount) : Total;
+
+    /// <summary>Chuyển khoản/ví = cần thu trừ tiền mặt khách đưa.</summary>
+    [RelayCommand]
+    private void ElectronicRemainder()
     {
-        if (IsCash) CashReceived = Total;
-        else
-        {
-            _electronicEdited = false;
-            Recalculate();
-        }
+        _electronicEdited = false;
+        Recalculate();
     }
+
+    /// <summary>Bấm THANH TOÁN trên giỏ hàng: sang màn hình thanh toán.</summary>
+    [RelayCommand]
+    private async Task OpenPaymentAsync()
+    {
+        await CommitScannedAsync(focusScan: false);
+        if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
+        ErrorMessage = null;
+        Recalculate();
+        IsPaying = true;
+    }
+
+    [RelayCommand]
+    private void BackToCart() => IsPaying = false;
 
     [RelayCommand]
     private Task CheckoutAsync() => RunWithApprovalAsync(async approval =>
@@ -524,10 +556,11 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         await CommitScannedAsync(focusScan: false);
         if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
 
-        // Tiền thối không ghi vào thanh toán: tiền mặt ghi nhận tối đa bằng tổng đơn, phần thiếu ghi nợ.
-        var paid = Math.Min(IsCash ? (long)CashReceived : (long)ElectronicAmount, Total);
+        // Tiền thối không ghi vào thanh toán; trả kết hợp thì ghi 2 khoản (tiền mặt + chuyển khoản/ví), phần thiếu ghi nợ.
+        var (cashPaid, electronicPaid) = SplitPayment();
         var payments = new List<CheckoutPayment>();
-        if (paid > 0) payments.Add(new CheckoutPayment(Method, paid));
+        if (cashPaid > 0) payments.Add(new CheckoutPayment(PaymentMethod.Cash, cashPaid));
+        if (electronicPaid > 0) payments.Add(new CheckoutPayment(Method, electronicPaid));
 
         var result = await useCases.SendAsync(new CheckoutSaleCommand(
             CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(), payments,
@@ -541,15 +574,18 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         var change = Change;
         var method = Method;
         ResetOrder();
+        IsPaying = false;
         InfoMessage = $"Đã lưu {result.Number}: {Format.Money(result.Total)}" +
-                      (method != PaymentMethod.Cash && result.Total > result.Debt ? $", thu qua {method.DisplayName()}" : "") +
+                      (cashPaid > 0 ? $", tiền mặt {Format.Money(cashPaid)}" : "") +
+                      (electronicPaid > 0 ? $", {method.DisplayName()} {Format.Money(electronicPaid)}" : "") +
                       (change > 0 ? $", thối {Format.Money(change)}" : "") +
                       (result.Debt > 0 ? $", ghi nợ {Format.Money(result.Debt)}" : "") + ".";
 
         if (PrintAfterCheckout)
         {
-            try { await printer.PrintInvoiceAsync(result.InvoiceId, Paper); }
-            catch (Exception ex) { ErrorMessage = "Đã lưu hóa đơn nhưng in lỗi: " + ex.Message; }
+            // Chưa có máy in: xuất hóa đơn PDF khổ A5 (Documents\HardwareHub) và mở ra xem.
+            try { InfoMessage += " PDF: " + await printer.SaveInvoicePdfAsync(result.InvoiceId, PaperSize.A5); }
+            catch (Exception ex) { ErrorMessage = "Đã lưu hóa đơn nhưng xuất PDF lỗi: " + ex.Message; }
         }
     });
 

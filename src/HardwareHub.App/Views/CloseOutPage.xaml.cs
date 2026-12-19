@@ -18,20 +18,12 @@ public sealed partial class CloseOutPage : Page
     {
         InitializeComponent();
         ViewModel.Exited += () => ShellPage.Current?.Select("Pos");
-        ViewModel.Completed += OnCompleted;
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         ViewModel.IsFloatMode = false;
         await ViewModel.LoadAsync();
-    }
-
-    // Kết toán xong: đăng xuất, ca sau đăng nhập sẽ tự mở ca mới với tiền dự phòng.
-    private void OnCompleted()
-    {
-        App.Services.GetRequiredService<UserSession>().SignOut();
-        ShellPage.Current?.Frame.Navigate(typeof(LoginPage));
     }
 
     private static CashCountRow? RowOf(object sender) => (sender as FrameworkElement)?.Tag as CashCountRow;

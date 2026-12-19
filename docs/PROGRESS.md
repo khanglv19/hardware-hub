@@ -30,6 +30,8 @@ Giai đoạn 2:
   rồi đăng xuất; Đếm dự phòng chỉ đếm để đối chiếu, không lưu
 - Góp ý kết toán: ô số tờ trống khi nhập, chỉ còn nút Lưu/Hủy, bàn phím thấp có 00 và OK, Đếm dự phòng có nút về Kết toán,
   Lưu xuất PDF khổ A6 (chưa có máy in); mở app là phóng to; menu trái thu gọn, bán hàng ghim Thanh toán ở đáy, Cài đặt 2 cột cho vừa màn hình
+- Bán hàng: giỏ ở trên, ô quét mã + bàn phím (00, OK) + nút chức năng ở dưới; THANH TOÁN mở màn hình thanh toán riêng (cần thu, đã trả,
+  còn thiếu, tiền thối); trả kết hợp tiền mặt + chuyển khoản/ví; hoàn tất xuất hóa đơn PDF A5; kết toán lưu xong ở lại màn hình, phiếu PDF A5
 
 ## Còn lại (giai đoạn sau)
 
