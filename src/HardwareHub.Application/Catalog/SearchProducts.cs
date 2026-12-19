@@ -28,6 +28,20 @@ public interface IProductReadService
 {
     Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, string rawText, int take, bool includeDiscontinued, CancellationToken ct);
     Task<IReadOnlyList<ProductSearchItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>Khớp tuyệt đối mã vạch (kèm đơn vị gắn với mã vạch, nếu có) hoặc mã hàng.</summary>
+    Task<ScanMatch?> FindByScanAsync(string code, CancellationToken ct);
+}
+
+/// <param name="UnitId">Đơn vị gắn với mã vạch (vd mã vạch của thùng); null = dùng đơn vị bán mặc định.</param>
+public sealed record ScanMatch(ProductSearchItem Product, Guid? UnitId);
+
+/// <summary>Quét mã vạch hoặc gõ mã 6 số ở quầy: chỉ nhận khớp đúng, không tìm gần đúng.</summary>
+public sealed record FindProductByScanQuery(string Code) : IQuery<ScanMatch?>;
+
+internal sealed class FindProductByScanHandler(IProductReadService reader) : IQueryHandler<FindProductByScanQuery, ScanMatch?>
+{
+    public Task<ScanMatch?> HandleAsync(FindProductByScanQuery query, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(query.Code) ? Task.FromResult<ScanMatch?>(null) : reader.FindByScanAsync(query.Code.Trim(), ct);
 }
 
 public sealed record GetProductItemsQuery(IReadOnlyCollection<Guid> Ids) : IQuery<IReadOnlyList<ProductSearchItem>>;

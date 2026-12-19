@@ -16,6 +16,16 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
     public async Task<IReadOnlyList<ProductSearchItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         await ToItemsAsync(await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct), ct);
 
+    public async Task<ScanMatch?> FindByScanAsync(string code, CancellationToken ct)
+    {
+        var active = db.Products.AsNoTracking().Where(p => !p.IsDiscontinued);
+        var byBarcode = await active.Where(p => p.Barcodes.Any(b => b.Code == code)).FirstOrDefaultAsync(ct);
+        var product = byBarcode ?? await active.Where(p => p.Code == code.ToUpperInvariant()).FirstOrDefaultAsync(ct);
+        if (product is null) return null;
+        var unitId = byBarcode?.Barcodes.First(b => b.Code == code).ProductUnitId;
+        return new ScanMatch((await ToItemsAsync([product], ct))[0], unitId);
+    }
+
     public async Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, string rawText, int take, bool includeDiscontinued, CancellationToken ct)
     {
         var query = db.Products.AsNoTracking();

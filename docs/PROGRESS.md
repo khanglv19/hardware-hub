@@ -22,6 +22,9 @@ Giai đoạn 2:
   trả hàng của đơn giao chỉ trả được phần khách đã thực nhận
 - Bảo mật và dữ liệu: mật khẩu Argon2id (tự nâng cấp mã PBKDF2 cũ), mã hàng 6 số theo đầu mã nhóm, nạp dữ liệu mẫu
 - Bán hàng: chọn tiền mặt, chuyển khoản, MoMo, ZaloPay; bàn phím mệnh giá và tiền thối; bố cục responsive
+- Quét mã ở màn hình bán hàng: ô quét mã vạch hoặc nhập mã 6 số, hiện hàng vừa quét và nhảy sang ô số lượng,
+  quét tiếp thì hàng trước vào giỏ (để trống = 1); quét bằng camera laptop (ZXing); bàn phím số và nút to cho màn hình cảm ứng;
+  tem mã vạch thử ở `docs/tem-ma-vach-thu.html`
 
 ## Còn lại (giai đoạn sau)
 

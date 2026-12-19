@@ -11,6 +11,29 @@
     <Page.Resources>
         <!-- Giỏ hàng giữ đủ chỗ cho các cột; màn hình hẹp hơn thì cuộn ngang. -->
         <x:Double x:Key="CartMinWidth">780</x:Double>
+
+        <!-- Cảm ứng: nút và ô nhập cao tối thiểu 44px, chữ to hơn để bấm bằng ngón tay. -->
+        <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="44" />
+        </Style>
+        <Style TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style x:Key="KeypadButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="AllowFocusOnInteraction" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
     </Page.Resources>
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F2" Invoked="OnFocusSearch" />
@@ -62,25 +85,123 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <AutoSuggestBox x:Name="ProductSearch" PlaceholderText="F2: quét mã vạch hoặc gõ tên/mã không dấu (5*tc10 = thêm 5)"
-                            Text="{x:Bind ViewModel.ProductSearchText, Mode=TwoWay}" QueryIcon="Find"
-                            ItemsSource="{x:Bind ViewModel.ProductSuggestions}" UpdateTextOnSelect="False"
-                            QuerySubmitted="OnProductQuerySubmitted">
-                <AutoSuggestBox.ItemTemplate>
-                    <DataTemplate x:DataType="catalog:ProductSearchItem">
-                        <Grid ColumnSpacing="12">
+            <!-- Quét mã vạch (máy quét, camera laptop) hoặc gõ mã 6 số -> hiện hàng vừa quét, nhảy sang ô số lượng.
+                 Quét mã tiếp theo thì hàng đang chờ vào giỏ (chưa nhập số lượng = 1). -->
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="12" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="300" />
+                        <ColumnDefinition Width="0" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid Grid.ColumnSpan="3" ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind Code}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2">
-                                <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" /><Run Text="{x:Bind h:Format.AwaitingDelivery(AwaitingDelivery)}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                            </TextBlock>
+                            <TextBox x:Name="ScanBox" FontSize="22" MinHeight="52" VerticalContentAlignment="Center"
+                                     PlaceholderText="Quét / nhập mã (F2)"
+                                     Text="{x:Bind ViewModel.ScanText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnScanKeyDown" GotFocus="OnScanBoxFocus" />
+                            <Button Grid.Column="1" Content="OK" FontSize="18" MinWidth="72" MinHeight="52"
+                                    Style="{StaticResource AccentButtonStyle}" Click="OnScanOk" />
+                            <ToggleButton x:Name="CameraToggle" Grid.Column="2" MinHeight="52" Click="OnCameraToggle"
+                                          ToolTipService.ToolTip="Quét mã vạch bằng camera laptop">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><SymbolIcon Symbol="Camera" /><TextBlock Text="Camera" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="KeypadToggle" Grid.Column="3" MinHeight="52" IsChecked="True" Click="OnKeypadToggle"
+                                          ToolTipService.ToolTip="Bàn phím số trên màn hình">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><SymbolIcon Symbol="Keyboard" /><TextBlock Text="Phím số" /></StackPanel>
+                            </ToggleButton>
                         </Grid>
-                    </DataTemplate>
-                </AutoSuggestBox.ItemTemplate>
-            </AutoSuggestBox>
+
+                    <StackPanel Grid.Row="1" Spacing="8">
+                        <!-- Hàng vừa quét, chờ nhập số lượng -->
+                        <Border Padding="12" CornerRadius="8" BorderThickness="2"
+                                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                Visibility="{x:Bind ViewModel.HasScanned, Mode=OneWay}">
+                            <Grid ColumnSpacing="12" RowSpacing="8">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <Button MinWidth="44" MinHeight="44" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Margin="0,-6,-6,0" Background="Transparent" BorderThickness="0"
+                                        Command="{x:Bind ViewModel.DiscardScannedCommand}" ToolTipService.ToolTip="Bỏ hàng vừa quét">
+                                    <SymbolIcon Symbol="Cancel" />
+                                </Button>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,44,0">
+                                    <TextBlock Text="{x:Bind ViewModel.Scanned.Product.Name, Mode=OneWay, FallbackValue=''}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
+                                        <Run Text="{x:Bind ViewModel.Scanned.Product.Code, Mode=OneWay, FallbackValue=''}" /> · <Run Text="{x:Bind ViewModel.Scanned.PriceText, Mode=OneWay, FallbackValue=''}" /> · <Run Text="{x:Bind ViewModel.Scanned.StockText, Mode=OneWay, FallbackValue=''}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Grid Grid.Row="1" ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" MinWidth="70" /><ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="−" FontSize="22" MinWidth="52" MinHeight="52" Command="{x:Bind ViewModel.ChangeScannedQuantityCommand}" CommandParameter="-1" ToolTipService.ToolTip="Bớt 1" />
+                                    <TextBox x:Name="ScannedQuantity" Grid.Column="1" MinHeight="52" FontSize="22" PlaceholderText="SL: 1"
+                                             VerticalContentAlignment="Center" InputScope="Number"
+                                             Text="{x:Bind ViewModel.Scanned.QuantityText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             KeyDown="OnQuantityKeyDown" KeyUp="OnQuantityKeyUp" GotFocus="OnQuantityFocus" />
+                                    <Button Grid.Column="2" Content="+" FontSize="22" MinWidth="52" MinHeight="52" Command="{x:Bind ViewModel.ChangeScannedQuantityCommand}" CommandParameter="1" ToolTipService.ToolTip="Thêm 1" />
+                                    <Button Grid.Column="3" MinWidth="96" MinHeight="52" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.CommitScannedCommand}" ToolTipService.ToolTip="Đưa vào giỏ (Enter)">
+                                        <SymbolIcon Symbol="Accept" />
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Tìm theo tên khi hàng không có mã vạch -->
+                        <AutoSuggestBox x:Name="ProductSearch" PlaceholderText="Tìm theo tên không dấu (5*tc10 = thêm 5)"
+                                        Text="{x:Bind ViewModel.ProductSearchText, Mode=TwoWay}" QueryIcon="Find"
+                                        ItemsSource="{x:Bind ViewModel.ProductSuggestions}" UpdateTextOnSelect="False"
+                                        QuerySubmitted="OnProductQuerySubmitted">
+                            <AutoSuggestBox.ItemTemplate>
+                                <DataTemplate x:DataType="catalog:ProductSearchItem">
+                                    <Grid ColumnSpacing="12" MinHeight="40">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Code}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center">
+                                            <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" /><Run Text="{x:Bind h:Format.AwaitingDelivery(AwaitingDelivery)}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                        </TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </AutoSuggestBox.ItemTemplate>
+                        </AutoSuggestBox>
+                    </StackPanel>
+
+                    <!-- Hình camera khi đang quét -->
+                    <Border x:Name="CameraPanel" Grid.Row="1" Grid.Column="2" Width="240" Height="180" CornerRadius="8" Visibility="Collapsed"
+                            Background="Black" VerticalAlignment="Top">
+                        <Grid>
+                            <MediaPlayerElement x:Name="CameraPreview" Stretch="UniformToFill" AutoPlay="True" />
+                            <Border Height="2" Margin="16,0" VerticalAlignment="Center" Background="Red" Opacity="0.7" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Bàn phím số: gõ vào ô mã hoặc ô số lượng (ô nào đang chọn) -->
+                    <Grid x:Name="Keypad" Grid.Row="1" Grid.Column="2" Width="216" ColumnSpacing="6" RowSpacing="6" VerticalAlignment="Top">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <Button Style="{StaticResource KeypadButton}" Content="7" Tag="7" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Column="1" Content="8" Tag="8" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Column="2" Content="9" Tag="9" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Content="4" Tag="4" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Grid.Column="1" Content="5" Tag="5" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Grid.Column="2" Content="6" Tag="6" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Content="1" Tag="1" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="1" Content="2" Tag="2" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="2" Content="3" Tag="3" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Content="⌫" Tag="back" Click="OnKeypad" ToolTipService.ToolTip="Xóa 1 số" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Grid.Column="1" Content="0" Tag="0" Click="OnKeypad" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Grid.Column="2" Content="C" Tag="clear" Click="OnKeypad" ToolTipService.ToolTip="Xóa hết" />
+                    </Grid>
+                </Grid>
+            </StackPanel>
 
             <Grid Grid.Row="1" Padding="12,0" ColumnSpacing="8" MinWidth="{StaticResource CartMinWidth}">
                 <Grid.ColumnDefinitions>

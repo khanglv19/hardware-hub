@@ -96,6 +96,35 @@ public sealed partial class CartLineViewModel : ObservableObject
         IsManualPrice ? (long)UnitPrice : null, (long)Discount);
 }
 
+/// <summary>Hàng vừa quét, chờ nhập số lượng. Quét mã kế tiếp mà chưa nhập thì hàng này vào giỏ với số lượng 1.</summary>
+public sealed partial class ScannedItem(ProductSearchItem product, ProductUnitDto unit, long? price) : ObservableObject
+{
+    public ProductSearchItem Product { get; } = product;
+    public ProductUnitDto Unit { get; } = unit;
+    public string PriceText => price is { } p ? $"{Format.Money(p)} / {Unit.Name}" : "chưa có giá";
+    public string StockText => $"Tồn {Format.Quantity(Product.Available)} {Product.BaseUnit}";
+
+    /// <summary>Số lượng đang gõ; để trống thì tính là 1.</summary>
+    [ObservableProperty] public partial string QuantityText { get; set; } = "";
+
+    public decimal QuantityOrOne => TryParseQuantity(QuantityText, out var q) ? q : 1;
+
+    /// <summary>
+    /// Máy quét mã vạch gõ mã như bàn phím vào ô đang focus (thường là ô số lượng): chuỗi từ 6 ký tự
+    /// hoặc có chữ thì là mã hàng, không phải số lượng.
+    /// </summary>
+    public static bool LooksLikeCode(string text)
+    {
+        var t = text.Trim();
+        return t.Length >= Domain.Catalog.Category.PrefixLength + Domain.Catalog.Category.SequenceLength
+               || t.Any(char.IsLetter);
+    }
+
+    public static bool TryParseQuantity(string text, out decimal quantity) =>
+        decimal.TryParse(text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Number,
+                         System.Globalization.CultureInfo.InvariantCulture, out quantity) && quantity > 0;
+}
+
 /// <summary>Một tờ tiền trên bàn phím mệnh giá: bấm để cộng vào tiền khách đưa.</summary>
 public sealed record CashNote(long Value)
 {
@@ -116,6 +145,18 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     public ObservableCollection<HeldOrder> HeldOrders { get; } = [];
 
     [ObservableProperty] public partial string ProductSearchText { get; set; } = "";
+
+    // ---------- Quét mã vạch / nhập mã 6 số ----------
+    [ObservableProperty] public partial string ScanText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScanned))]
+    public partial ScannedItem? Scanned { get; set; }
+
+    public bool HasScanned => Scanned is not null;
+
+    /// <summary>Màn hình chuyển ô nhập: "quantity" sau khi quét được hàng, "scan" sau khi đưa hàng vào giỏ.</summary>
+    public event Action<string>? FocusRequested;
     [ObservableProperty] public partial string CustomerSearchText { get; set; } = "";
 
     [ObservableProperty]
@@ -289,10 +330,94 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         ProductSuggestions.Clear();
     });
 
-    public async Task AddProductAsync(ProductSearchItem product, decimal quantity = 1)
+    /// <summary>
+    /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng đang chờ (nếu có) vào giỏ, hàng mới hiện lên chờ nhập số lượng.
+    /// Ô trống mà Enter thì đưa hàng đang chờ vào giỏ.
+    /// </summary>
+    [RelayCommand]
+    private Task SubmitScanAsync(string? code) => RunAsync(async () =>
     {
-        // Mặc định bán theo đơn vị nhỏ nhất có giá, thường là đơn vị gốc hoặc "cây".
-        var unit = product.Units.FirstOrDefault(u => u.RetailPrice is not null) ?? product.Units[0];
+        var text = (code ?? ScanText).Trim();
+        if (text.Length == 0)
+        {
+            await CommitScannedAsync();
+            return;
+        }
+        var match = await useCases.QueryAsync(new FindProductByScanQuery(text));
+        if (match is null)
+        {
+            ErrorMessage = $"Không có hàng nào mã {text}.";
+            FocusRequested?.Invoke("scan");
+            return;
+        }
+        await CommitScannedAsync(focusScan: false);
+        var product = match.Product;
+        var unit = product.Units.FirstOrDefault(u => u.Id == match.UnitId) ?? DefaultUnit(product);
+        var prices = await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, new[] { unit.Id }));
+        Scanned = new ScannedItem(product, unit, prices.TryGetValue(unit.Id, out var p) ? p.Price : unit.RetailPrice);
+        ScanText = "";
+        ErrorMessage = null;
+        FocusRequested?.Invoke("quantity");
+    });
+
+    /// <summary>Đưa hàng đang chờ vào giỏ (số lượng chưa nhập = 1).</summary>
+    [RelayCommand]
+    private Task CommitScannedAsync() => CommitScannedAsync(focusScan: true);
+
+    private async Task CommitScannedAsync(bool focusScan)
+    {
+        if (Scanned is { } item)
+        {
+            Scanned = null;
+            await AddProductAsync(item.Product, item.QuantityOrOne, item.Unit);
+        }
+        if (focusScan) FocusRequested?.Invoke("scan");
+    }
+
+    [RelayCommand]
+    private void ChangeScannedQuantity(string delta)
+    {
+        if (Scanned is not { } item) return;
+        var next = Math.Max(1, item.QuantityOrOne + decimal.Parse(delta, System.Globalization.CultureInfo.InvariantCulture));
+        item.QuantityText = next.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Enter ở ô số lượng. Trống hoặc là số lượng: hàng vào giỏ. Là mã hàng (máy quét gõ vào ô này): hàng đang chờ
+    /// vào giỏ với số lượng 1 rồi hiện hàng mới quét.
+    /// </summary>
+    [RelayCommand]
+    private Task SubmitQuantityAsync()
+    {
+        if (Scanned is not { } item) return SubmitScanAsync(null);
+        var text = item.QuantityText.Trim();
+        if (ScannedItem.LooksLikeCode(text))
+        {
+            item.QuantityText = "";
+            return SubmitScanAsync(text);
+        }
+        if (text.Length > 0 && !ScannedItem.TryParseQuantity(text, out _))
+        {
+            ErrorMessage = $"Số lượng \u201c{text}\u201d không hợp lệ.";
+            return Task.CompletedTask;
+        }
+        return CommitScannedAsync();
+    }
+
+    [RelayCommand]
+    private void DiscardScanned()
+    {
+        Scanned = null;
+        FocusRequested?.Invoke("scan");
+    }
+
+    // Mặc định bán theo đơn vị nhỏ nhất có giá, thường là đơn vị gốc hoặc "cây".
+    private static ProductUnitDto DefaultUnit(ProductSearchItem product) =>
+        product.Units.FirstOrDefault(u => u.RetailPrice is not null) ?? product.Units[0];
+
+    public async Task AddProductAsync(ProductSearchItem product, decimal quantity = 1, ProductUnitDto? unitOverride = null)
+    {
+        var unit = unitOverride ?? DefaultUnit(product);
         var existing = Lines.FirstOrDefault(l => l.Product.Id == product.Id && l.SelectedUnit.Id == unit.Id);
         if (existing is not null) { existing.Quantity += (double)quantity; return; }
 
@@ -371,6 +496,7 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [RelayCommand]
     private Task CheckoutAsync() => RunWithApprovalAsync(async approval =>
     {
+        await CommitScannedAsync(focusScan: false);
         if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
 
         // Tiền thối không ghi vào thanh toán: tiền mặt ghi nhận tối đa bằng tổng đơn, phần thiếu ghi nợ.
@@ -493,6 +619,8 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
 
     private void ResetOrder()
     {
+        Scanned = null;
+        ScanText = "";
         IsDelivery = false;
         DeliveryAddress = "";
         DeliveryPhone = "";

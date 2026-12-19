@@ -16,6 +16,9 @@
                 <ComboBox ItemsSource="{x:Bind ViewModel.Kinds}" DisplayMemberPath="Name" SelectedItem="{x:Bind ViewModel.Kind, Mode=TwoWay}" Width="300" />
                 <Button Content="Tải file mẫu" Command="{x:Bind ViewModel.TemplateCommand}" />
                 <Button Content="Chọn file Excel..." Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PickCommand}" />
+            </StackPanel>
+            <!-- Hàng riêng để màn hình hẹp không che mất nút -->
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="Nhập các dòng hợp lệ" Command="{x:Bind ViewModel.ImportCommand}" IsEnabled="{x:Bind ViewModel.CanImport, Mode=OneWay}" />
                 <Button Content="Nạp dữ liệu mẫu" Command="{x:Bind ViewModel.LoadSampleDataCommand}"
                         ToolTipService.ToolTip="Thêm hàng hóa, bảng giá, nhà cung cấp và tồn đầu kỳ mẫu để dùng thử" />

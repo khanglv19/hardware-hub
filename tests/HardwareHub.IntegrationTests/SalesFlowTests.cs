@@ -761,6 +761,10 @@ public sealed class SalesFlowTests : IAsyncLifetime
         steel.Name.ShouldBe("Thép xây dựng");
         (await Query(new SearchProductsQuery("100003"))).ShouldHaveSingleItem().Units.Single(u => u.Name == "cây").RetailPrice.ShouldBe(116_000);
 
+        // Quét/nhập mã 6 số ở màn hình bán hàng: khớp đúng mã, không khớp một phần.
+        (await Query(new FindProductByScanQuery(" 100003 "))).ShouldNotBeNull().Product.Code.ShouldBe("100003");
+        (await Query(new FindProductByScanQuery("10000"))).ShouldBeNull();
+
         // Bỏ trống mã khi thêm hàng: tự cấp số kế tiếp trong nhóm
         var lastSteel = codes.Where(c => c.StartsWith("10")).Max()!;
         var newId = await Send(new CreateProductCommand("", "Thép vằn D22 Pomina CB400", "kg", [], [], [], CategoryId: steel.Id));
