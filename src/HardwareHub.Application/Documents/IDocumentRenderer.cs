@@ -7,6 +7,7 @@ public enum PaperSize
     K80 = 1, // Máy in nhiệt 80 mm
     A5 = 2,
     A4 = 3,
+    A6 = 4, // Phiếu kết toán lưu PDF khi không có máy in
 }
 
 /// <summary>

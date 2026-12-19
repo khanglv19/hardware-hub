@@ -9,7 +9,9 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = false;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1366, 820));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1366, 820)); // cỡ khi bỏ phóng to
+        // Mở ứng dụng là phóng to toàn màn hình (vẫn còn thanh tiêu đề để thu nhỏ/đóng).
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Maximize();
     }
 
     public void ShowLogin()

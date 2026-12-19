@@ -39,10 +39,18 @@ public sealed partial class CloseOutPage : Page
     private void OnMinus(object sender, RoutedEventArgs e) => RowOf(sender)?.Add(-1);
     private void OnPlus(object sender, RoutedEventArgs e) => RowOf(sender)?.Add(1);
 
+    // Đang nhập thì không hiện số 0 mờ; rời ô thì hiện lại.
     private void OnCountFocus(object sender, RoutedEventArgs e)
     {
         _target = sender as TextBox;
-        _target?.SelectAll();
+        if (_target is null) return;
+        _target.PlaceholderText = "";
+        _target.SelectAll();
+    }
+
+    private void OnCountLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box) box.PlaceholderText = "0";
     }
 
     private void OnCountKeyDown(object sender, KeyRoutedEventArgs e)

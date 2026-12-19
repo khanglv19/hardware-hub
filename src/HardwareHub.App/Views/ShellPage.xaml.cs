@@ -38,6 +38,10 @@ public sealed partial class ShellPage : Page
         Current = this;
         _navigation.Attach(ContentFrame);
         UserText.Text = App.Services.GetRequiredService<UserSession>().DisplayName;
+        // Thanh menu thu gọn (chỉ biểu tượng) để màn hình rộng hơn; tên người dùng chỉ hiện khi mở menu.
+        UserText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        Nav.PaneOpening += (_, _) => UserText.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+        Nav.PaneClosing += (_, _) => UserText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "Pos"); // Đăng nhập xong vào bán hàng ngay, ca tự mở
     }
 

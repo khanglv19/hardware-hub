@@ -35,7 +35,7 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
         DeliveryPrint p => Create(size == PaperSize.K80 ? PaperSize.A5 : size, c => DeliverySheet(c, p.Delivery)),
         QuotationPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => QuotationSheet(c, p.Quotation)),
         StockCountPrint p => Create(PaperSize.A4, c => StockCountSheet(c, p.Count, p.ShowResult)),
-        CloseOutPrint p => Create(PaperSize.K80, c => CloseOutSlip(c, p.CloseOut, p.Cashier)),
+        CloseOutPrint p => Create(size == PaperSize.K80 ? PaperSize.K80 : PaperSize.A6, c => CloseOutSlip(c, p.CloseOut, p.Cashier)),
         _ => throw new NotSupportedException(document.GetType().Name),
     };
 
@@ -47,6 +47,11 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
                 page.ContinuousSize(80, Unit.Millimetre);
                 page.Margin(3, Unit.Millimetre);
                 page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(8.5f));
+                break;
+            case PaperSize.A6:
+                page.Size(PageSizes.A6);
+                page.Margin(6, Unit.Millimetre);
+                page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(8));
                 break;
             case PaperSize.A5:
                 page.Size(PageSizes.A5);

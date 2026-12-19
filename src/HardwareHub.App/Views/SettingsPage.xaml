@@ -14,32 +14,41 @@
         <InfoBar Grid.Row="1" Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
         <Pivot Grid.Row="2">
             <PivotItem Header="Cửa hàng và máy in">
-                <ScrollViewer>
-                    <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left" Padding="0,8,16,16">
+                <!-- Hai cột để hiện hết trên một màn hình, không phải cuộn -->
+                <Grid ColumnSpacing="32" Padding="0,8,16,8" MaxWidth="1300" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Cửa hàng" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBox Header="Tên cửa hàng (in trên hóa đơn)" Text="{x:Bind ViewModel.StoreName, Mode=TwoWay}" />
                         <TextBox Header="Địa chỉ" Text="{x:Bind ViewModel.StoreAddress, Mode=TwoWay}" />
                         <TextBox Header="Điện thoại" Text="{x:Bind ViewModel.StorePhone, Mode=TwoWay}" />
                         <TextBox Header="Thông tin chuyển khoản (ngân hàng, số TK, tên)" Text="{x:Bind ViewModel.BankInfo, Mode=TwoWay}" />
                         <TextBox Header="Dòng cuối hóa đơn" Text="{x:Bind ViewModel.InvoiceFooter, Mode=TwoWay}" />
-                        <CheckBox Content="Cho bán khi tồn kho không đủ (hiện cảnh báo, ghi vào danh sách cần nhập bù)" IsChecked="{x:Bind ViewModel.AllowNegativeStock, Mode=TwoWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <NumberBox Header="Bớt lẻ xuống bội số (đồng)" Value="{x:Bind ViewModel.RoundingUnit, Mode=TwoWay}" Minimum="1" Width="220" SpinButtonPlacementMode="Compact" />
-                            <NumberBox Header="Số ngày nợ mặc định" Value="{x:Bind ViewModel.DefaultDebtDays, Mode=TwoWay}" Minimum="0" Width="200" SpinButtonPlacementMode="Compact" />
-                            <c:MoneyBox Header="Tiền dự phòng mỗi ca (đồng)" Value="{x:Bind ViewModel.CashFloat, Mode=TwoWay}" Width="220" />
-                        </StackPanel>
-                        <TextBlock Text="Máy in" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+                        <CheckBox IsChecked="{x:Bind ViewModel.AllowNegativeStock, Mode=TwoWay}">
+                            <TextBlock Text="Cho bán khi tồn kho không đủ (hiện cảnh báo, ghi vào danh sách cần nhập bù)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <NumberBox Header="Bớt lẻ xuống bội số (đồng)" Value="{x:Bind ViewModel.RoundingUnit, Mode=TwoWay}" Minimum="1" SpinButtonPlacementMode="Compact" />
+                            <NumberBox Grid.Column="1" Header="Số ngày nợ mặc định" Value="{x:Bind ViewModel.DefaultDebtDays, Mode=TwoWay}" Minimum="0" SpinButtonPlacementMode="Compact" />
+                            <c:MoneyBox Grid.Column="2" Header="Dự phòng mỗi ca (đồng)" Value="{x:Bind ViewModel.CashFloat, Mode=TwoWay}" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Text="Máy in" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <ComboBox Header="Máy in hóa đơn K80 (máy in nhiệt)" ItemsSource="{x:Bind ViewModel.Printers}" SelectedItem="{x:Bind ViewModel.ReceiptPrinter, Mode=TwoWay}" HorizontalAlignment="Stretch" />
                         <ComboBox Header="Máy in A4/A5 (sao kê, phiếu nhập)" ItemsSource="{x:Bind ViewModel.Printers}" SelectedItem="{x:Bind ViewModel.DocumentPrinter, Mode=TwoWay}" HorizontalAlignment="Stretch" />
                         <CheckBox Content="Mặc định in hóa đơn khổ A5 thay vì K80" IsChecked="{x:Bind ViewModel.DefaultA5, Mode=TwoWay}" />
                         <TextBlock Text="Sao lưu tự động" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
-                        <TextBox Header="Thư mục sao lưu (SQL Server cần quyền ghi; nên chép thêm ra USB hoặc Google Drive)" Text="{x:Bind ViewModel.BackupFolder, Mode=TwoWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <NumberBox Header="Sao lưu mỗi (giờ)" Value="{x:Bind ViewModel.BackupIntervalHours, Mode=TwoWay}" Minimum="1" Width="200" SpinButtonPlacementMode="Compact" />
-                            <NumberBox Header="Giữ bản sao lưu (ngày)" Value="{x:Bind ViewModel.BackupKeepDays, Mode=TwoWay}" Minimum="1" Width="200" SpinButtonPlacementMode="Compact" />
-                        </StackPanel>
-                        <Button Content="Lưu cài đặt" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveStoreCommand}" IsEnabled="{x:Bind ViewModel.IsOwner}" />
+                        <TextBox Header="Thư mục sao lưu (nên chép thêm ra USB hoặc Google Drive)" Text="{x:Bind ViewModel.BackupFolder, Mode=TwoWay}" />
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <NumberBox Header="Sao lưu mỗi (giờ)" Value="{x:Bind ViewModel.BackupIntervalHours, Mode=TwoWay}" Minimum="1" SpinButtonPlacementMode="Compact" />
+                            <NumberBox Grid.Column="1" Header="Giữ bản sao lưu (ngày)" Value="{x:Bind ViewModel.BackupKeepDays, Mode=TwoWay}" Minimum="1" SpinButtonPlacementMode="Compact" />
+                        </Grid>
+                        <Button Content="Lưu cài đặt" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveStoreCommand}" IsEnabled="{x:Bind ViewModel.IsOwner}" Margin="0,12,0,0" MinHeight="44" MinWidth="160" />
                     </StackPanel>
-                </ScrollViewer>
+                </Grid>
             </PivotItem>
 
             <PivotItem Header="Sao lưu">

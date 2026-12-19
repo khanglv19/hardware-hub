@@ -261,6 +261,8 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await using var scope = _sp.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
             .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
+        scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
+            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.A6).Length.ShouldBeGreaterThan(1000);
 
         // Ca sau: mở lại ca mới
         (await Send(new EnsureShiftOpenCommand())).ShouldNotBe(shiftId);

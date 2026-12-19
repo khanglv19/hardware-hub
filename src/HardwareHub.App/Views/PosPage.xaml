@@ -270,8 +270,11 @@
         </Grid>
 
         <!-- Cột phải: khách + thanh toán -->
-        <ScrollViewer x:Name="SidePanel" Grid.Column="1">
-            <StackPanel Spacing="10" Padding="0,0,12,0">
+        <!-- Phần trên cuộn được nếu cần; tiền thối và nút THANH TOÁN luôn nằm cố định ở đáy, không bị khuất. -->
+        <Grid x:Name="SidePanel" Grid.Column="1" RowSpacing="8">
+            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <ScrollViewer>
+            <StackPanel Spacing="6" Padding="0,0,12,0">
                 <TextBlock Text="{x:Bind ViewModel.CustomerTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <AutoSuggestBox x:Name="CustomerSearch" PlaceholderText="F3: tìm khách theo tên, SĐT, mã"
                                 Text="{x:Bind ViewModel.CustomerSearchText, Mode=TwoWay}" QueryIcon="Contact"
@@ -317,14 +320,22 @@
                 </Grid>
 
                 <!-- Phương thức thanh toán -->
-                <RadioButtons Header="Phương thức thanh toán" MaxColumns="4" ItemsSource="{x:Bind ViewModel.MethodNames}"
-                              SelectedIndex="{x:Bind ViewModel.MethodIndex, Mode=TwoWay}" />
+                <RadioButtons MaxColumns="4" ItemsSource="{x:Bind ViewModel.MethodNames}"
+                              SelectedIndex="{x:Bind ViewModel.MethodIndex, Mode=TwoWay}" AutomationProperties.Name="Phương thức thanh toán">
+                    <RadioButtons.Resources>
+                        <!-- Bỏ độ rộng tối thiểu 120 mặc định để 4 cách thanh toán nằm gọn một hàng -->
+                        <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="Padding" Value="6,0,8,0" />
+                        </Style>
+                    </RadioButtons.Resources>
+                </RadioButtons>
 
                 <!-- Tiền mặt: bấm mệnh giá khách đưa, cộng dồn -->
                 <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsCash, Mode=OneWay}">
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.CashNotes}">
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout MinItemWidth="96" MinItemHeight="44" MinRowSpacing="6" MinColumnSpacing="6"
+                            <UniformGridLayout MinItemWidth="96" MinItemHeight="38" MinRowSpacing="6" MinColumnSpacing="6"
                                                ItemsStretch="Fill" MaximumRowsOrColumns="3" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
@@ -334,13 +345,6 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
-                    <Grid ColumnSpacing="6">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <c:MoneyBox Header="Khách đưa" Value="{x:Bind ViewModel.CashReceived, Mode=TwoWay}" />
-                        <Button Grid.Column="1" Content="Vừa đủ" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PayExactCommand}" />
-                        <Button Grid.Column="2" Content="Xóa" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.ClearCashCommand}" />
-                    </Grid>
-                    <TextBlock Text="{x:Bind ViewModel.CashSummary, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <!-- Chuyển khoản, MoMo, ZaloPay: mặc định đúng tổng đơn -->
@@ -349,41 +353,25 @@
                     <Button Content="Đúng bằng tổng đơn" Command="{x:Bind ViewModel.PayExactCommand}" />
                 </StackPanel>
 
-                <Border Padding="12,8" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                    <Grid ColumnSpacing="8" RowSpacing="4">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                        <TextBlock Text="TIỀN THỐI" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}"
-                                   Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                        <TextBlock Grid.Row="1" Text="Ghi nợ" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontWeight="SemiBold"
-                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                    </Grid>
-                </Border>
-                <TextBox Header="Ghi chú" Text="{x:Bind ViewModel.Note, Mode=TwoWay}" />
 
-                <CheckBox Content="Giao hàng tận nơi (trừ kho khi xuất giao)" IsChecked="{x:Bind ViewModel.IsDelivery, Mode=TwoWay}" />
-                <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.IsDelivery, Mode=OneWay}">
-                    <TextBox Header="Địa chỉ giao" Text="{x:Bind ViewModel.DeliveryAddress, Mode=TwoWay}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox Header="SĐT người nhận" Width="140" Text="{x:Bind ViewModel.DeliveryPhone, Mode=TwoWay}" />
-                        <CalendarDatePicker Header="Ngày hẹn" Date="{x:Bind ViewModel.DeliveryDate, Mode=TwoWay}" DateFormat="{}{day.integer}/{month.integer}/{year.full}" />
+
+                <Expander Header="Ghi chú, giao hàng tận nơi" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                    <TextBox Header="Ghi chú" Text="{x:Bind ViewModel.Note, Mode=TwoWay}" />
+
+                    <CheckBox Content="Giao hàng tận nơi (trừ kho khi xuất giao)" IsChecked="{x:Bind ViewModel.IsDelivery, Mode=TwoWay}" />
+                    <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.IsDelivery, Mode=OneWay}">
+                        <TextBox Header="Địa chỉ giao" Text="{x:Bind ViewModel.DeliveryAddress, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox Header="SĐT người nhận" Width="140" Text="{x:Bind ViewModel.DeliveryPhone, Mode=TwoWay}" />
+                            <CalendarDatePicker Header="Ngày hẹn" Date="{x:Bind ViewModel.DeliveryDate, Mode=TwoWay}" DateFormat="{}{day.integer}/{month.integer}/{year.full}" />
+                        </StackPanel>
+                        <c:MoneyBox Header="Phí giao (0 = miễn phí)" Width="150" HorizontalAlignment="Left" Value="{x:Bind ViewModel.DeliveryFee, Mode=TwoWay}" />
+                        <CheckBox Content="Giao một lần toàn bộ (bỏ chọn để giao nhiều đợt)" IsChecked="{x:Bind ViewModel.DeliverAllAtOnce, Mode=TwoWay}" />
                     </StackPanel>
-                    <c:MoneyBox Header="Phí giao (0 = miễn phí)" Width="150" HorizontalAlignment="Left" Value="{x:Bind ViewModel.DeliveryFee, Mode=TwoWay}" />
-                    <CheckBox Content="Giao một lần toàn bộ (bỏ chọn để giao nhiều đợt)" IsChecked="{x:Bind ViewModel.DeliverAllAtOnce, Mode=TwoWay}" />
-                </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <CheckBox Content="In hóa đơn" IsChecked="{x:Bind ViewModel.PrintAfterCheckout, Mode=TwoWay}" />
-                    <ToggleSwitch OnContent="Khổ A5" OffContent="Khổ K80" IsOn="{x:Bind ViewModel.PrintA5, Mode=TwoWay}" />
-                </StackPanel>
-
-                <InfoBar Severity="Informational" IsClosable="False" IsOpen="{x:Bind ViewModel.HasQuotation, Mode=OneWay}"
-                         Message="{x:Bind ViewModel.QuotationBanner, Mode=OneWay}" />
-                <Button Content="THANH TOÁN (F9)" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="48" FontSize="18"
-                        Command="{x:Bind ViewModel.CheckoutCommand}" />
-
+                    </StackPanel>
+                </Expander>
                 <Expander Header="Báo giá (không trừ kho)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                     <StackPanel Spacing="6">
                         <TextBox Header="Gửi cho (người nhận báo giá)" Text="{x:Bind ViewModel.QuoteContact, Mode=TwoWay}" />
@@ -397,12 +385,44 @@
                         <Button Content="Lưu báo giá và mở PDF" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.SaveQuotationCommand}" />
                     </StackPanel>
                 </Expander>
+            </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" Spacing="8" Padding="0,0,12,0">
+                <Grid ColumnSpacing="6" Visibility="{x:Bind ViewModel.IsCash, Mode=OneWay}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <c:MoneyBox Header="Khách đưa" Value="{x:Bind ViewModel.CashReceived, Mode=TwoWay}" />
+                    <Button Grid.Column="1" Content="Vừa đủ" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PayExactCommand}" />
+                    <Button Grid.Column="2" Content="Xóa" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.ClearCashCommand}" />
+                </Grid>
+                <InfoBar Severity="Informational" IsClosable="False" IsOpen="{x:Bind ViewModel.HasQuotation, Mode=OneWay}"
+                         Message="{x:Bind ViewModel.QuotationBanner, Mode=OneWay}" />
+                <Border Padding="12,8" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid ColumnSpacing="8" RowSpacing="4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <TextBlock Text="TIỀN THỐI" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}"
+                                   Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <TextBlock Grid.Row="1" Text="Ghi nợ" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    </Grid>
+                </Border>
 
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <CheckBox Content="In hóa đơn" IsChecked="{x:Bind ViewModel.PrintAfterCheckout, Mode=TwoWay}" />
+                        <ToggleSwitch OnContent="Khổ A5" OffContent="Khổ K80" IsOn="{x:Bind ViewModel.PrintA5, Mode=TwoWay}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="THANH TOÁN (F9)" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="56" FontSize="18"
+                            Command="{x:Bind ViewModel.CheckoutCommand}" />
+                </Grid>
                 <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                          Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
                 <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                          Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
             </StackPanel>
-        </ScrollViewer>
+        </Grid>
     </Grid>
 </Page>

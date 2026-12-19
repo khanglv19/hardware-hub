@@ -133,12 +133,17 @@ public sealed partial class CloseOutViewModel : ViewModelBase
         ErrorMessage = InfoMessage = null;
     }
 
+    /// <summary>Thoát đếm dự phòng về bán hàng.</summary>
     [RelayCommand]
     private void ExitFloatCount()
     {
         IsFloatMode = false;
         Exited?.Invoke();
     }
+
+    /// <summary>Từ đếm dự phòng quay lại màn hình kết toán (giữ số đã đếm ở kết toán).</summary>
+    [RelayCommand]
+    private void BackToCloseOut() => IsFloatMode = false;
 
     [RelayCommand]
     private void Cancel()
@@ -153,21 +158,13 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     {
         if (Preview is null) { ErrorMessage = "Không có ca đang mở để kết toán."; return; }
         if (!await Dialogs.ConfirmAsync("Lưu kết toán",
-                $"Tiền đếm được {CountedTotalText}, chênh lệch {VarianceText}, tiền cần nộp {CashToHandInText}.\n" +
-                "Lưu xong ca này được chốt, phiếu kết toán được in và màn hình quay về đăng nhập.", "Lưu và in"))
+                $"Tổng tiền đếm được {CountedTotalText}.\nLưu xong ca này được chốt, phiếu kết toán được xuất ra file PDF khổ A6 và màn hình quay về đăng nhập.", "Lưu"))
             return;
 
         var result = await _useCases.SendAsync(new CloseOutShiftCommand(Rows.Select(r => r.ToLine()).ToList()));
-        var document = new CloseOutPrint(result, _session.DisplayName);
-        try
-        {
-            await _printer.PrintAsync(document, PaperSize.K80, "Kết toán ca");
-        }
-        catch (Exception ex)
-        {
-            var pdf = _printer.SavePdf(document, PaperSize.K80, $"KetToan_{DateTime.Now:yyyyMMdd_HHmm}.pdf");
-            await Dialogs.ShowAsync("Chưa in được phiếu kết toán", $"{ex.Message}\nĐã lưu phiếu thành file PDF: {pdf}");
-        }
+        // Chưa có máy in: xuất phiếu kết toán ra PDF khổ A6 (lưu trong Documents\HardwareHub) và mở ra xem.
+        var pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A6, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}");
+        await Dialogs.ShowAsync("Đã kết toán", $"Đã lưu phiếu kết toán: {pdf}");
 
         foreach (var r in Rows) r.CountText = "";
         Preview = null;

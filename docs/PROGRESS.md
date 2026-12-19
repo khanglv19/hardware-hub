@@ -28,6 +28,8 @@ Giai đoạn 2:
 - Kết toán thay cho màn hình Ca làm việc: đăng nhập vào thẳng bán hàng (ca tự mở với tiền dự phòng 1.765.000, sửa trong Cài đặt),
   đếm số tờ từng mệnh giá, đối chiếu tiền lý thuyết, chênh lệch, tiền cần nộp, doanh thu theo thanh toán; lưu thì in phiếu kết toán 80mm
   rồi đăng xuất; Đếm dự phòng chỉ đếm để đối chiếu, không lưu
+- Góp ý kết toán: ô số tờ trống khi nhập, chỉ còn nút Lưu/Hủy, bàn phím thấp có 00 và OK, Đếm dự phòng có nút về Kết toán,
+  Lưu xuất PDF khổ A6 (chưa có máy in); mở app là phóng to; menu trái thu gọn, bán hàng ghim Thanh toán ở đáy, Cài đặt 2 cột cho vừa màn hình
 
 ## Còn lại (giai đoạn sau)
 
