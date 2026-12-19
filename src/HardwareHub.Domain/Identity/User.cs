@@ -11,6 +11,9 @@ public sealed class User : AggregateRoot
     /// <summary>Thu ngân được giảm tối đa bao nhiêu % trên đơn; vượt cần chủ duyệt.</summary>
     public decimal MaxDiscountPercent { get; private set; }
     public bool IsActive { get; private set; } = true;
+    /// <summary>Quyền admin cấp riêng cho người này (mặt nạ bit theo <see cref="Permission"/>); null = theo vai trò mẫu.</summary>
+    public long? GrantedPermissions { get; private set; }
+    public bool IsAdmin => Roles.HasFlag(Role.Owner);
 
     private User() { }
 
@@ -27,7 +30,21 @@ public sealed class User : AggregateRoot
         };
     }
 
-    public bool Can(Permission permission) => IsActive && RolePermissions.Has(Roles, permission);
+    public bool Can(Permission permission) => IsActive && Permissions.Contains(permission);
+
+    /// <summary>Quyền đang có: admin có mọi quyền; người khác theo quyền admin đã cấp, chưa cấp thì theo vai trò.</summary>
+    public IReadOnlyList<Permission> Permissions =>
+        IsAdmin ? Enum.GetValues<Permission>()
+        : GrantedPermissions is { } mask ? RolePermissions.FromMask(mask)
+        : RolePermissions.Of(Roles);
+
+    /// <summary>Admin chọn từng tính năng người này được dùng.</summary>
+    public void GrantPermissions(IEnumerable<Permission> permissions)
+    {
+        var list = permissions.Distinct().ToList();
+        if (!IsAdmin && list.Count == 0) throw new DomainException("Chọn ít nhất một tính năng cho người dùng.");
+        GrantedPermissions = RolePermissions.ToMask(list);
+    }
 
     public bool CanGiveDiscount(decimal percent) =>
         Can(Permission.ApproveOverLimitDiscount) || percent <= MaxDiscountPercent;

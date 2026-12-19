@@ -37,6 +37,9 @@ Giai đoạn 2:
 - Số hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày (20261220.0001); báo cáo tồn kho hiện số lượng tồn mọi mặt hàng
 - Bàn phím ảo nổi (số; chữ và số, kéo dời được) mở từ góc dưới menu trái ở mọi màn hình trừ Bán hàng, Kết toán, Tra cứu giá;
   phím gửi như bàn phím thật nên bộ gõ tiếng Việt vẫn bỏ dấu. Bán hàng: bật camera vẫn giữ bàn phím số
+- Đăng xuất ở góc dưới menu trái. Admin (quản trị) toàn quyền, tạo người dùng và tick từng tính năng được dùng (có mẫu Quản lý/Thu ngân/
+  Thủ kho/Giao hàng); menu chỉ hiện màn hình được phép. Bán hàng và Tra cứu giá: ô nhập, nút và bàn phím giữ chỗ cố định, camera nổi
+  ở góc khung trên nên bật tắt camera/bàn phím không làm giao diện co giãn
 
 ## Còn lại (giai đoạn sau)
 

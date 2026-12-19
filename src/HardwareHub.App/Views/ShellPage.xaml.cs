@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using HardwareHub.App.Services;
+using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.App.Views;
 
@@ -34,19 +35,65 @@ public sealed partial class ShellPage : Page
     /// <summary>Shell đang hiển thị, để màn hình khác chuyển sang màn hình khác kèm tham số (ví dụ hóa đơn → trả hàng).</summary>
     public static ShellPage? Current { get; private set; }
 
+    /// <summary>Tính năng cần có để thấy mục menu; mục không có ở đây (Tra cứu giá, Cài đặt) ai cũng dùng được.</summary>
+    private static readonly Dictionary<string, Permission> MenuPermissions = new()
+    {
+        ["Pos"] = Permission.SellAtCounter,
+        ["Invoices"] = Permission.ViewInvoices,
+        ["Quotations"] = Permission.ManageQuotations,
+        ["Deliveries"] = Permission.ManageDeliveries,
+        ["Returns"] = Permission.ProcessReturns,
+        ["Products"] = Permission.ManageProducts,
+        ["Promotions"] = Permission.ChangePrices,
+        ["Purchasing"] = Permission.ReceiveGoods,
+        ["StockCount"] = Permission.AdjustStock,
+        ["Customers"] = Permission.ManageCustomers,
+        ["Suppliers"] = Permission.ManageSuppliers,
+        ["Debts"] = Permission.CollectDebt,
+        ["CloseOut"] = Permission.ManageShift,
+        ["Reports"] = Permission.ViewReports,
+        ["Data"] = Permission.ImportData,
+    };
+
+    private readonly UserSession _session = App.Services.GetRequiredService<UserSession>();
+
     public ShellPage()
     {
         InitializeComponent();
         Current = this;
         _navigation.Attach(ContentFrame);
-        UserText.Text = App.Services.GetRequiredService<UserSession>().DisplayName;
-        // Thanh menu thu gọn (chỉ biểu tượng) để màn hình rộng hơn; tên người dùng chỉ hiện khi mở menu.
-        UserText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
-        Nav.PaneOpening += (_, _) => UserText.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
-        Nav.PaneClosing += (_, _) => UserText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        UserText.Text = "Đăng xuất (" + _session.DisplayName + ")";
+        // Thanh menu thu gọn (chỉ biểu tượng) để màn hình rộng hơn; chữ bên cạnh biểu tượng chỉ hiện khi mở menu.
+        SetFooterText(Nav.IsPaneOpen);
+        Nav.PaneOpening += (_, _) => SetFooterText(true);
+        Nav.PaneClosing += (_, _) => SetFooterText(false);
         ContentFrame.Navigated += OnContentNavigated;
-        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "Pos"); // Đăng nhập xong vào bán hàng ngay, ca tự mở
+
+        // Chỉ hiện các màn hình người này được admin cho dùng
+        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
+            if (MenuPermissions.TryGetValue((string)item.Tag, out var p) && !_session.Can(p)) item.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        // Đăng nhập xong vào bán hàng ngay (ca tự mở); không được bán thì vào màn hình đầu tiên được dùng
+        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => i.Visibility == Microsoft.UI.Xaml.Visibility.Visible);
         Keyboard.CloseRequested += (_, _) => KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        Keyboard.ModeChanged += (_, _) => SizeKeyboard();
+    }
+
+    private void SetFooterText(bool open)
+    {
+        var v = open ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        UserText.Visibility = v;
+        KeyboardText.Visibility = v;
+    }
+
+    private async void OnSignOut(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        var dialogs = App.Services.GetRequiredService<IDialogService>();
+        if (!await dialogs.ConfirmAsync("Đăng xuất", $"Đăng xuất tài khoản {_session.DisplayName}? Đơn đang bán dở chưa thanh toán sẽ không được lưu.", "Đăng xuất")) return;
+        KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        ContentFrame.Navigate(typeof(PlaceholderPage), ""); // rời màn hình hiện tại (tắt camera nếu đang bật)
+        _session.SignOut();
+        Current = null;
+        ((MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!).ShowLogin();
     }
 
     // Bán hàng, kết toán, tra cứu giá đã có bàn phím số riêng: ẩn nút bàn phím ảo.
@@ -55,21 +102,18 @@ public sealed partial class ShellPage : Page
     private void OnContentNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         var own = PagesWithOwnKeypad.Contains(e.SourcePageType);
-        KeyboardButtons.Visibility = own ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+        KeyboardButton.Visibility = own ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
         if (own) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
     }
 
-    private void OnShowNumericKeyboard(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => ToggleKeyboard(numeric: true);
-    private void OnShowTextKeyboard(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => ToggleKeyboard(numeric: false);
-
-    private void ToggleKeyboard(bool numeric)
+    private void OnShowKeyboard(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        var open = KeyboardPanel.Visibility == Microsoft.UI.Xaml.Visibility.Visible;
-        if (open && Keyboard.IsNumeric == numeric) { KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed; return; }
-        Keyboard.IsNumeric = numeric;
-        KeyboardPanel.Width = numeric ? 340 : 820;
+        if (KeyboardPanel.Visibility == Microsoft.UI.Xaml.Visibility.Visible) { KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed; return; }
+        SizeKeyboard();
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
     }
+
+    private void SizeKeyboard() => KeyboardPanel.Width = Keyboard.IsNumeric ? 340 : 820;
 
     private void OnKeyboardDrag(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
     {

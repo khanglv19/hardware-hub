@@ -8,7 +8,11 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Identity;
 
-public sealed record SignedInUser(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent);
+public sealed record SignedInUser(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent)
+{
+    /// <summary>Quyền đang có (admin cấp riêng hoặc theo vai trò).</summary>
+    public IReadOnlyList<Permission> Permissions { get; init; } = RolePermissions.Of(Roles);
+}
 
 /// <summary>Đăng nhập: trả thông tin người dùng nếu đúng mật khẩu.</summary>
 public sealed record SignInQuery(string Username, string Password) : IQuery<SignedInUser>;
@@ -63,5 +67,5 @@ internal sealed class CreateOwnerAccountHandler(IUserRepository users, IPassword
 
 internal static class UserMapping
 {
-    public static SignedInUser ToDto(this User u) => new(u.Id, u.Username, u.DisplayName, u.Roles, u.MaxDiscountPercent);
+    public static SignedInUser ToDto(this User u) => new(u.Id, u.Username, u.DisplayName, u.Roles, u.MaxDiscountPercent) { Permissions = u.Permissions };
 }

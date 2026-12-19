@@ -49,5 +49,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.HasIndex(x => x.Username).IsUnique();
         b.Property(x => x.PasswordHash).HasMaxLength(200);
         b.Property(x => x.MaxDiscountPercent).HasPrecision(5, 2);
+        b.Ignore(x => x.Permissions);
+        b.Ignore(x => x.IsAdmin);
     }
 }

@@ -20,7 +20,7 @@ internal sealed class DialogService : IDialogService
 
     public async Task<ApprovalCredentials?> AskApprovalAsync(string reason)
     {
-        var user = new TextBox { Header = "Tài khoản chủ cửa hàng" };
+        var user = new TextBox { Header = "Tài khoản quản trị (admin)" };
         var pass = new PasswordBox { Header = "Mật khẩu" };
         var panel = new StackPanel { Spacing = 8, Width = 340 };
         panel.Children.Add(new TextBlock { Text = reason, TextWrapping = TextWrapping.Wrap });
@@ -29,7 +29,7 @@ internal sealed class DialogService : IDialogService
 
         var dialog = new ContentDialog
         {
-            XamlRoot = Root, Title = "Cần chủ cửa hàng duyệt", Content = panel,
+            XamlRoot = Root, Title = "Cần quản trị (admin) duyệt", Content = panel,
             PrimaryButtonText = "Duyệt", CloseButtonText = "Hủy", DefaultButton = ContentDialogButton.Primary,
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary

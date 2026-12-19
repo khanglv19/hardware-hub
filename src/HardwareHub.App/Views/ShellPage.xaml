@@ -9,7 +9,7 @@
                     OpenPaneLength="220" SelectionChanged="OnSelectionChanged">
         <NavigationView.Resources>
             <!-- Mục menu thấp hơn để cả menu và nút bàn phím ảo vừa màn hình, không phải cuộn -->
-            <x:Double x:Key="NavigationViewItemOnLeftMinHeight">34</x:Double>
+            <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
         </NavigationView.Resources>
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
@@ -31,19 +31,17 @@
             <NavigationViewItem Content="Cài đặt" Tag="Settings" Icon="Setting" />
         </NavigationView.MenuItems>
         <NavigationView.PaneFooter>
-            <StackPanel>
-                <!-- Nút mở bàn phím ảo (ẩn ở Bán hàng, Kết toán, Tra cứu giá vì đã có bàn phím số riêng) -->
-                <StackPanel x:Name="KeyboardButtons" Visibility="Collapsed" Spacing="4" Margin="4,0">
-                    <Button Width="40" Height="36" Padding="0" Click="OnShowNumericKeyboard" ToolTipService.ToolTip="Bàn phím số"
-                            AutomationProperties.Name="Bàn phím số" AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
-                        <TextBlock Text="123" FontSize="13" FontWeight="SemiBold" />
-                    </Button>
-                    <Button Width="40" Height="36" Padding="0" Click="OnShowTextKeyboard" ToolTipService.ToolTip="Bàn phím chữ và số"
-                            AutomationProperties.Name="Bàn phím chữ" AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
-                        <SymbolIcon Symbol="Keyboard" />
-                    </Button>
-                </StackPanel>
-                <TextBlock x:Name="UserText" Margin="16,8" Style="{StaticResource CaptionTextBlockStyle}" />
+            <StackPanel Spacing="2" Margin="4,0,4,4">
+                <!-- Bàn phím ảo (ẩn ở Bán hàng, Kết toán, Tra cứu giá vì đã có bàn phím số riêng); trong bàn phím có phím 123/ABC để đổi kiểu -->
+                <Button x:Name="KeyboardButton" Visibility="Collapsed" Height="36" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                        Click="OnShowKeyboard" ToolTipService.ToolTip="Bàn phím ảo (số, chữ)" AutomationProperties.Name="Bàn phím ảo"
+                        AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="16"><SymbolIcon Symbol="Keyboard" /><TextBlock x:Name="KeyboardText" Text="Bàn phím ảo" /></StackPanel>
+                </Button>
+                <Button Height="36" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSignOut"
+                        ToolTipService.ToolTip="Đăng xuất" AutomationProperties.Name="Đăng xuất" Background="Transparent" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="16"><FontIcon Glyph="&#xF3B1;" FontSize="16" /><TextBlock x:Name="UserText" /></StackPanel>
+                </Button>
             </StackPanel>
         </NavigationView.PaneFooter>
         <Frame x:Name="ContentFrame" Padding="24" />

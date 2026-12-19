@@ -74,40 +74,93 @@
                 </StackPanel>
             </PivotItem>
 
-            <PivotItem Header="Người dùng">
+            <PivotItem Header="Người dùng và phân quyền">
                 <Grid ColumnSpacing="20" Padding="0,8,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="360" /></Grid.ColumnDefinitions>
-                    <ListView ItemsSource="{x:Bind ViewModel.Users}" SelectedItem="{x:Bind ViewModel.SelectedUser, Mode=TwoWay}">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:UserRow">
-                                <Grid ColumnSpacing="12" Padding="0,6">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="70" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind User.Username}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind User.DisplayName}" />
-                                    <TextBlock Grid.Column="2" Text="{x:Bind RolesText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="3" Text="{x:Bind StatusText}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" /><ColumnDefinition Width="300" /><ColumnDefinition Width="460" /></Grid.ColumnDefinitions>
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Tài khoản quản trị (admin) có toàn quyền, tạo người dùng và chọn từng tính năng mỗi người được dùng. Người dùng chỉ thấy các màn hình được cho phép." />
+                        <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.Users}" SelectedItem="{x:Bind ViewModel.SelectedUser, Mode=TwoWay}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UserRow">
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock><Run Text="{x:Bind User.DisplayName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{x:Bind User.Username}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></TextBlock>
+                                            <TextBlock Text="{x:Bind RolesText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind StatusText}" VerticalAlignment="Center" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
                     <StackPanel Grid.Column="1" Spacing="8">
                         <TextBlock Text="{x:Bind ViewModel.UserFormTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBox Header="Tên đăng nhập" Text="{x:Bind ViewModel.Username, Mode=TwoWay}" />
                         <TextBox Header="Tên hiển thị" Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay}" />
                         <PasswordBox Header="Mật khẩu (bỏ trống = giữ mật khẩu cũ)" Password="{x:Bind ViewModel.Password, Mode=TwoWay}" />
-                        <TextBlock Text="Vai trò" FontWeight="SemiBold" />
-                        <CheckBox Content="Chủ cửa hàng (mọi quyền)" IsChecked="{x:Bind ViewModel.RoleOwner, Mode=TwoWay}" />
-                        <CheckBox Content="Quản lý (nhập hàng, sửa giá, báo cáo)" IsChecked="{x:Bind ViewModel.RoleManager, Mode=TwoWay}" />
-                        <CheckBox Content="Thu ngân (bán hàng, thu nợ, chốt ca)" IsChecked="{x:Bind ViewModel.RoleCashier, Mode=TwoWay}" />
-                        <CheckBox Content="Thủ kho (nhập hàng, kiểm kho)" IsChecked="{x:Bind ViewModel.RoleWarehouse, Mode=TwoWay}" />
-                        <CheckBox Content="Giao hàng" IsChecked="{x:Bind ViewModel.RoleDriver, Mode=TwoWay}" />
-                        <NumberBox Header="Được giảm giá tối đa (%) không cần chủ duyệt" Value="{x:Bind ViewModel.MaxDiscount, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
+                        <NumberBox Header="Được giảm giá tối đa (%) không cần admin duyệt" Value="{x:Bind ViewModel.MaxDiscount, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
+                        <CheckBox IsChecked="{x:Bind ViewModel.RoleOwner, Mode=TwoWay}">
+                            <TextBlock Text="Quản trị (admin): toàn quyền, tạo người dùng và cấp quyền" TextWrapping="Wrap" />
+                        </CheckBox>
                         <CheckBox Content="Đang hoạt động (bỏ chọn để khóa tài khoản)" IsChecked="{x:Bind ViewModel.UserActive, Mode=TwoWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Lưu" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveUserCommand}" />
-                            <Button Content="Thêm người mới" Command="{x:Bind ViewModel.NewUserCommand}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                            <Button Content="Lưu người dùng" Style="{StaticResource AccentButtonStyle}" MinHeight="40" Command="{x:Bind ViewModel.SaveUserCommand}" />
+                            <Button Content="Thêm người mới" MinHeight="40" Command="{x:Bind ViewModel.NewUserCommand}" />
                         </StackPanel>
                     </StackPanel>
+                    <Grid Grid.Column="2" RowSpacing="6">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="Tính năng được dùng" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="Tick nhanh theo mẫu:" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Button Content="Quản lý" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Manager" />
+                            <Button Content="Thu ngân" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Cashier" />
+                            <Button Content="Thủ kho" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Warehouse" />
+                            <Button Content="Giao hàng" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Driver" />
+                        </StackPanel>
+                        <Grid Grid.Row="2" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.PermissionGroupsLeft}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PermissionGroup">
+                                        <StackPanel Margin="0,0,0,10">
+                                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <ItemsControl ItemsSource="{x:Bind Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:PermissionItem">
+                                                        <CheckBox Content="{x:Bind Name}" MinHeight="30" Padding="6,4,0,0"
+                                                                  IsChecked="{x:Bind IsChecked, Mode=TwoWay}" IsEnabled="{x:Bind IsEnabled, Mode=OneWay}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid Grid.Column="1">
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.PermissionGroupsRight}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PermissionGroup">
+                                        <StackPanel Margin="0,0,0,10">
+                                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <ItemsControl ItemsSource="{x:Bind Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:PermissionItem">
+                                                        <CheckBox Content="{x:Bind Name}" MinHeight="30" Padding="6,4,0,0"
+                                                                  IsChecked="{x:Bind IsChecked, Mode=TwoWay}" IsEnabled="{x:Bind IsEnabled, Mode=OneWay}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </Grid>
+                        </Grid>
+                    </Grid>
                 </Grid>
             </PivotItem>
 

@@ -14,10 +14,21 @@ namespace HardwareHub.App.ViewModels;
 
 public sealed record RoleOption(Role Role, string Name, string Description);
 
+/// <summary>Một tính năng admin tick để cho người dùng được dùng.</summary>
+public sealed partial class PermissionItem(Permission permission, string name) : ObservableObject
+{
+    public Permission Permission { get; } = permission;
+    public string Name { get; } = name;
+    [ObservableProperty] public partial bool IsChecked { get; set; }
+    [ObservableProperty] public partial bool IsEnabled { get; set; } = true;
+}
+
+public sealed record PermissionGroup(string Name, PermissionItem[] Items);
+
 public sealed partial class UserRow(UserDto user) : ObservableObject
 {
     public UserDto User { get; } = user;
-    public string RolesText => string.Join(", ", SettingsViewModel.RoleOptions.Where(r => User.Roles.HasFlag(r.Role)).Select(r => r.Name));
+    public string RolesText => User.IsAdmin ? "Quản trị (admin), toàn quyền" : $"{User.Permissions.Count} tính năng";
     public string StatusText => User.IsActive ? "" : "Đã khóa";
 }
 
@@ -25,7 +36,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
 {
     public static readonly RoleOption[] RoleOptions =
     [
-        new(Role.Owner, "Chủ cửa hàng", "Mọi quyền"),
+        new(Role.Owner, "Quản trị (admin)", "Mọi quyền"),
         new(Role.Manager, "Quản lý", "Nhập hàng, sửa giá, kiểm kho, thu nợ, xem báo cáo"),
         new(Role.Cashier, "Thu ngân", "Bán hàng, ghi nợ trong hạn mức, thu nợ, chốt ca"),
         new(Role.Warehouse, "Thủ kho", "Nhập hàng, kiểm kho"),
@@ -33,6 +44,52 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     ];
 
     public ObservableCollection<UserRow> Users { get; } = [];
+
+    /// <summary>Các tính năng theo nhóm; quản lý người dùng chỉ dành cho admin nên không có ở đây.</summary>
+    public PermissionGroup[] PermissionGroupsLeft { get; } =
+    new PermissionGroup[]
+    {
+        new("Bán hàng", [P(Permission.SellAtCounter, "Bán hàng tại quầy"), P(Permission.SellOnCredit, "Bán ghi nợ"),
+            P(Permission.ViewInvoices, "Xem hóa đơn"), P(Permission.ManageQuotations, "Báo giá"), P(Permission.ProcessReturns, "Trả hàng"),
+            P(Permission.ManageDeliveries, "Giao hàng"), P(Permission.ManageShift, "Kết toán")]),
+        new("Hàng hóa và kho", [P(Permission.ManageProducts, "Hàng hóa (thêm, sửa)"), P(Permission.ChangePrices, "Sửa giá bán, khuyến mãi"),
+            P(Permission.ReceiveGoods, "Nhập hàng"), P(Permission.AdjustStock, "Kiểm kho"), P(Permission.ApproveStockCount, "Duyệt phiếu kiểm kho")]),
+    };
+
+    public PermissionGroup[] PermissionGroupsRight { get; } =
+    new PermissionGroup[]
+    {
+        new("Khách hàng và công nợ", [P(Permission.ManageCustomers, "Khách hàng"), P(Permission.ManageSuppliers, "Nhà cung cấp"),
+            P(Permission.CollectDebt, "Công nợ, thu nợ"), P(Permission.WriteOffDebt, "Xóa nợ khó đòi")]),
+        new("Quản lý", [P(Permission.ViewReports, "Báo cáo"), P(Permission.ViewCostAndProfit, "Xem giá vốn, tiền lãi"),
+            P(Permission.ImportData, "Nhập/xuất Excel"), P(Permission.ApproveOverLimitDiscount, "Duyệt giảm giá vượt ngưỡng"),
+            P(Permission.ApproveOverCreditLimit, "Duyệt bán vượt hạn mức nợ"), P(Permission.CancelCompletedInvoice, "Hủy hóa đơn đã bán"),
+            P(Permission.ConfirmShift, "Xác nhận kết toán")]),
+    };
+
+    private static PermissionItem P(Permission p, string name) => new(p, name);
+
+    private IEnumerable<PermissionItem> AllPermissionItems => PermissionGroupsLeft.Concat(PermissionGroupsRight).SelectMany(g => g.Items);
+
+    private void ShowPermissions(IEnumerable<Permission> granted, bool admin)
+    {
+        var set = granted.ToHashSet();
+        foreach (var i in AllPermissionItems) { i.IsChecked = admin || set.Contains(i.Permission); i.IsEnabled = !admin; }
+    }
+
+    partial void OnRoleOwnerChanged(bool value) =>
+        ShowPermissions(value ? [] : AllPermissionItems.Where(i => i.IsChecked).Select(i => i.Permission), value);
+
+    /// <summary>Tick nhanh theo mẫu của một vai trò, rồi admin bớt/thêm từng tính năng.</summary>
+    [RelayCommand]
+    private void ApplyPreset(string role)
+    {
+        _presetRole = Enum.Parse<Role>(role);
+        RoleOwner = false;
+        ShowPermissions(RolePermissions.Of(_presetRole), false);
+    }
+
+    private Role _presetRole = Role.Cashier;
     public ObservableCollection<AuditEntryDto> Audit { get; } = [];
     public ObservableCollection<BackupInfo> Backups { get; } = [];
     public string[] Printers { get; } = ["(máy in mặc định)", .. PrintService.InstalledPrinters()];
@@ -69,10 +126,6 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [ObservableProperty] public partial double MaxDiscount { get; set; } = 5;
     [ObservableProperty] public partial bool UserActive { get; set; } = true;
     [ObservableProperty] public partial bool RoleOwner { get; set; }
-    [ObservableProperty] public partial bool RoleManager { get; set; }
-    [ObservableProperty] public partial bool RoleCashier { get; set; } = true;
-    [ObservableProperty] public partial bool RoleWarehouse { get; set; }
-    [ObservableProperty] public partial bool RoleDriver { get; set; }
 
     public string UserFormTitle => SelectedUser is null ? "Thêm người dùng" : "Sửa: " + SelectedUser.User.DisplayName;
 
@@ -94,11 +147,10 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         MaxDiscount = (double)(u?.MaxDiscountPercent ?? 5);
         UserActive = u?.IsActive ?? true;
         var roles = u?.Roles ?? Role.Cashier;
+        _presetRole = roles & ~Role.Owner;
+        if (_presetRole == Role.None) _presetRole = Role.Cashier;
         RoleOwner = roles.HasFlag(Role.Owner);
-        RoleManager = roles.HasFlag(Role.Manager);
-        RoleCashier = roles.HasFlag(Role.Cashier);
-        RoleWarehouse = roles.HasFlag(Role.Warehouse);
-        RoleDriver = roles.HasFlag(Role.Driver);
+        ShowPermissions(u?.Permissions ?? RolePermissions.Of(Role.Cashier), RoleOwner);
     }
 
     [RelayCommand]
@@ -128,7 +180,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task SaveStoreAsync() => RunAsync(() =>
     {
-        if (!IsOwner) { ErrorMessage = "Chỉ chủ cửa hàng được sửa cài đặt."; return Task.CompletedTask; }
+        if (!IsOwner) { ErrorMessage = "Chỉ tài khoản quản trị (admin) được sửa cài đặt."; return Task.CompletedTask; }
         var s = settings.Store;
         s.Name = string.IsNullOrWhiteSpace(StoreName) ? "Cửa hàng" : StoreName.Trim();
         s.Address = Empty(StoreAddress);
@@ -174,14 +226,11 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task SaveUserAsync() => RunAsync(async () =>
     {
-        var roles = Role.None;
-        if (RoleOwner) roles |= Role.Owner;
-        if (RoleManager) roles |= Role.Manager;
-        if (RoleCashier) roles |= Role.Cashier;
-        if (RoleWarehouse) roles |= Role.Warehouse;
-        if (RoleDriver) roles |= Role.Driver;
+        var roles = RoleOwner ? Role.Owner | _presetRole : _presetRole;
+        var granted = RoleOwner ? null : AllPermissionItems.Where(i => i.IsChecked).Select(i => i.Permission).ToList();
+        if (granted is { Count: 0 }) { ErrorMessage = "Tick ít nhất một tính năng người này được dùng."; return; }
         var id = await useCases.SendAsync(new SaveUserCommand(SelectedUser?.User.Id, Username, DisplayName, roles, (decimal)MaxDiscount, UserActive,
-            string.IsNullOrEmpty(Password) ? null : Password));
+            string.IsNullOrEmpty(Password) ? null : Password, granted));
         Password = "";
         await LoadUsersAsync();
         SelectedUser = Users.FirstOrDefault(u => u.User.Id == id);

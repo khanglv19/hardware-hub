@@ -22,6 +22,8 @@ public sealed partial class VirtualKeyboard : UserControl
     private bool _numeric;
 
     public event EventHandler? CloseRequested;
+    /// <summary>Đổi giữa bàn phím số và bàn phím chữ.</summary>
+    public event EventHandler? ModeChanged;
 
     public VirtualKeyboard()
     {
@@ -32,7 +34,7 @@ public sealed partial class VirtualKeyboard : UserControl
     public bool IsNumeric
     {
         get => _numeric;
-        set { _numeric = value; Build(); }
+        set { _numeric = value; Build(); ModeChanged?.Invoke(this, EventArgs.Empty); }
     }
 
     private void Build()

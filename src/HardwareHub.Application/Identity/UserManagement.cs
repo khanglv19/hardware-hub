@@ -8,7 +8,12 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Identity;
 
-public sealed record UserDto(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive);
+public sealed record UserDto(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, long? GrantedPermissions = null)
+{
+    public bool IsAdmin => Roles.HasFlag(Role.Owner);
+    public IReadOnlyList<Permission> Permissions =>
+        IsAdmin ? Enum.GetValues<Permission>() : GrantedPermissions is { } m ? RolePermissions.FromMask(m) : RolePermissions.Of(Roles);
+}
 
 public interface IUserReadService
 {
@@ -21,15 +26,20 @@ internal sealed class ListUsersHandler(IUserReadService reader, ICurrentUser use
 {
     public Task<IReadOnlyList<UserDto>> HandleAsync(ListUsersQuery q, CancellationToken ct)
     {
-        if (!user.Can(Permission.ManageUsers)) throw new ForbiddenException("Chỉ chủ cửa hàng được quản lý người dùng.");
+        if (!user.Can(Permission.ManageUsers)) throw new ForbiddenException("Chỉ tài khoản quản trị (admin) được quản lý người dùng.");
         return reader.ListAsync(ct);
     }
 }
 
 /// <param name="Password">Bắt buộc khi tạo mới; khi sửa, bỏ trống = giữ mật khẩu cũ.</param>
-public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, string? Password)
+/// <param name="Permissions">Tính năng admin cho phép dùng; null = theo vai trò mẫu. Admin luôn có mọi quyền.</param>
+public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, string? Password,
+    IReadOnlyList<Permission>? Permissions = null)
     : ICommand<Guid>, IRequirePermission, IValidatable
 {
+    // Không ghi mật khẩu vào nhật ký
+    public override string ToString() => $"{nameof(SaveUserCommand)} {Username}";
+
     public Permission RequiredPermission => Permission.ManageUsers;
 
     public IEnumerable<string> Validate()
@@ -52,6 +62,7 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
             if (existing is not null) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");
             var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password!), cmd.Roles, cmd.MaxDiscountPercent);
             if (!cmd.IsActive) user.Deactivate();
+            if (cmd.Permissions is { } granted) user.GrantPermissions(granted);
             users.Add(user);
             return user.Id;
         }
@@ -59,9 +70,10 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
         var u = await users.FindAsync(cmd.Id.Value, ct) ?? throw new NotFoundException("người dùng", cmd.Id.Value);
         if (existing is not null && existing.Id != u.Id) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");
         var removesOwner = u.Roles.HasFlag(Role.Owner) && (!cmd.Roles.HasFlag(Role.Owner) || !cmd.IsActive);
-        if (removesOwner && u.Id == current.UserId) throw new DomainException("Không tự gỡ quyền chủ của chính mình.");
+        if (removesOwner && u.Id == current.UserId) throw new DomainException("Không tự gỡ quyền quản trị (admin) của chính mình.");
         u.Rename(cmd.DisplayName);
         u.ChangeRoles(cmd.Roles);
+        if (cmd.Permissions is { } perms) u.GrantPermissions(perms);
         u.SetMaxDiscount(cmd.MaxDiscountPercent);
         if (cmd.IsActive) u.Activate(); else u.Deactivate();
         if (!string.IsNullOrEmpty(cmd.Password)) u.ChangePassword(hasher.Hash(cmd.Password));

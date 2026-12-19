@@ -8,7 +8,7 @@
             <TextBlock Text="HardwareHub" Style="{StaticResource TitleLargeTextBlockStyle}" />
             <TextBlock Text="Hệ thống Quản lý Vật tư Điện nước &amp; Kim khí" Style="{StaticResource BodyStrongTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
-            <TextBlock Text="Lần đầu sử dụng: tạo tài khoản chủ cửa hàng." Visibility="{x:Bind ViewModel.IsFirstRun, Mode=OneWay}"
+            <TextBlock Text="Lần đầu sử dụng: tạo tài khoản quản trị (admin), có toàn quyền và tạo được người dùng khác." Visibility="{x:Bind ViewModel.IsFirstRun, Mode=OneWay}"
                        Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
             <TextBox Header="Tên đăng nhập" Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <TextBox Header="Tên hiển thị" Visibility="{x:Bind ViewModel.IsFirstRun, Mode=OneWay}"

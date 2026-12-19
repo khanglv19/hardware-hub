@@ -21,12 +21,24 @@
     <!-- Kết quả ở trên; ô quét mã, camera và bàn phím số ở dưới cho dễ bấm trên màn hình cảm ứng -->
     <Grid RowSpacing="12" ColumnSpacing="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="300" /></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="300" /></Grid.ColumnDefinitions>
 
-        <TextBlock Grid.ColumnSpan="3" Text="Tra cứu giá" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Grid.ColumnSpan="2" Text="Tra cứu giá" Style="{StaticResource TitleTextBlockStyle}" />
 
-        <Border Grid.Row="1" Grid.ColumnSpan="3" Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
             <Grid>
+                <!-- Camera nổi ở góc dưới khung kết quả: bật tắt không làm ô nhập co giãn -->
+                <Border x:Name="CameraPanel" Canvas.ZIndex="1" Width="280" Height="210" CornerRadius="8" Visibility="Collapsed" Background="Black"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                    <Grid>
+                        <MediaPlayerElement x:Name="CameraPreview" Stretch="UniformToFill" AutoPlay="True" />
+                        <Border Height="2" Margin="16,0" VerticalAlignment="Center" Background="Red" Opacity="0.7" />
+                        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Padding="6" MinWidth="36" MinHeight="36"
+                                Click="OnCameraClose" ToolTipService.ToolTip="Tắt camera" Background="#99000000" BorderThickness="0">
+                            <SymbolIcon Symbol="Cancel" Foreground="White" />
+                        </Button>
+                    </Grid>
+                </Border>
                 <TextBlock Text="Quét mã vạch hoặc nhập mã 6 số để xem giá bán, giá sau khuyến mãi và tồn kho."
                            FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
                            Visibility="{x:Bind ViewModel.HasProduct, Mode=OneWay, Converter={StaticResource InverseBoolVisibility}}" />
@@ -74,14 +86,7 @@
             </Grid>
         </StackPanel>
 
-        <Border x:Name="CameraPanel" Grid.Row="2" Grid.Column="1" Width="240" Height="220" CornerRadius="8" Visibility="Collapsed" Background="Black" VerticalAlignment="Bottom">
-            <Grid>
-                <MediaPlayerElement x:Name="CameraPreview" Stretch="UniformToFill" AutoPlay="True" />
-                <Border Height="2" Margin="16,0" VerticalAlignment="Center" Background="Red" Opacity="0.7" />
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="2" Grid.Column="2" ColumnSpacing="6" RowSpacing="6" VerticalAlignment="Bottom">
+        <Grid Grid.Row="2" Grid.Column="1" Height="300" ColumnSpacing="6" RowSpacing="6" VerticalAlignment="Bottom">
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
             <Button Style="{StaticResource KeypadButton}" Content="7" Tag="7" Click="OnKeypad" />

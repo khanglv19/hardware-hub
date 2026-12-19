@@ -112,8 +112,15 @@ public sealed partial class PosPage : Page
         ScanBox.SelectionStart = ViewModel.ScanText.Length;
     }
 
-    private void OnKeypadToggle(object sender, RoutedEventArgs e) =>
-        Keypad.Visibility = KeypadToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    // Ẩn bàn phím nhưng vẫn giữ chỗ, để ô nhập không co giãn khi bật tắt
+    private void OnKeypadToggle(object sender, RoutedEventArgs e)
+    {
+        var on = KeypadToggle.IsChecked == true;
+        Keypad.Opacity = on ? 1 : 0;
+        Keypad.IsHitTestVisible = on;
+    }
+
+    private async void OnCameraClose(object sender, RoutedEventArgs e) => await StopCameraAsync();
 
     // ---------- Camera laptop thay máy quét ----------
 
@@ -143,7 +150,6 @@ public sealed partial class PosPage : Page
         CameraToggle.IsChecked = false;
         CameraPanel.Visibility = Visibility.Collapsed;
         CameraPreview.Source = null;
-        Keypad.Visibility = KeypadToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (_camera is { } camera)
         {
             _camera = null;
