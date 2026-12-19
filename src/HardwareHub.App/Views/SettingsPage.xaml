@@ -3,6 +3,7 @@
     x:Class="HardwareHub.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:HardwareHub.App.Controls"
     xmlns:vm="using:HardwareHub.App.ViewModels"
     xmlns:svc="using:HardwareHub.Application.Abstractions.Services"
     xmlns:beh="using:HardwareHub.Application.Behaviors"
@@ -24,6 +25,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <NumberBox Header="Bớt lẻ xuống bội số (đồng)" Value="{x:Bind ViewModel.RoundingUnit, Mode=TwoWay}" Minimum="1" Width="220" SpinButtonPlacementMode="Compact" />
                             <NumberBox Header="Số ngày nợ mặc định" Value="{x:Bind ViewModel.DefaultDebtDays, Mode=TwoWay}" Minimum="0" Width="200" SpinButtonPlacementMode="Compact" />
+                            <c:MoneyBox Header="Tiền dự phòng mỗi ca (đồng)" Value="{x:Bind ViewModel.CashFloat, Mode=TwoWay}" Width="220" />
                         </StackPanel>
                         <TextBlock Text="Máy in" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
                         <ComboBox Header="Máy in hóa đơn K80 (máy in nhiệt)" ItemsSource="{x:Bind ViewModel.Printers}" SelectedItem="{x:Bind ViewModel.ReceiptPrinter, Mode=TwoWay}" HorizontalAlignment="Stretch" />

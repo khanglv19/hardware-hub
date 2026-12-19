@@ -26,6 +26,27 @@ internal sealed class OpenShiftHandler(IShiftRepository shifts, ICurrentUser use
     }
 }
 
+/// <summary>
+/// Đăng nhập là vào bán hàng ngay: chưa có ca đang mở thì tự mở ca với tiền dự phòng trong cài đặt.
+/// Trả về id ca đang mở (mới hoặc cũ).
+/// </summary>
+public sealed record EnsureShiftOpenCommand : ICommand<Guid>, IRequirePermission
+{
+    public Permission RequiredPermission => Permission.ManageShift;
+}
+
+internal sealed class EnsureShiftOpenHandler(IShiftRepository shifts, ICurrentUser user, IClock clock, StoreOptions store)
+    : ICommandHandler<EnsureShiftOpenCommand, Guid>
+{
+    public async Task<Guid> HandleAsync(EnsureShiftOpenCommand cmd, CancellationToken ct)
+    {
+        if (await shifts.GetOpenShiftAsync(user.UserId, ct) is { } open) return open.Id;
+        var shift = Shift.Open(user.UserId, new Money(Math.Max(0, store.CashFloat)), clock.Now);
+        shifts.Add(shift);
+        return shift.Id;
+    }
+}
+
 public sealed record RecordExpenseCommand(long Amount, string Note, PaymentMethod Method = PaymentMethod.Cash) : ICommand<Unit>, IRequirePermission
 {
     public Permission RequiredPermission => Permission.ManageShift;
@@ -41,7 +62,8 @@ internal sealed class RecordExpenseHandler(IShiftRepository shifts, ICurrentUser
     }
 }
 
-public sealed record CloseShiftCommand(long CountedCash, string? VarianceNote) : ICommand<ShiftSummary>, IRequirePermission
+public sealed record CloseShiftCommand(long CountedCash, string? VarianceNote, IReadOnlyList<CashCountLine>? Count = null)
+    : ICommand<ShiftSummary>, IRequirePermission
 {
     public Permission RequiredPermission => Permission.ManageShift;
 }
@@ -53,7 +75,7 @@ internal sealed class CloseShiftHandler(IShiftRepository shifts, ICurrentUser us
     public async Task<ShiftSummary> HandleAsync(CloseShiftCommand cmd, CancellationToken ct)
     {
         var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Không có ca đang mở.");
-        shift.Close(new Money(cmd.CountedCash), cmd.VarianceNote, clock.Now);
+        shift.Close(new Money(cmd.CountedCash), cmd.VarianceNote, clock.Now, CashCounts.Format(cmd.Count));
         return shift.ToSummary();
     }
 }
@@ -68,6 +90,108 @@ internal sealed class GetCurrentShiftHandler(IShiftRepository shifts, ICurrentUs
 
 internal static class ShiftMapping
 {
+    public static CloseOutDto ToCloseOut(this Shift s)
+    {
+        var tx = s.Transactions;
+        var sales = tx.Where(t => t.Category == CashCategory.Sale).ToList();
+        var refunds = tx.Where(t => t.Category == CashCategory.SaleRefund).ToList();
+        var byMethod = Enum.GetValues<PaymentMethod>()
+            .Select(m => new PaymentMethodTotal(m,
+                sales.Where(t => t.Method == m).Sum(t => t.Amount.Amount) - refunds.Where(t => t.Method == m).Sum(t => t.Amount.Amount)))
+            .Where(p => p.Method == PaymentMethod.Cash || p.Amount != 0)
+            .ToList();
+        var cash = tx.Where(t => t.Method == PaymentMethod.Cash).ToList();
+        return new CloseOutDto(
+            s.Id, s.OpenedAt, s.ClosedAt, s.OpeningCash.Amount,
+            Revenue: byMethod.Sum(p => p.Amount),
+            CashRevenue: byMethod.First(p => p.Method == PaymentMethod.Cash).Amount,
+            CashIn: cash.Where(t => t.Direction == CashDirection.In && t.Category != CashCategory.Sale).Sum(t => t.Amount.Amount),
+            CashOut: cash.Where(t => t.Direction == CashDirection.Out && t.Category != CashCategory.SaleRefund).Sum(t => t.Amount.Amount),
+            ExpectedCash: s.ExpectedCash.Amount,
+            RevenueByMethod: byMethod,
+            Count: CashCounts.Parse(s.CashCount),
+            CountedCash: s.CountedCash?.Amount);
+    }
+
     public static ShiftSummary ToSummary(this Shift s) => new(s.Id, s.OpenedAt, s.OpeningCash.Amount, s.ExpectedCash.Amount,
         s.TotalBankTransfer.Amount, s.CountedCash?.Amount, s.Variance?.Amount, s.Status);
+}
+
+// ---------- Kết toán ----------
+
+/// <summary>Mệnh giá tiền Việt Nam đếm khi kết toán và đếm dự phòng.</summary>
+public static class CashCounts
+{
+    public static readonly long[] Denominations = [500_000, 200_000, 100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000];
+
+    public static string? Format(IReadOnlyList<CashCountLine>? lines) =>
+        lines is null || lines.All(l => l.Count == 0) ? null
+            : string.Join(';', lines.Where(l => l.Count > 0).Select(l => $"{l.Denomination}x{l.Count}"));
+
+    public static IReadOnlyList<CashCountLine> Parse(string? text)
+    {
+        var counts = (text ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('x'))
+            .Where(p => p.Length == 2 && long.TryParse(p[0], out _) && int.TryParse(p[1], out _))
+            .ToDictionary(p => long.Parse(p[0]), p => int.Parse(p[1]));
+        return Denominations.Select(d => new CashCountLine(d, counts.GetValueOrDefault(d))).ToList();
+    }
+}
+
+public sealed record CashCountLine(long Denomination, int Count)
+{
+    public long Amount => Denomination * Count;
+}
+
+public sealed record PaymentMethodTotal(PaymentMethod Method, long Amount)
+{
+    public string Name => Method.DisplayName();
+}
+
+/// <summary>
+/// Số liệu phiếu kết toán. Tiền lý thuyết = dự phòng + doanh thu tiền mặt + tiền thu khác − tiền chi.
+/// Tiền cần nộp = tiền đếm được − dự phòng (dự phòng để lại két cho ca sau).
+/// </summary>
+public sealed record CloseOutDto(
+    Guid ShiftId,
+    DateTime OpenedAt,
+    DateTime? ClosedAt,
+    long Float,
+    long Revenue,
+    long CashRevenue,
+    long CashIn,
+    long CashOut,
+    long ExpectedCash,
+    IReadOnlyList<PaymentMethodTotal> RevenueByMethod,
+    IReadOnlyList<CashCountLine> Count,
+    long? CountedCash)
+{
+    public long? Variance => CountedCash - ExpectedCash;
+    public long? CashToHandIn => CountedCash is { } c ? Math.Max(0, c - Float) : null;
+}
+
+/// <summary>Số liệu kết toán của ca đang mở (xem trước khi đếm tiền).</summary>
+public sealed record GetCloseOutQuery : IQuery<CloseOutDto?>;
+
+internal sealed class GetCloseOutHandler(IShiftRepository shifts, ICurrentUser user) : IQueryHandler<GetCloseOutQuery, CloseOutDto?>
+{
+    public async Task<CloseOutDto?> HandleAsync(GetCloseOutQuery query, CancellationToken ct) =>
+        (await shifts.GetOpenShiftAsync(user.UserId, ct))?.ToCloseOut();
+}
+
+/// <summary>Kết toán ca đang mở: lưu số tờ từng mệnh giá, chốt ca, trả về số liệu để in phiếu kết toán.</summary>
+public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? Note = null) : ICommand<CloseOutDto>, IRequirePermission
+{
+    public Permission RequiredPermission => Permission.ManageShift;
+}
+
+internal sealed class CloseOutShiftHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<CloseOutShiftCommand, CloseOutDto>
+{
+    public async Task<CloseOutDto> HandleAsync(CloseOutShiftCommand cmd, CancellationToken ct)
+    {
+        if (cmd.Count.Any(l => l.Count < 0)) throw new DomainException("Số tờ không được âm.");
+        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Không có ca đang mở để kết toán.");
+        shift.Close(new Money(cmd.Count.Sum(l => l.Amount)), cmd.Note, clock.Now, CashCounts.Format(cmd.Count));
+        return shift.ToCloseOut();
+    }
 }

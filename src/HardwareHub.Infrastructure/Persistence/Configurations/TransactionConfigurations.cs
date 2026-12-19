@@ -144,6 +144,7 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
         b.ToTable("Shifts", "cash");
         b.HasIndex(x => new { x.CashierId, x.Status });
         b.Property(x => x.VarianceNote).HasMaxLength(500);
+        b.Property(x => x.CashCount).HasMaxLength(300).IsUnicode(false);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Transactions).WithOne().HasForeignKey("ShiftId").OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Transactions).AutoInclude();

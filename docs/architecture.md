@@ -59,7 +59,7 @@ tests/
   - `PurchaseReceipt`: phân bổ phí vận chuyển theo giá trị, cân thực tế vs barem.
   - `StockItem` + `StockMovement`: tồn kho theo đơn vị gốc, giá vốn **bình quân gia quyền**; sổ kho chỉ ghi thêm.
   - `DebtItem` + `DebtPayment`: khoản nợ mở theo chứng từ, thu nợ phân bổ **FIFO** (hoặc chọn tay), xóa nợ lẻ có lý do.
-  - `Shift`: quỹ ca, tiền mặt lý thuyết = đầu ca + thu − chi, chốt ca bắt buộc ghi lý do nếu lệch.
+  - `Shift`: quỹ ca, tiền mặt lý thuyết = dự phòng đầu ca + thu − chi. Đăng nhập là tự mở ca với tiền dự phòng; kết toán lưu số tờ từng mệnh giá, chênh lệch in trên phiếu kết toán.
   - `User`: nhiều vai trò, bảng quyền theo tài liệu nghiệp vụ.
 - **Domain service**: `PriceResolver` (giá riêng → giá nhóm → giá lẻ), `PriceAdjustment` (đổi giá thép hàng loạt), `FifoAllocator`.
 

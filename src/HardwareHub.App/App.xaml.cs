@@ -78,7 +78,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<FileService>();
                 services.AddTransient<ProductsViewModel>();
                 services.AddTransient<BulkPriceViewModel>();
-                services.AddTransient<ShiftViewModel>();
+                services.AddTransient<CloseOutViewModel>();
             })
             .Build();
 

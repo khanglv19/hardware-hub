@@ -223,6 +223,50 @@ public sealed class SalesFlowTests : IAsyncLifetime
 
 
     [Fact]
+    public async Task Close_out_counts_denominations_compares_with_theoretical_cash_and_prints()
+    {
+        var owner = await Send(new CreateOwnerAccountCommand("kt", "Thu ngân", "matkhau123"));
+        _user.SignIn(owner);
+        var productId = await Send(new CreateProductCommand("KT01", "Bóng đèn LED 9W", "cái", [],
+            [new PriceInput("cái", PriceTier.Retail, 45_000)], []));
+        var unit = (await Query(new SearchProductsQuery("KT01"))).Single().Units.Single();
+
+        // Đăng nhập là có ca: tự mở với tiền dự phòng (mặc định 1.765.000), gọi lại không mở ca thứ hai
+        var shiftId = await Send(new EnsureShiftOpenCommand());
+        (await Send(new EnsureShiftOpenCommand())).ShouldBe(shiftId);
+        await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null)),
+            [new ReceiveLine(productId, unit.Id, 50, 30_000)], PaidAmount: 0)); // nhập nợ, không chi tiền ca
+
+        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 10)], [new CheckoutPayment(PaymentMethod.Cash, 450_000)]));
+        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 2)], [new CheckoutPayment(PaymentMethod.MoMo, 90_000)]));
+        await Send(new RecordExpenseCommand(30_000, "Tiền xăng"));
+
+        var preview = (await Query(new GetCloseOutQuery()))!;
+        preview.Float.ShouldBe(1_765_000);
+        preview.CashRevenue.ShouldBe(450_000);
+        preview.CashOut.ShouldBe(30_000);
+        preview.ExpectedCash.ShouldBe(1_765_000 + 450_000 - 30_000);
+        preview.Revenue.ShouldBe(540_000);
+        preview.RevenueByMethod.Single(p => p.Method == PaymentMethod.MoMo).Amount.ShouldBe(90_000);
+
+        // Đếm 2.180.000 (thiếu 5.000): 4 tờ 500k, 1 tờ 100k, 4 tờ 20k
+        var count = CashCounts.Denominations.Select(d => new CashCountLine(d, d switch { 500_000 => 4, 100_000 => 1, 20_000 => 4, _ => 0 })).ToList();
+        var closed = await Send(new CloseOutShiftCommand(count));
+        closed.CountedCash.ShouldBe(2_180_000);
+        closed.Variance.ShouldBe(-5_000);
+        closed.CashToHandIn.ShouldBe(2_180_000 - 1_765_000);
+        closed.Count.Single(l => l.Denomination == 500_000).Count.ShouldBe(4);
+        (await Query(new GetCloseOutQuery())).ShouldBeNull();
+
+        await using var scope = _sp.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
+            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
+
+        // Ca sau: mở lại ca mới
+        (await Send(new EnsureShiftOpenCommand())).ShouldNotBe(shiftId);
+    }
+
+    [Fact]
     public async Task Supplier_payment_statement_and_purchase_queries()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));

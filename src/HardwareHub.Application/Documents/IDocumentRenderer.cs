@@ -36,3 +36,6 @@ public sealed record StockCountPrint(Inventory.StockCountDto Count, bool ShowRes
 public sealed record QuotationPrint(Sales.QuotationDetailDto Quotation) : PrintableDocument;
 
 public sealed record DeliveryPrint(Sales.DeliveryDetailDto Delivery) : PrintableDocument;
+
+/// <summary>Phiếu kết toán ca (giấy 80mm).</summary>
+public sealed record CloseOutPrint(Cash.CloseOutDto CloseOut, string Cashier) : PrintableDocument;

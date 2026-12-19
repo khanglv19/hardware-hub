@@ -65,6 +65,11 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CashCount")
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(300)");
+
                     b.Property<Guid>("CashierId")
                         .HasColumnType("uniqueidentifier");
 

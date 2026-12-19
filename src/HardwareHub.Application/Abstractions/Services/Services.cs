@@ -48,6 +48,9 @@ public sealed class StoreOptions
     public bool AllowNegativeStock { get; set; } = true;
     public long RoundingUnit { get; set; } = 1000;
     public int DefaultCustomerDebtDays { get; set; } = 30;
+
+    /// <summary>Tiền dự phòng (tiền lẻ để thối) để lại trong két mỗi ca.</summary>
+    public long CashFloat { get; set; } = 1_765_000;
 }
 
 public interface IPasswordHasher

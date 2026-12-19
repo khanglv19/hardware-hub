@@ -25,6 +25,9 @@ Giai đoạn 2:
 - Quét mã ở màn hình bán hàng: ô quét mã vạch hoặc nhập mã 6 số, hiện hàng vừa quét và nhảy sang ô số lượng,
   quét tiếp thì hàng trước vào giỏ (để trống = 1); quét bằng camera laptop (ZXing); bàn phím số và nút to cho màn hình cảm ứng;
   tem mã vạch thử ở `docs/tem-ma-vach-thu.html`
+- Kết toán thay cho màn hình Ca làm việc: đăng nhập vào thẳng bán hàng (ca tự mở với tiền dự phòng 1.765.000, sửa trong Cài đặt),
+  đếm số tờ từng mệnh giá, đối chiếu tiền lý thuyết, chênh lệch, tiền cần nộp, doanh thu theo thanh toán; lưu thì in phiếu kết toán 80mm
+  rồi đăng xuất; Đếm dự phòng chỉ đếm để đối chiếu, không lưu
 
 ## Còn lại (giai đoạn sau)
 

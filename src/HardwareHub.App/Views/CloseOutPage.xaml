@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="HardwareHub.App.Views.CloseOutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:HardwareHub.App.ViewModels"
+    xmlns:cash="using:HardwareHub.Application.Cash"
+    xmlns:h="using:HardwareHub.App.Helpers">
+    <Page.Resources>
+        <!-- Cảm ứng: nút to, chữ to -->
+        <Style x:Key="BigButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="MinHeight" Value="52" />
+            <Setter Property="MinWidth" Value="52" />
+            <Setter Property="FontSize" Value="20" />
+        </Style>
+        <Style x:Key="KeypadButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="56" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="AllowFocusOnInteraction" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
+        <Style x:Key="SummaryLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SummaryValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
+        <Grid ColumnSpacing="20" RowSpacing="12" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="380" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Tiêu đề + nút đếm dự phòng -->
+            <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="16">
+                <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+                <Button Style="{StaticResource BigButton}" FontSize="16" Command="{x:Bind ViewModel.StartFloatCountCommand}"
+                        Visibility="{x:Bind ViewModel.IsCloseOutMode, Mode=OneWay}"
+                        ToolTipService.ToolTip="Đếm tiền dự phòng trong két để đối chiếu, không lưu">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Calculator" /><TextBlock Text="Đếm dự phòng" /></StackPanel>
+                </Button>
+            </StackPanel>
+
+            <InfoBar Grid.Row="1" Grid.ColumnSpan="3" Severity="Error" IsClosable="False"
+                     IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+            <!-- Bảng đếm mệnh giá -->
+            <StackPanel Grid.Row="2" Spacing="4" Width="440">
+                <Grid Padding="8,0" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="110" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="80" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Mệnh giá" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="2" Text="Số tờ" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Text="Số tiền" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveRows, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CashCountRow">
+                            <Grid Padding="8,2" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="80" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Label}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Style="{StaticResource BigButton}" Content="−" Tag="{x:Bind}" Click="OnMinus" IsTabStop="False" />
+                                <TextBox Grid.Column="2" MinHeight="52" FontSize="22" TextAlignment="Center" VerticalContentAlignment="Center"
+                                         InputScope="Number" PlaceholderText="0" Tag="{x:Bind}"
+                                         Text="{x:Bind CountText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         GotFocus="OnCountFocus" KeyDown="OnCountKeyDown" />
+                                <Button Grid.Column="3" Style="{StaticResource BigButton}" Content="+" Tag="{x:Bind}" Click="OnPlus" IsTabStop="False" />
+                                <TextBlock Grid.Column="4" Text="{x:Bind AmountText, Mode=OneWay}" FontSize="20" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Padding="12" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid>
+                        <TextBlock Text="TỔNG TIỀN ĐẾM" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind ViewModel.ActiveTotalText, Mode=OneWay}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Right"
+                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Bàn phím số: gõ vào ô số tờ đang chọn -->
+            <Grid Grid.Row="2" Grid.Column="1" Width="204" ColumnSpacing="6" RowSpacing="6" VerticalAlignment="Top" Margin="0,30,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                <Button Style="{StaticResource KeypadButton}" Content="7" Tag="7" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Column="1" Content="8" Tag="8" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Column="2" Content="9" Tag="9" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Content="4" Tag="4" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Grid.Column="1" Content="5" Tag="5" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="1" Grid.Column="2" Content="6" Tag="6" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Content="1" Tag="1" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="1" Content="2" Tag="2" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="2" Content="3" Tag="3" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Content="⌫" Tag="back" Click="OnKeypad" ToolTipService.ToolTip="Xóa 1 số" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Grid.Column="1" Content="0" Tag="0" Click="OnKeypad" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Grid.Column="2" Content="C" Tag="clear" Click="OnKeypad" ToolTipService.ToolTip="Xóa ô này" />
+                <Button Style="{StaticResource KeypadButton}" Grid.Row="4" Grid.ColumnSpan="3" Content="Xuống ▼" Tag="next" Click="OnKeypad" FontSize="18"
+                        ToolTipService.ToolTip="Sang mệnh giá kế tiếp (Enter)" />
+            </Grid>
+
+            <!-- Kết toán: đối chiếu + lưu/hủy -->
+            <StackPanel Grid.Row="2" Grid.Column="2" Spacing="12" Visibility="{x:Bind ViewModel.IsCloseOutMode, Mode=OneWay}">
+                <Border Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid RowSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SummaryLabel}" Text="Doanh thu tiền mặt" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind h:Format.Money(ViewModel.Preview.CashRevenue), Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource SummaryLabel}" Text="Tiền thu khác" ToolTipService.ToolTip="Thu nợ, thu hộ giao hàng, NCC hoàn tiền" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind h:Format.Money(ViewModel.Preview.CashIn), Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource SummaryLabel}" Text="Tiền chi" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind h:Format.Money(ViewModel.Preview.CashOut), Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource SummaryLabel}" Text="Dự phòng" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind h:Format.Money(ViewModel.Preview.Float), Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource SummaryLabel}" Text="Tiền lý thuyết" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource SummaryValue}" FontWeight="SemiBold" Text="{x:Bind h:Format.Money(ViewModel.Preview.ExpectedCash), Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Grid.Row="5" Style="{StaticResource SummaryLabel}" Text="Tiền đếm được" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind ViewModel.CountedTotalText, Mode=OneWay}" />
+                        <TextBlock Grid.Row="6" Style="{StaticResource SummaryLabel}" Text="Chênh lệch" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource SummaryValue}" FontWeight="SemiBold" Text="{x:Bind ViewModel.VarianceText, Mode=OneWay}" />
+                        <Border Grid.Row="7" Grid.ColumnSpan="2" Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+                        <TextBlock Grid.Row="8" Text="TIỀN CẦN NỘP" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="8" Grid.Column="1" Text="{x:Bind ViewModel.CashToHandInText, Mode=OneWay}" FontSize="24" FontWeight="Bold"
+                                   HorizontalAlignment="Right" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                    </Grid>
+                </Border>
+
+                <Border Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Doanh thu theo thanh toán" FontWeight="SemiBold" FontSize="16" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Preview.RevenueByMethod, Mode=OneWay, FallbackValue={x:Null}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="cash:PaymentMethodTotal">
+                                    <Grid Padding="0,2">
+                                        <TextBlock Text="{x:Bind Name}" FontSize="16" />
+                                        <TextBlock Text="{x:Bind h:Format.Money(Amount)}" FontSize="16" HorizontalAlignment="Right" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid>
+                            <TextBlock Text="Tổng doanh thu" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{x:Bind h:Format.Money(ViewModel.Preview.Revenue), Mode=OneWay, FallbackValue=''}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="60" FontSize="20"
+                            Command="{x:Bind ViewModel.SaveCommand}" IsEnabled="{x:Bind ViewModel.HasShift, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Print" /><TextBlock Text="Lưu và in" /></StackPanel>
+                    </Button>
+                    <Button Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="60" FontSize="20" Content="Hủy"
+                            Command="{x:Bind ViewModel.CancelCommand}" ToolTipService.ToolTip="Bỏ kết toán, không lưu, quay về bán hàng" />
+                </Grid>
+
+                <Expander Header="Ghi khoản chi trong ca" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBox Header="Số tiền" InputScope="Number" Text="{x:Bind ViewModel.ExpenseAmount, Mode=TwoWay}" MinHeight="44" />
+                        <TextBox Header="Nội dung" Text="{x:Bind ViewModel.ExpenseNote, Mode=TwoWay}" MinHeight="44" />
+                        <Button Content="Ghi khoản chi" MinHeight="44" Command="{x:Bind ViewModel.RecordExpenseCommand}" />
+                    </StackPanel>
+                </Expander>
+                <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
+                         Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
+            </StackPanel>
+
+            <!-- Đếm dự phòng: chỉ đối chiếu, không lưu -->
+            <StackPanel Grid.Row="2" Grid.Column="2" Spacing="12" Visibility="{x:Bind ViewModel.IsFloatMode, Mode=OneWay}">
+                <Border Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid RowSpacing="8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SummaryLabel}" Text="Dự phòng mỗi ca" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind ViewModel.FloatStandardText}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource SummaryLabel}" Text="Đếm được" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource SummaryValue}" Text="{x:Bind ViewModel.FloatTotalText, Mode=OneWay}" />
+                        <TextBlock Grid.Row="2" Text="Kết quả" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.FloatDiffText, Mode=OneWay}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+                <TextBlock Text="Đếm để kiểm tra tiền dự phòng trong két. Màn hình này không lưu gì." TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button HorizontalAlignment="Stretch" MinHeight="60" FontSize="20" Command="{x:Bind ViewModel.ExitFloatCountCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Back" /><TextBlock Text="Thoát" /></StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

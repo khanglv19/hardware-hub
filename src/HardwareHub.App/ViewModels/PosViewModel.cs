@@ -67,7 +67,25 @@ public sealed partial class CartLineViewModel : ObservableObject
         _applying = false;
     }
 
-    partial void OnSelectedUnitChanged(ProductUnitDto value) { IsManualPrice = false; ApplyPrice(); Changed(); }
+    private bool _restoringUnit;
+
+    partial void OnSelectedUnitChanged(ProductUnitDto oldValue, ProductUnitDto newValue)
+    {
+        // Ô chọn đơn vị trong danh sách được tái sử dụng khi cuộn/thêm dòng: lúc gắn lại danh sách nó đẩy null về,
+        // giữ nguyên đơn vị cũ thay vì làm hỏng giá (trước đây gây lỗi văng app).
+        if (newValue is null)
+        {
+            if (oldValue is null) return;
+            _restoringUnit = true;
+            SelectedUnit = oldValue;
+            _restoringUnit = false;
+            return;
+        }
+        if (_restoringUnit) return;
+        IsManualPrice = false;
+        ApplyPrice();
+        Changed();
+    }
     partial void OnQuantityChanged(double value) => Changed();
     partial void OnDiscountChanged(double value) => Changed();
 
@@ -409,6 +427,13 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     {
         Scanned = null;
         FocusRequested?.Invoke("scan");
+    }
+
+    /// <summary>Vào bán hàng là có ca: chưa mở ca thì tự mở với tiền dự phòng (không còn màn hình mở ca).</summary>
+    public async Task EnsureShiftAsync()
+    {
+        try { await useCases.SendAsync(new HardwareHub.Application.Cash.EnsureShiftOpenCommand()); }
+        catch (Exception ex) { ErrorMessage = "Chưa mở được ca bán hàng: " + ex.Message; }
     }
 
     // Mặc định bán theo đơn vị nhỏ nhất có giá, thường là đơn vị gốc hoặc "cây".

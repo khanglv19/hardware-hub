@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [ObservableProperty] public partial bool AllowNegativeStock { get; set; } = settings.Store.AllowNegativeStock;
     [ObservableProperty] public partial double RoundingUnit { get; set; } = settings.Store.RoundingUnit;
     [ObservableProperty] public partial double DefaultDebtDays { get; set; } = settings.Store.DefaultCustomerDebtDays;
+    [ObservableProperty] public partial double CashFloat { get; set; } = settings.Store.CashFloat;
     [ObservableProperty] public partial string ReceiptPrinter { get; set; } = settings.Printing.ReceiptPrinter ?? "(máy in mặc định)";
     [ObservableProperty] public partial string DocumentPrinter { get; set; } = settings.Printing.DocumentPrinter ?? "(máy in mặc định)";
     [ObservableProperty] public partial bool DefaultA5 { get; set; } = settings.Printing.DefaultInvoicePaper == PaperSize.A5;
@@ -137,6 +138,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         s.AllowNegativeStock = AllowNegativeStock;
         s.RoundingUnit = Math.Max(1, (long)RoundingUnit);
         s.DefaultCustomerDebtDays = Math.Max(0, (int)DefaultDebtDays);
+        s.CashFloat = double.IsNaN(CashFloat) ? 0 : Math.Max(0, (long)CashFloat);
         var p = settings.Printing;
         p.ReceiptPrinter = ReceiptPrinter.StartsWith('(') ? null : ReceiptPrinter;
         p.DocumentPrinter = DocumentPrinter.StartsWith('(') ? null : DocumentPrinter;

@@ -29,6 +29,7 @@ public sealed partial class PosPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         ScanBox.Focus(FocusState.Programmatic);
+        await ViewModel.EnsureShiftAsync();
         // Từ màn hình Báo giá: (id, true) = sửa báo giá, (id, false) = chuyển thành đơn
         if (e.Parameter is (Guid quotationId, bool edit)) await ViewModel.LoadQuotationAsync(quotationId, edit);
     }

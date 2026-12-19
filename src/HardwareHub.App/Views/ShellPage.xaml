@@ -17,7 +17,7 @@
             <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
             <NavigationViewItem Content="Nhà cung cấp" Tag="Suppliers" Icon="Globe" />
             <NavigationViewItem Content="Công nợ" Tag="Debts" Icon="Contact" />
-            <NavigationViewItem Content="Ca làm việc" Tag="Shift" Icon="Clock" />
+            <NavigationViewItem Content="Kết toán" Tag="CloseOut" Icon="Calculator" />
             <NavigationViewItem Content="Báo cáo" Tag="Reports" Icon="ViewAll" />
             <NavigationViewItem Content="Nhập/xuất Excel" Tag="Data" Icon="Import" />
             <NavigationViewItem Content="Cài đặt" Tag="Settings" Icon="Setting" />

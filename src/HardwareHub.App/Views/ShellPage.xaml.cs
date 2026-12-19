@@ -10,7 +10,7 @@ public sealed partial class ShellPage : Page
     {
         ["Pos"] = typeof(PosPage),
         ["Products"] = typeof(ProductsPage),
-        ["Shift"] = typeof(ShiftPage),
+        ["CloseOut"] = typeof(CloseOutPage),
         ["Customers"] = typeof(CustomersPage),
         ["Suppliers"] = typeof(SuppliersPage),
         ["Purchasing"] = typeof(PurchasingPage),
@@ -38,7 +38,7 @@ public sealed partial class ShellPage : Page
         Current = this;
         _navigation.Attach(ContentFrame);
         UserText.Text = App.Services.GetRequiredService<UserSession>().DisplayName;
-        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "Shift"); // Mở ca trước khi bán
+        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "Pos"); // Đăng nhập xong vào bán hàng ngay, ca tự mở
     }
 
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
