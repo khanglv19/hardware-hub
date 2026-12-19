@@ -72,15 +72,23 @@
 
             <PivotItem Header="Tồn kho">
                 <Grid RowSpacing="8" Padding="0,8,0,0">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBox Width="300" PlaceholderText="Tìm hàng" Text="{x:Bind ViewModel.StockSearch, Mode=TwoWay}" />
+                        <TextBox Width="300" PlaceholderText="Tìm hàng (mã, tên)" Text="{x:Bind ViewModel.StockSearch, Mode=TwoWay}" />
                         <Button Content="Xem" Command="{x:Bind ViewModel.LoadStockCommand}" />
                         <CheckBox Content="Chỉ hàng sắp hết / tồn âm" IsChecked="{x:Bind ViewModel.OnlyLowStock, Mode=TwoWay}" />
                         <Button Content="Xuất Excel" Command="{x:Bind ViewModel.ExportStockCommand}" />
                     </StackPanel>
                     <TextBlock Grid.Row="1" Text="{x:Bind ViewModel.StockSummary, Mode=OneWay}" FontWeight="SemiBold" />
-                    <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Stock}" SelectionMode="None">
+                    <Grid Grid.Row="2" ColumnSpacing="10" Padding="12,0,16,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /><ColumnDefinition Width="120" /><ColumnDefinition Width="110" /><ColumnDefinition Width="120" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Mã" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Text="Tên hàng" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="2" Text="Số lượng tồn" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="3" Text="Tồn tối thiểu" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="4" Text="Giá trị tồn" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    </Grid>
+                    <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Stock}" SelectionMode="None">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="r:StockRow">
                                 <Grid ColumnSpacing="10" Padding="0,3">
@@ -88,7 +96,7 @@
                                     <TextBlock Text="{x:Bind Code}" />
                                     <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontWeight="SemiBold"><Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" /></TextBlock>
-                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}"><Run Text="tối thiểu" /> <Run Text="{x:Bind h:Format.Quantity(MinStock)}" /></TextBlock>
+                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind h:Format.Quantity(MinStock)}" />
                                     <TextBlock Grid.Column="4" Text="{x:Bind h:Format.MoneyOrBlank(Value)}" HorizontalAlignment="Right" />
                                 </Grid>
                             </DataTemplate>

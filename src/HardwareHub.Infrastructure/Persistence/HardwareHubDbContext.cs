@@ -19,6 +19,7 @@ public sealed class HardwareHubDbContext(DbContextOptions<HardwareHubDbContext> 
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<PriceEntry> PriceEntries => Set<PriceEntry>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();

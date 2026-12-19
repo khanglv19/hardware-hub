@@ -65,6 +65,30 @@ internal sealed class BrandConfiguration : IEntityTypeConfiguration<Brand>
     }
 }
 
+internal sealed class PromotionConfiguration : IEntityTypeConfiguration<Promotion>
+{
+    public void Configure(EntityTypeBuilder<Promotion> b)
+    {
+        b.ToTable("Promotions", "pricing");
+        b.Property(x => x.Name).HasMaxLength(200);
+        b.Property(x => x.Value).HasPrecision(18, 2);
+        b.Ignore(x => x.DiscountText);
+        b.HasMany(x => x.Items).WithOne().HasForeignKey("PromotionId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(x => x.Items).AutoInclude();
+        b.HasIndex(x => new { x.IsActive, x.StartDate, x.EndDate });
+    }
+}
+
+internal sealed class PromotionItemConfiguration : IEntityTypeConfiguration<PromotionItem>
+{
+    public void Configure(EntityTypeBuilder<PromotionItem> b)
+    {
+        b.ToTable("PromotionItems", "pricing");
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.ProductId);
+    }
+}
+
 internal sealed class PriceEntryConfiguration : IEntityTypeConfiguration<PriceEntry>
 {
     public void Configure(EntityTypeBuilder<PriceEntry> b)

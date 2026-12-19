@@ -18,6 +18,7 @@ using HardwareHub.Domain.Sales;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
+using HardwareHub.Application.Pricing;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Partners;
@@ -136,7 +137,22 @@ public sealed class SalesFlowTests : IAsyncLifetime
         // Khách lẻ mua 1 cây, trả đủ
         var retail = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, bar.Id, 1)],
             [new CheckoutPayment(PaymentMethod.BankTransfer, 115_000)]));
-        retail.Number.ShouldBe($"HD-{DateTime.Now.Year}-0002");
+        retail.Number.ShouldBe($"{DateTime.Now:yyyyMMdd}.0002"); // hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày
+
+        // Khuyến mãi: giảm 5% và giảm 1.000đ/kg cùng lúc → lấy giá thấp nhất; thợ có giá nhóm 110.000
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await Send(new SavePromotionCommand(null, "Giảm 5% thép", today, today.AddDays(3), PromotionKind.Percent, 5, true, [productId]));
+        var perKg = await Send(new SavePromotionCommand(null, "Thép giảm 1.000đ/kg", today, today, PromotionKind.AmountPerBaseUnit, 1_000, true, [productId]));
+        var prices = await Query(new GetSalePricesQuery(null, [bar.Id]));
+        // Cây 7,21kg: 115.000 − 7.210 = 107.790 (thấp hơn giảm 5% = 109.250)
+        prices[bar.Id].ShouldBe(new SalePrice(107_790, PriceSource.Promotion, 115_000, "Thép giảm 1.000đ/kg", today));
+        // Tắt chương trình đ/kg → còn 5%; thợ (110.000) vẫn được giảm 5% trên giá của mình
+        await Send(new SavePromotionCommand(perKg, "Thép giảm 1.000đ/kg", today, today, PromotionKind.AmountPerBaseUnit, 1_000, false, [productId]));
+        (await Query(new GetSalePricesQuery(null, [bar.Id])))[bar.Id].Price.ShouldBe(109_250);
+        (await Query(new GetSalePricesQuery(workerId, [bar.Id])))[bar.Id].Price.ShouldBe(104_500);
+        (await Query(new ListPromotionsQuery())).Count.ShouldBe(2);
+        // Hết khuyến mãi để các bước sau tính đúng giá cũ
+        await Db(db => db.Promotions.ExecuteDeleteAsync());
 
         // Khách lẻ không được nợ
         await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(null,

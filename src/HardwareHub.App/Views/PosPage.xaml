@@ -92,8 +92,8 @@
             <StackPanel Grid.Row="2" Spacing="8">
                 <Grid ColumnSpacing="12" RowSpacing="8">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="300" />
-                        <ColumnDefinition Width="0" />
+                        <ColumnDefinition Width="*" MinWidth="240" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -177,7 +177,7 @@
                     </StackPanel>
 
                     <!-- Hình camera khi đang quét -->
-                    <Border x:Name="CameraPanel" Grid.Row="1" Grid.Column="2" Width="272" Height="200" CornerRadius="8" Visibility="Collapsed"
+                    <Border x:Name="CameraPanel" Grid.Row="1" Grid.Column="1" Width="220" Height="200" CornerRadius="8" Visibility="Collapsed"
                             Background="Black" VerticalAlignment="Bottom">
                         <Grid>
                             <MediaPlayerElement x:Name="CameraPreview" Stretch="UniformToFill" AutoPlay="True" />

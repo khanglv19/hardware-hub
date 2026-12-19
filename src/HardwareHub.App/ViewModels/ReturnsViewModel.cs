@@ -167,8 +167,9 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         var text = InvoiceNumber.Trim();
-        if (text.Length == 0) { ErrorMessage = "Nhập số hóa đơn (ví dụ HD-2026-0012 hoặc 12)."; return; }
-        if (text.All(char.IsDigit)) text = $"HD-{today.Year}-{int.Parse(text):0000}";
+        if (text.Length == 0) { ErrorMessage = "Nhập số hóa đơn (ví dụ 20261220.0012, hoặc 12 cho hóa đơn hôm nay)."; return; }
+        // Gõ số thứ tự ngắn = hóa đơn hôm nay
+        if (text.Length <= 4 && text.All(char.IsDigit)) text = $"{today:yyyyMMdd}.{int.Parse(text):0000}";
         var found = (await useCases.QueryAsync(new SearchInvoicesQuery(today.AddYears(-2), today, null, text, 5)))
             .FirstOrDefault(i => i.Status == SalesInvoiceStatus.Completed);
         if (found is null) { ErrorMessage = $"Không tìm thấy hóa đơn đã hoàn tất số {text}."; return; }

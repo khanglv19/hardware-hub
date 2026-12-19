@@ -16,7 +16,7 @@ public enum DocumentType
     PurchaseReturn,  // TN (trả NCC)
 }
 
-/// <summary>Cấp số chứng từ tăng dần theo loại và năm: HD-2026-0001.</summary>
+/// <summary>Cấp số chứng từ tăng dần theo loại và năm (PN-2026-0001); hóa đơn bán theo ngày: 20261220.0001.</summary>
 public interface IDocumentNumberGenerator
 {
     Task<string> NextAsync(DocumentType type, DateTime at, CancellationToken ct);

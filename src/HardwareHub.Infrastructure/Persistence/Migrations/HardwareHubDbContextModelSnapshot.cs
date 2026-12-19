@@ -841,6 +841,65 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.ToTable("PriceEntries", "pricing");
                 });
 
+            modelBuilder.Entity("HardwareHub.Domain.Pricing.Promotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "StartDate", "EndDate");
+
+                    b.ToTable("Promotions", "pricing");
+                });
+
+            modelBuilder.Entity("HardwareHub.Domain.Pricing.PromotionItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PromotionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("PromotionId");
+
+                    b.ToTable("PromotionItems", "pricing");
+                });
+
             modelBuilder.Entity("HardwareHub.Domain.Purchasing.PurchaseReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1750,6 +1809,20 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HardwareHub.Domain.Pricing.PromotionItem", b =>
+                {
+                    b.HasOne("HardwareHub.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HardwareHub.Domain.Pricing.Promotion", null)
+                        .WithMany("Items")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("HardwareHub.Domain.Purchasing.PurchaseReceipt", b =>
                 {
                     b.HasOne("HardwareHub.Domain.Partners.Supplier", null)
@@ -1937,6 +2010,11 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("HardwareHub.Domain.Partners.Customer", b =>
                 {
                     b.Navigation("Projects");
+                });
+
+            modelBuilder.Entity("HardwareHub.Domain.Pricing.Promotion", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("HardwareHub.Domain.Purchasing.PurchaseReceipt", b =>

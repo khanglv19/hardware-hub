@@ -2,16 +2,24 @@
 <Page
     x:Class="HardwareHub.App.Views.ShellPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:HardwareHub.App.Controls">
+    <Grid>
     <NavigationView x:Name="Nav" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" PaneDisplayMode="Left" IsPaneOpen="False"
                     OpenPaneLength="220" SelectionChanged="OnSelectionChanged">
+        <NavigationView.Resources>
+            <!-- Mục menu thấp hơn để cả menu và nút bàn phím ảo vừa màn hình, không phải cuộn -->
+            <x:Double x:Key="NavigationViewItemOnLeftMinHeight">34</x:Double>
+        </NavigationView.Resources>
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
             <NavigationViewItem Content="Hóa đơn" Tag="Invoices" Icon="List" />
             <NavigationViewItem Content="Báo giá" Tag="Quotations" Icon="Document" />
             <NavigationViewItem Content="Giao hàng" Tag="Deliveries" Icon="Send" />
             <NavigationViewItem Content="Trả hàng" Tag="Returns" Icon="Undo" />
+            <NavigationViewItem Content="Tra cứu giá" Tag="Lookup" Icon="Zoom" />
             <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
+            <NavigationViewItem Content="Khuyến mãi" Tag="Promotions" Icon="Tag" />
             <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
             <NavigationViewItem Content="Kiểm kho" Tag="StockCount" Icon="AllApps" />
             <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
@@ -23,8 +31,37 @@
             <NavigationViewItem Content="Cài đặt" Tag="Settings" Icon="Setting" />
         </NavigationView.MenuItems>
         <NavigationView.PaneFooter>
-            <TextBlock x:Name="UserText" Margin="16,8" Style="{StaticResource CaptionTextBlockStyle}" />
+            <StackPanel>
+                <!-- Nút mở bàn phím ảo (ẩn ở Bán hàng, Kết toán, Tra cứu giá vì đã có bàn phím số riêng) -->
+                <StackPanel x:Name="KeyboardButtons" Visibility="Collapsed" Spacing="4" Margin="4,0">
+                    <Button Width="40" Height="36" Padding="0" Click="OnShowNumericKeyboard" ToolTipService.ToolTip="Bàn phím số"
+                            AutomationProperties.Name="Bàn phím số" AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
+                        <TextBlock Text="123" FontSize="13" FontWeight="SemiBold" />
+                    </Button>
+                    <Button Width="40" Height="36" Padding="0" Click="OnShowTextKeyboard" ToolTipService.ToolTip="Bàn phím chữ và số"
+                            AutomationProperties.Name="Bàn phím chữ" AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
+                        <SymbolIcon Symbol="Keyboard" />
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="UserText" Margin="16,8" Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
         </NavigationView.PaneFooter>
         <Frame x:Name="ContentFrame" Padding="24" />
     </NavigationView>
+
+    <!-- Bàn phím ảo nổi lên trên giao diện, kéo thanh trên cùng để dời chỗ -->
+    <Border x:Name="KeyboardPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12"
+            Padding="10" CornerRadius="10" BorderThickness="1" BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}">
+        <Border.RenderTransform><TranslateTransform x:Name="KeyboardMove" /></Border.RenderTransform>
+        <StackPanel Spacing="6">
+            <Border x:Name="KeyboardHandle" Height="22" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    ManipulationMode="TranslateX,TranslateY" ManipulationDelta="OnKeyboardDrag">
+                <TextBlock Text="⋯ kéo để dời bàn phím ⋯" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Border>
+            <c:VirtualKeyboard x:Name="Keyboard" />
+        </StackPanel>
+    </Border>
+    </Grid>
 </Page>

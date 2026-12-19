@@ -23,7 +23,7 @@ public sealed partial class ReportsViewModel(IUseCases useCases, FileService fil
     [ObservableProperty] public partial DateTimeOffset To { get; set; } = new(DateTime.Today);
     [ObservableProperty] public partial string SalesSummary { get; set; } = "";
     [ObservableProperty] public partial string StockSearch { get; set; } = "";
-    [ObservableProperty] public partial bool OnlyLowStock { get; set; } = true;
+    [ObservableProperty] public partial bool OnlyLowStock { get; set; } // mặc định xem tồn của mọi mặt hàng
     [ObservableProperty] public partial string StockSummary { get; set; } = "";
     [ObservableProperty] public partial bool AgingSuppliers { get; set; }
     [ObservableProperty] public partial string AgingSummary { get; set; } = "";

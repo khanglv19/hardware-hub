@@ -113,7 +113,7 @@ public sealed partial class PosPage : Page
     }
 
     private void OnKeypadToggle(object sender, RoutedEventArgs e) =>
-        Keypad.Visibility = KeypadToggle.IsChecked == true && _camera is null ? Visibility.Visible : Visibility.Collapsed;
+        Keypad.Visibility = KeypadToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
     // ---------- Camera laptop thay máy quét ----------
 
@@ -125,8 +125,7 @@ public sealed partial class PosPage : Page
             _camera = new CameraBarcodeScanner();
             _camera.Detected += OnCameraDetected;
             CameraPreview.Source = await _camera.StartAsync();
-            // Camera chiếm chỗ bàn phím số khi đang quét.
-            Keypad.Visibility = Visibility.Collapsed;
+            // Camera hiện cạnh bàn phím số, bàn phím vẫn dùng được khi đang quét.
             CameraPanel.Visibility = Visibility.Visible;
             ViewModel.ErrorMessage = null;
         }

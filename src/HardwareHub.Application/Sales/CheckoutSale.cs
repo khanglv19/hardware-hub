@@ -163,7 +163,7 @@ internal sealed class SaleLineResolver(IProductRepository products, IPricingRead
             var unit = product.GetUnit(line.ProductUnitId);
 
             priceMap.TryGetValue(unit.Id, out var p);
-            var resolved = PriceResolver.Resolve(ToMoney(p?.CustomerPrice), ToMoney(p?.TierPrice), ToMoney(p?.RetailPrice));
+            var resolved = p?.Resolve()?.Price;
             ResolvedPrice price = line.UnitPriceOverride is { } manual
                 ? new(new Money(manual), PriceSource.Manual)
                 : resolved ?? throw new DomainException($"{product.Name} ({unit.Name}) chưa có giá bán. Hãy nhập giá.");

@@ -103,10 +103,24 @@ internal sealed class PricingReadService(HardwareHubDbContext db) : IPricingRead
             .Where(e => e.CustomerId == customer.Id || (e.CustomerId == null && (e.Tier == customer.Tier || e.Tier == PriceTier.Retail)))
             .ToListAsync(ct);
 
+        // Khuyến mãi đang chạy hôm nay cho các mặt hàng có đơn vị trong danh sách
+        var units = entries.Select(e => new { e.ProductUnitId, e.ProductId }).Distinct().ToList();
+        var productIds = units.Select(u => u.ProductId).Distinct().ToList();
+        var day = DateOnly.FromDateTime(at);
+        var promos = await db.Promotions.AsNoTracking()
+            .Where(p => p.IsActive && p.StartDate <= day && p.EndDate >= day && p.Items.Any(i => productIds.Contains(i.ProductId)))
+            .ToListAsync(ct);
+        var factors = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
+            .SelectMany(p => p.Units.Select(u => new { u.Id, u.Factor })).ToDictionaryAsync(x => x.Id, x => x.Factor, ct);
+
         return entries.GroupBy(e => e.ProductUnitId).ToDictionary(g => g.Key, g => new EffectivePrices(
             Latest(g.Where(e => e.CustomerId == customer.Id)),
             customer.Tier == PriceTier.Retail ? null : Latest(g.Where(e => e.CustomerId == null && e.Tier == customer.Tier)),
-            Latest(g.Where(e => e.CustomerId == null && e.Tier == PriceTier.Retail))));
+            Latest(g.Where(e => e.CustomerId == null && e.Tier == PriceTier.Retail)))
+        {
+            Factor = factors.GetValueOrDefault(g.Key, 1),
+            Promotions = promos.Where(p => p.Items.Any(i => i.ProductId == g.First().ProductId)).ToList(),
+        });
     }
 
     private static long? Latest(IEnumerable<PriceEntry> entries) => entries.MaxBy(e => e.EffectiveFrom)?.Price.Amount;

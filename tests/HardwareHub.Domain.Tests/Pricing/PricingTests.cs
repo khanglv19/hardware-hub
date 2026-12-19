@@ -50,4 +50,34 @@ public class PricingTests
     {
         PriceAdjustment.ByPercent(-5).Apply(new Money(12_345), 1).ShouldBe(new Money(11_700));
     }
+
+    [Fact]
+    public void Promotion_takes_lowest_price_and_keeps_lower_customer_price()
+    {
+        var day = new DateOnly(2026, 12, 20);
+        var percent = Promotion.Create("Giảm 10%", day, day.AddDays(5), PromotionKind.Percent, 10, [Guid.NewGuid()]);
+        var perKg = Promotion.Create("Giảm 500đ/kg", day, day, PromotionKind.AmountPerBaseUnit, 500, [Guid.NewGuid()]);
+
+        var retail = new ResolvedPrice(new Money(100_000), PriceSource.Retail);
+        var (price, promo) = PriceResolver.ApplyPromotions(retail, [percent, perKg], 25); // bao 25kg: 100.000 − 12.500
+        price.ShouldBe(new ResolvedPrice(new Money(87_500), PriceSource.Promotion));
+        promo.ShouldBe(perKg);
+
+        var customer = new ResolvedPrice(new Money(80_000), PriceSource.Customer);
+        PriceResolver.ApplyPromotions(customer, [percent], 25).Price.ShouldBe(new ResolvedPrice(new Money(72_000), PriceSource.Promotion));
+        // Giá không bao giờ âm
+        var huge = Promotion.Create("Giảm sâu", day, day, PromotionKind.AmountPerBaseUnit, 100_000, [Guid.NewGuid()]);
+        PriceResolver.ApplyPromotions(customer, [huge], 1).Price.Price.ShouldBe(Money.Zero);
+        perKg.IsRunningOn(day.AddDays(1)).ShouldBeFalse();
+        percent.IsRunningOn(day.AddDays(5)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Promotion_requires_products_and_valid_dates()
+    {
+        var day = new DateOnly(2026, 12, 20);
+        Should.Throw<DomainException>(() => Promotion.Create("KM", day, day.AddDays(-1), PromotionKind.Percent, 10, [Guid.NewGuid()]));
+        Should.Throw<DomainException>(() => Promotion.Create("KM", day, day, PromotionKind.Percent, 100, [Guid.NewGuid()]));
+        Should.Throw<DomainException>(() => Promotion.Create("KM", day, day, PromotionKind.Percent, 10, []));
+    }
 }

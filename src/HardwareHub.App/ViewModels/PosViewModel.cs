@@ -57,7 +57,13 @@ public sealed partial class CartLineViewModel : ObservableObject
         if (_prices.TryGetValue(SelectedUnit.Id, out var p))
         {
             UnitPrice = p.Price;
-            PriceSourceText = p.Source switch { PriceSource.Customer => "giá riêng", PriceSource.Tier => "giá nhóm", _ => "giá lẻ" };
+            PriceSourceText = p.Source switch
+            {
+                PriceSource.Customer => "giá riêng",
+                PriceSource.Tier => "giá nhóm",
+                PriceSource.Promotion => $"giá KM (gốc {Format.Money(p.RegularPrice)})",
+                _ => "giá lẻ",
+            };
         }
         else
         {

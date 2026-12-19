@@ -46,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<IRepository<Domain.Inventory.StockCount>, Repository<Domain.Inventory.StockCount>>();
         services.AddScoped<Application.Inventory.IStockCountReadService, StockCountReadService>();
         services.AddScoped<IRepository<PriceEntry>, Repository<PriceEntry>>();
+        services.AddScoped<IRepository<Promotion>, Repository<Promotion>>();
+        services.AddScoped<Application.Pricing.IPromotionReadService, PromotionReadService>();
         services.AddScoped<IRepository<Domain.Catalog.Category>, Repository<Domain.Catalog.Category>>();
         services.AddScoped<IRepository<Domain.Catalog.Brand>, Repository<Domain.Catalog.Brand>>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();

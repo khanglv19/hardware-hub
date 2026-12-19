@@ -65,6 +65,8 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<PosViewModel>();
                 services.AddTransient<CustomersViewModel>();
                 services.AddTransient<SuppliersViewModel>();
+                services.AddTransient<PromotionsViewModel>();
+                services.AddTransient<PriceLookupViewModel>();
                 services.AddSingleton<PurchasingViewModel>();
                 services.AddTransient<DebtsViewModel>();
                 services.AddTransient<InvoicesViewModel>();

@@ -32,6 +32,11 @@ Giai đoạn 2:
   Lưu xuất PDF khổ A6 (chưa có máy in); mở app là phóng to; menu trái thu gọn, bán hàng ghim Thanh toán ở đáy, Cài đặt 2 cột cho vừa màn hình
 - Bán hàng: giỏ ở trên, ô quét mã + bàn phím (00, OK) + nút chức năng ở dưới; THANH TOÁN mở màn hình thanh toán riêng (cần thu, đã trả,
   còn thiếu, tiền thối); trả kết hợp tiền mặt + chuyển khoản/ví; hoàn tất xuất hóa đơn PDF A5; kết toán lưu xong ở lại màn hình, phiếu PDF A5
+- Khuyến mãi: chương trình có ngày bắt đầu/kết thúc, giảm % hoặc số tiền mỗi đơn vị gốc, gán nhiều mặt hàng hoặc cả nhóm; giá bán tự giảm
+  trong thời gian chạy, trùng chương trình lấy giá thấp nhất, tắt sớm được. Tra cứu giá: quét/nhập mã xem giá bán, giá sau KM và tồn kho
+- Số hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày (20261220.0001); báo cáo tồn kho hiện số lượng tồn mọi mặt hàng
+- Bàn phím ảo nổi (số; chữ và số, kéo dời được) mở từ góc dưới menu trái ở mọi màn hình trừ Bán hàng, Kết toán, Tra cứu giá;
+  phím gửi như bàn phím thật nên bộ gõ tiếng Việt vẫn bỏ dấu. Bán hàng: bật camera vẫn giữ bàn phím số
 
 ## Còn lại (giai đoạn sau)
 

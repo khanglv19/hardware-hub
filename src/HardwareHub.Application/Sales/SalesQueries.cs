@@ -7,7 +7,7 @@ using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.Application.Sales;
 
-public sealed record SalePrice(long Price, PriceSource Source);
+public sealed record SalePrice(long Price, PriceSource Source, long RegularPrice = 0, string? PromotionName = null, DateOnly? PromotionEnds = null);
 
 /// <summary>Giá gợi ý cho từng đơn vị hàng theo khách đang chọn (giá riêng → giá nhóm → giá lẻ).</summary>
 public sealed record GetSalePricesQuery(Guid? CustomerId, IReadOnlyList<Guid> ProductUnitIds) : IQuery<IReadOnlyDictionary<Guid, SalePrice>>;
@@ -25,8 +25,7 @@ internal sealed class GetSalePricesHandler(ICustomerRepository customers, IPrici
         var result = new Dictionary<Guid, SalePrice>();
         foreach (var (unitId, p) in prices)
         {
-            var resolved = PriceResolver.Resolve(Of(p.CustomerPrice), Of(p.TierPrice), Of(p.RetailPrice));
-            if (resolved is { } r) result[unitId] = new SalePrice(r.Price.Amount, r.Source);
+            if (p.Resolve() is { } r) result[unitId] = new SalePrice(r.Price.Price.Amount, r.Price.Source, r.Regular, r.Promotion?.Name, r.Promotion?.EndDate);
         }
         return result;
     }
