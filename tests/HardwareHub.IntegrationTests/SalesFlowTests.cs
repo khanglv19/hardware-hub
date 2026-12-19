@@ -689,6 +689,18 @@ public sealed class SalesFlowTests : IAsyncLifetime
         plan.Lines.Single(l => l.InvoiceLineId == steelLine).Remaining.ShouldBe(5);
         (await Query(new SearchProductsQuery("THEP10"))).Single().AwaitingDelivery.ShouldBe(5);
 
+        // Trả hàng đơn giao: chỉ trả được phần khách đã nhận (95 thép), ống chưa giao thì chưa trả được
+        var returnable = await Query(new GetReturnableInvoiceQuery(sale.InvoiceId));
+        returnable.Lines.Single(l => l.InvoiceLineId == steelLine).ShouldSatisfyAllConditions(
+            l => l.Delivered.ShouldBe(95), l => l.Remaining.ShouldBe(95));
+        returnable.Lines.Single(l => l.InvoiceLineId == pipeLine).Remaining.ShouldBe(0);
+        (await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(sale.InvoiceId, null,
+            [new ReturnLineRequest(steelLine, 96, Restock: false)], null, 0, RefundMethod.Cash, null)))).Message.ShouldContain("đã giao 95");
+        await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(sale.InvoiceId, null,
+            [new ReturnLineRequest(pipeLine, 1, Restock: false)], null, 0, RefundMethod.Cash, null)));
+        await Send(new CreateSalesReturnCommand(sale.InvoiceId, null, [new ReturnLineRequest(steelLine, 2, Restock: false)], null, 0, RefundMethod.Cash, null));
+        (await Query(new GetReturnableInvoiceQuery(sale.InvoiceId))).Lines.Single(l => l.InvoiceLineId == steelLine).Remaining.ShouldBe(93);
+
         // Đợt 2 lập rồi hủy phiếu; đợt 3 giao nốt 50 ống + 5 thép
         var second = await Send(new PlanDeliveryCommand(sale.InvoiceId, [new DeliveryLineInput(pipeLine, 50)], new DeliveryDetails("Công trình 12 Lê Lợi")));
         await Send(new CancelDeliveryCommand(second.Id));

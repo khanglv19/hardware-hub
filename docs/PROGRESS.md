@@ -18,11 +18,13 @@ Giai đoạn 2:
 - Kiểm kho: chụp tồn, phiếu đếm, duyệt chênh lệch
 - Báo giá: lưu từ màn hình bán hàng, hiệu lực 3 ngày (thép) / 15 ngày, chuyển thành đơn giữ giá báo, sửa, hủy, PDF
 - Giao hàng: đơn "Giao hàng tận nơi" có phí giao, giao nhiều đợt, trừ kho khi xuất giao,
-  giao thiếu nhập lại kho, tiền thu hộ vào quỹ ca và trừ nợ hóa đơn, tìm hàng hiện "chờ giao", in phiếu giao A5
+  giao thiếu nhập lại kho, tiền thu hộ vào quỹ ca và trừ nợ hóa đơn, tìm hàng hiện "chờ giao", in phiếu giao A5;
+  trả hàng của đơn giao chỉ trả được phần khách đã thực nhận
+- Bảo mật và dữ liệu: mật khẩu Argon2id (tự nâng cấp mã PBKDF2 cũ), mã hàng 6 số theo đầu mã nhóm, nạp dữ liệu mẫu
+- Bán hàng: chọn tiền mặt, chuyển khoản, MoMo, ZaloPay; bàn phím mệnh giá và tiền thối; bố cục responsive
 
 ## Còn lại (giai đoạn sau)
 
-- Trả hàng của đơn giao: hiện kiểm theo số trên hóa đơn, chưa giới hạn theo số đã giao thực tế
 - Phiếu mượn/trả dụng cụ, giữ hàng cho báo giá, bù trừ công nợ, khách đặt cọc
 - Ảnh/chữ ký xác nhận giao hàng, nối cân điện tử, hóa đơn điện tử
 

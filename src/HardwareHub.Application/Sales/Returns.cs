@@ -13,8 +13,9 @@ namespace HardwareHub.Application.Sales;
 
 // ---------- Đọc ----------
 
+/// <param name="Delivered">Đơn giao hàng: số khách đã thực nhận; đơn bán tại quầy: null.</param>
 public sealed record ReturnableLineDto(Guid InvoiceLineId, Guid ProductId, string ProductName, string UnitName,
-    decimal Sold, decimal Returned, decimal Remaining, decimal RefundUnitPrice);
+    decimal Sold, decimal Returned, decimal Remaining, decimal RefundUnitPrice, decimal? Delivered = null);
 
 public sealed record ReturnableInvoiceDto(Guid InvoiceId, string Number, DateTime CompletedAt, Guid CustomerId, string CustomerName,
     bool IsWalkIn, long CustomerDebt, IReadOnlyList<ReturnableLineDto> Lines);
@@ -25,6 +26,8 @@ public sealed record ReturnListItem(Guid Id, string Number, DateTime ReturnedAt,
 public interface IReturnReadService
 {
     Task<IReadOnlyDictionary<Guid, Quantity>> GetReturnedByInvoiceLineAsync(Guid invoiceId, CancellationToken ct);
+    /// <summary>Số khách đã thực nhận theo từng dòng hóa đơn, cộng các phiếu giao đã xác nhận.</summary>
+    Task<IReadOnlyDictionary<Guid, Quantity>> GetDeliveredByInvoiceLineAsync(Guid invoiceId, CancellationToken ct);
     Task<ReturnableInvoiceDto?> GetReturnableAsync(Guid invoiceId, CancellationToken ct);
     Task<IReadOnlyList<ReturnListItem>> SearchAsync(DateTime from, DateTime to, CancellationToken ct);
 }
@@ -105,9 +108,10 @@ internal sealed class CreateSalesReturnHandler(
             var sameDay = invoice.CompletedAt?.Date == now.Date;
             if (!sameDay) await RequireApprovalAsync(cmd.Approval, "Hóa đơn của ngày trước, cần chủ cửa hàng duyệt trả hàng.", ct);
             var already = await reader.GetReturnedByInvoiceLineAsync(invoice.Id, ct);
+            var delivered = invoice.ForDelivery ? await reader.GetDeliveredByInvoiceLineAsync(invoice.Id, ct) : null;
             ret = SalesReturn.ForInvoice(number, invoice,
                 cmd.Lines.Select(l => new ReturnRequestLine(l.InvoiceLineId, l.Quantity, l.Restock)).ToList(),
-                already, new Money(cmd.Fee), cmd.Method, user.UserId, shift?.Id, now, cmd.Reason);
+                already, new Money(cmd.Fee), cmd.Method, user.UserId, shift?.Id, now, cmd.Reason, delivered);
         }
         else
         {

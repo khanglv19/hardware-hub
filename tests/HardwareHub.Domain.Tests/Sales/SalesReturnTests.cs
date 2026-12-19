@@ -49,6 +49,24 @@ public class SalesReturnTests
     }
 
     [Fact]
+    public void Delivery_order_returns_are_capped_by_quantity_actually_delivered()
+    {
+        var invoice = SalesInvoice.Start(Guid.NewGuid(), Guid.NewGuid(), Now);
+        var line = invoice.AddLine(new SaleLineItem(Guid.NewGuid(), Guid.NewGuid(), "Ống PVC 21", "cây", 1, 50, new Money(20_000), PriceSource.Retail));
+        invoice.SetDelivery(true, Money.Zero);
+        invoice.Complete("HD-2026-0002", [], new CreditCheck(true, new Money(10_000_000), Money.Zero, false), null, Now);
+        var delivered = new Dictionary<Guid, Quantity> { [line.Id] = 30 };
+
+        Should.Throw<DomainException>(() => SalesReturn.ForInvoice("TH-1", invoice, [new ReturnRequestLine(line.Id, 31, true)], Nothing,
+            Money.Zero, RefundMethod.Cash, Guid.NewGuid(), null, Now, null, delivered)).Message.ShouldContain("đã giao 30");
+        SalesReturn.ForInvoice("TH-2", invoice, [new ReturnRequestLine(line.Id, 30, true)], Nothing,
+            Money.Zero, RefundMethod.Cash, Guid.NewGuid(), null, Now, null, delivered).Lines.ShouldHaveSingleItem();
+        // Chưa giao gì thì không trả được
+        Should.Throw<DomainException>(() => SalesReturn.ForInvoice("TH-3", invoice, [new ReturnRequestLine(line.Id, 1, true)], Nothing,
+            Money.Zero, RefundMethod.Cash, Guid.NewGuid(), null, Now, null, Nothing));
+    }
+
+    [Fact]
     public void Fee_cannot_exceed_goods_and_cancelled_invoice_cannot_be_returned()
     {
         var (invoice, lineId) = CompletedInvoice();
