@@ -15,7 +15,33 @@ public abstract partial class ViewModelBase : ObservableObject
     [ObservableProperty] public partial string? InfoMessage { get; set; }
 
     /// <summary>Việc đang làm dở (chưa lưu/chưa hoàn tất) trên màn hình này; có thì không cho đăng xuất. null = không có.</summary>
-    public virtual string? UnfinishedWork => IsBusy ? "đang xử lý, chờ xong rồi đăng xuất" : null;
+    public virtual string? UnfinishedWork =>
+        IsBusy ? $"{ScreenName}: đang xử lý, chờ xong rồi đăng xuất"
+        : FormState is { } now && _cleanState is { } clean && now != clean ? $"{ScreenName}: đang nhập dở, chưa lưu"
+        : null;
+
+    /// <summary>Tên màn hình hiện trong thông báo việc dở.</summary>
+    protected virtual string ScreenName => "Màn hình đang mở";
+
+    // Ô nhập của màn hình: khác lúc mới mở / vừa nạp / vừa lưu nghĩa là đang sửa dở.
+    private string? _cleanState;
+
+    /// <summary>Gộp giá trị các ô nhập của màn hình; null = màn hình không có form.</summary>
+    protected virtual string? FormState => null;
+
+    /// <summary>Ghi nhận form hiện tại là "sạch" (vừa nạp, vừa lưu, vừa làm mới).</summary>
+    protected void MarkClean() => _cleanState = FormState;
+
+    /// <summary>Gọi khi màn hình vừa mở: lấy trạng thái form ban đầu làm mốc nếu chưa có.</summary>
+    public void EnsureBaseline() => _cleanState ??= FormState;
+
+    protected static string State(params object?[] values) => string.Join('\u001f', values.Select(v => v switch
+    {
+        null => "",
+        string s => s.Trim(),
+        System.Collections.IEnumerable e => string.Join(',', e.Cast<object?>()),
+        _ => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture),
+    }));
 
     protected static IDialogService Dialogs => App.Services.GetRequiredService<IDialogService>();
 

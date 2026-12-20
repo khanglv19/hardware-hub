@@ -65,8 +65,13 @@ public sealed partial class CustomersViewModel(IUseCases useCases) : ViewModelBa
         MaxDebtDays = value?.MaxDebtDays ?? 30;
         Note = value?.Note ?? "";
         IsActive = value?.IsActive ?? true;
+        NewProjectName = NewProjectAddress = "";
+        MarkClean();
         _ = LoadProjectsAsync();
     }
+
+    protected override string ScreenName => "Khách hàng";
+    protected override string? FormState => State(Code, Name, Phone, Address, Tier.Tier, CreditLimit, MaxDebtDays, Note, IsActive, NewProjectName, NewProjectAddress);
 
     private async Task LoadProjectsAsync()
     {
@@ -85,7 +90,7 @@ public sealed partial class CustomersViewModel(IUseCases useCases) : ViewModelBa
     });
 
     [RelayCommand]
-    private void New() => Selected = null;
+    private void New() { if (Selected is null) OnSelectedChanged(null); else Selected = null; }
 
     [RelayCommand]
     private Task SaveAsync() => RunAsync(async () =>
@@ -94,6 +99,7 @@ public sealed partial class CustomersViewModel(IUseCases useCases) : ViewModelBa
             (long)CreditLimit, MaxDebtDays > 0 ? (int)MaxDebtDays : null, NullIfEmpty(Note), IsActive));
         await SearchAsync();
         Selected = Items.FirstOrDefault(i => i.Id == id) ?? await useCases.QueryAsync(new GetCustomerQuery(id));
+        MarkClean();
         InfoMessage = "Đã lưu khách hàng.";
     });
 
@@ -103,6 +109,7 @@ public sealed partial class CustomersViewModel(IUseCases useCases) : ViewModelBa
         if (Selected is not { } c || string.IsNullOrWhiteSpace(NewProjectName)) return;
         await useCases.SendAsync(new AddCustomerProjectCommand(c.Id, NewProjectName, NewProjectAddress));
         NewProjectName = NewProjectAddress = "";
+        MarkClean();
         await LoadProjectsAsync();
     });
 }
@@ -130,7 +137,11 @@ public sealed partial class SuppliersViewModel(IUseCases useCases) : ViewModelBa
         Address = value?.Address ?? "";
         Note = value?.Note ?? "";
         IsActive = value?.IsActive ?? true;
+        MarkClean();
     }
+
+    protected override string ScreenName => "Nhà cung cấp";
+    protected override string? FormState => State(Code, Name, Phone, Address, Note, IsActive);
 
     [RelayCommand]
     private Task SearchAsync() => RunAsync(async () =>
@@ -143,7 +154,7 @@ public sealed partial class SuppliersViewModel(IUseCases useCases) : ViewModelBa
     });
 
     [RelayCommand]
-    private void New() => Selected = null;
+    private void New() { if (Selected is null) OnSelectedChanged(null); else Selected = null; }
 
     [RelayCommand]
     private Task SaveAsync() => RunAsync(async () =>
@@ -151,6 +162,7 @@ public sealed partial class SuppliersViewModel(IUseCases useCases) : ViewModelBa
         var id = await useCases.SendAsync(new SaveSupplierCommand(Selected?.Id, NullIfEmpty(Code), Name, NullIfEmpty(Phone), NullIfEmpty(Address), NullIfEmpty(Note), IsActive));
         await SearchAsync();
         Selected = Items.FirstOrDefault(i => i.Id == id);
+        MarkClean();
         InfoMessage = "Đã lưu nhà cung cấp.";
     });
 }

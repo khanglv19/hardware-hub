@@ -38,6 +38,10 @@ public sealed partial class DebtsViewModel(IUseCases useCases, PrintService prin
     [ObservableProperty] public partial string TotalText { get; set; } = "";
 
     public bool HasSelection => Selected is not null;
+
+    public override string? UnfinishedWork =>
+        Selected is not null && (Amount > 0 || !string.IsNullOrWhiteSpace(Note))
+            ? $"Công nợ: đang nhập khoản {(SupplierMode ? "trả nhà cung cấp" : "thu nợ")} chưa lưu" : base.UnfinishedWork;
     public bool IsCustomerMode => !SupplierMode;
     public string PayButtonText => SupplierMode ? "Trả tiền nhà cung cấp" : "Thu nợ";
     private PartyType Type => SupplierMode ? PartyType.Supplier : PartyType.Customer;

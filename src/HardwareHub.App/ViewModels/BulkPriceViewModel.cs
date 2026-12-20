@@ -39,6 +39,9 @@ public sealed partial class BulkPriceViewModel(IUseCases useCases) : ViewModelBa
         foreach (var b in brands) Brands.Add(b);
     });
 
+    public override string? UnfinishedWork =>
+        Preview.Count > 0 ? "Đổi giá hàng loạt: đã xem trước nhưng chưa áp dụng" : base.UnfinishedWork;
+
     [RelayCommand]
     private void ClearFilter() { Category = null; Brand = null; Text = ""; }
 

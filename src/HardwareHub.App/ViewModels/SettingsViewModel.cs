@@ -159,7 +159,15 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         if (_presetRole == Role.None) _presetRole = Role.Cashier;
         RoleOwner = roles.HasFlag(Role.Owner);
         ShowPermissions(u?.Permissions ?? RolePermissions.Of(Role.Cashier), RoleOwner);
+        MarkClean();
     }
+
+    protected override string ScreenName => "Cài đặt";
+    protected override string? FormState => State(
+        StoreName, StoreAddress, StorePhone, BankInfo, InvoiceFooter, AllowNegativeStock, RoundingUnit, DefaultDebtDays, CashFloat,
+        ReceiptPrinter, DocumentPrinter, DefaultA5, BackupFolder, BackupKeepDays, BackupIntervalHours,
+        Username, DisplayName, Password, UserActive, RoleOwner, AllPermissionItems.Where(i => i.IsChecked).Select(i => i.Permission),
+        CurrentPassword, NewPassword);
 
     [RelayCommand]
     private Task LoadAsync() => RunAsync(async () =>
@@ -210,6 +218,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         b.KeepDays = Math.Max(1, (int)BackupKeepDays);
         b.IntervalHours = Math.Max(1, (int)BackupIntervalHours);
         settings.Save();
+        MarkClean();
         InfoMessage = "Đã lưu cài đặt.";
         return Task.CompletedTask;
     });

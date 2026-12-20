@@ -46,7 +46,11 @@ public sealed partial class PromotionsViewModel(IUseCases useCases) : ViewModelB
         IsActive = value.IsActive;
         Products.Clear();
         foreach (var p in value.Products) Products.Add(p);
+        MarkClean();
     }
+
+    protected override string ScreenName => "Khuyến mãi";
+    protected override string? FormState => State(Name, StartDate?.Date, EndDate?.Date, KindIndex, Value, IsActive, Products.Select(p => p.ProductId));
 
     public async Task SuggestProductsAsync(string text)
     {
@@ -100,6 +104,7 @@ public sealed partial class PromotionsViewModel(IUseCases useCases) : ViewModelB
         IsActive = true;
         Products.Clear();
         ErrorMessage = InfoMessage = null;
+        MarkClean();
     }
 
     [RelayCommand]
@@ -114,6 +119,7 @@ public sealed partial class PromotionsViewModel(IUseCases useCases) : ViewModelB
         var name = Name;
         await LoadAsync();
         Selected = Promotions.FirstOrDefault(p => p.Id == id);
+        MarkClean();
         InfoMessage = $"Đã lưu chương trình {name}.";
     });
 }

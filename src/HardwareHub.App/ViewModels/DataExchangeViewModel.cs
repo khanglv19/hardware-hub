@@ -52,6 +52,9 @@ public sealed partial class DataExchangeViewModel(IUseCases useCases, ISpreadshe
     partial void OnKindChanged(ImportKindOption value) => Reset();
     partial void OnShowOnlyProblemsChanged(bool value) => _ = PreviewAsync();
 
+    public override string? UnfinishedWork =>
+        _rows.Count > 0 ? "Nhập/xuất Excel: đã chọn file nhưng chưa nhập" : base.UnfinishedWork;
+
     private void Reset()
     {
         _rows = [];

@@ -50,6 +50,9 @@ Giai đoạn 2:
   và đơn đang giữ. Nút xóa dòng trong giỏ không bị khuyết
 - Không cho đăng xuất khi còn việc dở: giỏ hàng có hàng, đang quét, đơn đang treo, đang ở màn thanh toán, phiếu nhập/trả hàng chưa lưu,
   hoặc màn hình đang xử lý; app liệt kê các việc dở cần hoàn tất hay hủy
+- Chặn đăng xuất ở mọi màn hình có nhập liệu: form đang sửa khác lúc mới mở/vừa lưu (hàng hóa, khuyến mãi, khách hàng, NCC, giao hàng,
+  cài đặt), đổi giá hàng loạt đã xem trước chưa áp dụng, công nợ đang nhập khoản thu/trả, kết toán đang đếm tiền, kiểm kho có số đếm
+  chưa lưu, nhập Excel đã chọn file chưa nhập
 
 ## Còn lại (giai đoạn sau)
 

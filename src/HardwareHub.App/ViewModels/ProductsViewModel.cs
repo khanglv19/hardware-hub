@@ -155,7 +155,13 @@ public sealed partial class ProductsViewModel(IUseCases useCases, UserSession se
         History.Clear();
         foreach (var h in await useCases.QueryAsync(new GetPriceHistoryQuery(id))) History.Add(h);
         IsEditorOpen = true;
+        MarkClean();
     }
+
+    protected override string ScreenName => "Hàng hóa";
+    protected override string? FormState => State(Code, Name, BaseUnit, Aliases, Specification, Category?.Id, Brand?.Id, MinStock, Location,
+        SoldByWeight, AllowCutting, IsDiscontinued, Barcodes, PriceReason, NewUnitName, NewUnitFactor,
+        Units.Select(u => State(u.Name, u.Factor, u.Retail, u.Worker, u.Contractor, u.Dealer)));
 
     [RelayCommand]
     private void New()
@@ -170,6 +176,7 @@ public sealed partial class ProductsViewModel(IUseCases useCases, UserSession se
         History.Clear();
         Units.Add(new UnitPriceRow { IsBase = true, Name = "", Factor = 1 });
         IsEditorOpen = true;
+        MarkClean();
     }
 
     partial void OnBaseUnitChanged(string value)

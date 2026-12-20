@@ -102,6 +102,9 @@ public sealed partial class StockCountViewModel(IUseCases useCases, PrintService
 
     private readonly List<CountLineViewModel> _all = [];
 
+    public override string? UnfinishedWork =>
+        _all.Any(l => l.IsDirty) ? "Kiểm kho: số đếm chưa lưu" : base.UnfinishedWork;
+
     /// <summary>Tạo lại các dòng từ phiếu (bỏ số đang gõ dở) — gọi sau khi mở hoặc tải lại phiếu.</summary>
     private void Rebuild()
     {

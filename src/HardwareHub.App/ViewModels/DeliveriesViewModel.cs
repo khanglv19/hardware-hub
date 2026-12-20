@@ -55,7 +55,17 @@ public sealed partial class DeliveriesViewModel(IUseCases useCases, PrintService
     async partial void OnSelectedNoteChanged(DeliveryListItem? value) => await RunAsync(() => LoadNoteAsync(value?.Id));
     async partial void OnStatusFilterChanged(DeliveryStatusOption? value) => await SearchAsync();
 
+    protected override string ScreenName => "Giao hàng";
+    protected override string? FormState => State(EditDriver, EditVehicle, EditAddress, Collected, ConfirmLines.Select(l => l.Quantity),
+        PlanAddress, PlanReceiver, PlanPhone, PlanDriver, PlanVehicle, PlanDate?.Date, PlanCod, PlanLines.Select(l => l.Quantity));
+
     private async Task LoadNoteAsync(Guid? id)
+    {
+        await LoadNoteCoreAsync(id);
+        MarkClean();
+    }
+
+    private async Task LoadNoteCoreAsync(Guid? id)
     {
         Note = id is { } x ? await useCases.QueryAsync(new GetDeliveryQuery(x)) : null;
         ConfirmLines.Clear();
@@ -167,6 +177,12 @@ public sealed partial class DeliveriesViewModel(IUseCases useCases, PrintService
     public Task OpenInvoiceAsync(Guid invoiceId) => RunAsync(() => LoadPlanAsync(invoiceId));
 
     private async Task LoadPlanAsync(Guid? invoiceId)
+    {
+        await LoadPlanCoreAsync(invoiceId);
+        MarkClean();
+    }
+
+    private async Task LoadPlanCoreAsync(Guid? invoiceId)
     {
         Plan = invoiceId is { } id ? await useCases.QueryAsync(new GetDeliverableInvoiceQuery(id)) : null;
         PlanLines.Clear();

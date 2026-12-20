@@ -88,6 +88,9 @@ public sealed partial class ShellPage : Page
     private async void OnSignOut(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         var dialogs = App.Services.GetRequiredService<IDialogService>();
+        // Rời ô đang gõ để giá trị vừa nhập được ghi vào màn hình trước khi kiểm tra việc dở
+        if (sender is Microsoft.UI.Xaml.Controls.Control button) button.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        await Task.Yield();
         // Còn việc dở ở màn hình nào (giỏ hàng, thanh toán, đơn treo, phiếu nhập/trả chưa lưu...) thì không cho đăng xuất
         var unfinished = UnfinishedWork().Distinct().ToList();
         if (unfinished.Count > 0)
@@ -109,12 +112,15 @@ public sealed partial class ShellPage : Page
     private IEnumerable<string> UnfinishedWork()
     {
         var current = ContentFrame.Content?.GetType().GetProperty("ViewModel")?.GetValue(ContentFrame.Content) as ViewModels.ViewModelBase;
+        if (ContentFrame.Content is ProductsPage { Bulk: { } bulk } && bulk.UnfinishedWork is { } bulkWork) yield return bulkWork;
         var kept = new ViewModels.ViewModelBase?[]
         {
             current,
             App.Services.GetRequiredService<ViewModels.PosViewModel>(),
             App.Services.GetRequiredService<ViewModels.PurchasingViewModel>(),
             App.Services.GetRequiredService<ViewModels.ReturnsViewModel>(),
+            App.Services.GetRequiredService<ViewModels.StockCountViewModel>(),
+            App.Services.GetRequiredService<ViewModels.DataExchangeViewModel>(),
         };
         foreach (var vm in kept)
             if (vm?.UnfinishedWork is { } work) yield return work;
@@ -125,6 +131,8 @@ public sealed partial class ShellPage : Page
 
     private void OnContentNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
+        // Mốc để biết người dùng đã sửa gì trên form của màn hình vừa mở
+        (e.Content?.GetType().GetProperty("ViewModel")?.GetValue(e.Content) as ViewModels.ViewModelBase)?.EnsureBaseline();
         var own = PagesWithOwnKeypad.Contains(e.SourcePageType);
         KeyboardButton.Visibility = own ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
         if (own) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;

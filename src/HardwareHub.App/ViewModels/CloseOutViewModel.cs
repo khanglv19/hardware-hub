@@ -73,6 +73,12 @@ public sealed partial class CloseOutViewModel : ViewModelBase
 
     public bool HasShift => Preview is not null;
 
+    public override string? UnfinishedWork =>
+        Rows.Any(r => r.Count > 0) ? "Kết toán: đang đếm tiền, chưa lưu hoặc hủy"
+        : IsFloatMode && FloatRows.Any(r => r.Count > 0) ? "Kết toán: đang đếm tiền dự phòng"
+        : !string.IsNullOrWhiteSpace(ExpenseAmount) || !string.IsNullOrWhiteSpace(ExpenseNote) ? "Kết toán: khoản chi đang nhập chưa ghi"
+        : base.UnfinishedWork;
+
     [ObservableProperty] public partial string ExpenseAmount { get; set; } = "";
     [ObservableProperty] public partial string ExpenseNote { get; set; } = "";
 
