@@ -106,6 +106,21 @@ public sealed partial class ShellPage : Page
         if (own) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
     }
 
+    private void OnCalculatorKey(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs e)
+    {
+        e.Handled = true;
+        OpenCalculator();
+    }
+
+    private void OnOpenCalculator(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => OpenCalculator();
+
+    /// <summary>Mở Máy tính của Windows để tính nhanh (đang mở thì Windows đưa cửa sổ lên trước).</summary>
+    private static void OpenCalculator()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("calc.exe") { UseShellExecute = true }); }
+        catch (Exception ex) { Serilog.Log.Warning(ex, "Không mở được Máy tính"); }
+    }
+
     private void OnShowKeyboard(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         if (KeyboardPanel.Visibility == Microsoft.UI.Xaml.Visibility.Visible) { KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed; return; }

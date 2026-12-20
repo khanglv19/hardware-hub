@@ -78,10 +78,11 @@
                 <Grid ColumnSpacing="20" Padding="0,8,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" /><ColumnDefinition Width="300" /><ColumnDefinition Width="460" /></Grid.ColumnDefinitions>
                     <Grid RowSpacing="8">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="Tài khoản quản trị (admin) có toàn quyền, tạo người dùng và chọn từng tính năng mỗi người được dùng. Người dùng chỉ thấy các màn hình được cho phép." />
-                        <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.Users}" SelectedItem="{x:Bind ViewModel.SelectedUser, Mode=TwoWay}">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="{x:Bind ViewModel.UserListTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Bấm một người để sửa. Admin có toàn quyền; người khác chỉ thấy các màn hình được tick bên phải." />
+                        <ListView Grid.Row="2" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="6" ItemsSource="{x:Bind ViewModel.Users}" SelectedItem="{x:Bind ViewModel.SelectedUser, Mode=TwoWay}">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:UserRow">
                                     <Grid ColumnSpacing="12" Padding="0,6">
@@ -101,7 +102,6 @@
                         <TextBox Header="Tên đăng nhập" Text="{x:Bind ViewModel.Username, Mode=TwoWay}" />
                         <TextBox Header="Tên hiển thị" Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay}" />
                         <PasswordBox Header="Mật khẩu (bỏ trống = giữ mật khẩu cũ)" Password="{x:Bind ViewModel.Password, Mode=TwoWay}" />
-                        <NumberBox Header="Được giảm giá tối đa (%) không cần admin duyệt" Value="{x:Bind ViewModel.MaxDiscount, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
                         <CheckBox IsChecked="{x:Bind ViewModel.RoleOwner, Mode=TwoWay}">
                             <TextBlock Text="Quản trị (admin): toàn quyền, tạo người dùng và cấp quyền" TextWrapping="Wrap" />
                         </CheckBox>
@@ -114,12 +114,14 @@
                     <Grid Grid.Column="2" RowSpacing="6">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <TextBlock Text="Tính năng được dùng" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="Tick nhanh theo mẫu:" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel Grid.Row="1" Spacing="4">
+                            <TextBlock Text="Tick nhanh theo mẫu:" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
                             <Button Content="Quản lý" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Manager" />
                             <Button Content="Thu ngân" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Cashier" />
                             <Button Content="Thủ kho" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Warehouse" />
                             <Button Content="Giao hàng" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Driver" />
+                            </StackPanel>
                         </StackPanel>
                         <Grid Grid.Row="2" ColumnSpacing="16">
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>

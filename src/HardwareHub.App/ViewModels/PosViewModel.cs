@@ -612,6 +612,15 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [RelayCommand]
     private void NewOrder() => ResetOrder();
 
+    /// <summary>Xóa hết mọi giá trị trên màn hình bán: hàng trong giỏ, khách, giảm giá, ô quét và thông báo.</summary>
+    [RelayCommand]
+    private void ClearAll()
+    {
+        ResetOrder();
+        ErrorMessage = null;
+        InfoMessage = null;
+    }
+
     [RelayCommand]
     private void HoldOrder()
     {

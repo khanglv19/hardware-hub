@@ -4,6 +4,10 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:HardwareHub.App.Controls">
+    <!-- F12 ở mọi màn hình: mở Máy tính của Windows để tính nhanh -->
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F12" Invoked="OnCalculatorKey" />
+    </Page.KeyboardAccelerators>
     <Grid>
     <NavigationView x:Name="Nav" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" PaneDisplayMode="Left" IsPaneOpen="False"
                     OpenPaneLength="220" SelectionChanged="OnSelectionChanged">
@@ -37,6 +41,11 @@
                         Click="OnShowKeyboard" ToolTipService.ToolTip="Bàn phím ảo (số, chữ)" AutomationProperties.Name="Bàn phím ảo"
                         AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
                     <StackPanel Orientation="Horizontal" Spacing="16"><SymbolIcon Symbol="Keyboard" /><TextBlock x:Name="KeyboardText" Text="Bàn phím ảo" /></StackPanel>
+                </Button>
+                <Button Height="36" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnOpenCalculator"
+                        ToolTipService.ToolTip="Máy tính để tính nhanh (F12)" AutomationProperties.Name="Máy tính"
+                        AllowFocusOnInteraction="False" IsTabStop="False" Background="Transparent" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="16"><FontIcon Glyph="&#xE8EF;" FontSize="16" /><TextBlock Text="Máy tính (F12)" /></StackPanel>
                 </Button>
                 <Button Height="36" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSignOut"
                         ToolTipService.ToolTip="Đăng xuất" AutomationProperties.Name="Đăng xuất" Background="Transparent" BorderThickness="0">

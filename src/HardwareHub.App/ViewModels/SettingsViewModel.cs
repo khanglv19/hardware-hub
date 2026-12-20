@@ -127,6 +127,8 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [ObservableProperty] public partial bool UserActive { get; set; } = true;
     [ObservableProperty] public partial bool RoleOwner { get; set; }
 
+    public string UserListTitle => $"Danh sách người dùng ({Users.Count})";
+
     public string UserFormTitle => SelectedUser is null ? "Thêm người dùng" : "Sửa: " + SelectedUser.User.DisplayName;
 
     // Nhật ký
@@ -167,7 +169,10 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         var keep = SelectedUser?.User.Id;
         Users.Clear();
         foreach (var u in await useCases.QueryAsync(new ListUsersQuery())) Users.Add(new UserRow(u));
+        OnPropertyChanged(nameof(UserListTitle));
         SelectedUser = Users.FirstOrDefault(u => u.User.Id == keep);
+        // Chưa chọn ai: khung bên phải là form thêm người mới, tick sẵn quyền thu ngân
+        if (SelectedUser is null) OnSelectedUserChanged(null);
     }
 
     private void LoadBackups()
@@ -221,7 +226,12 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     }
 
     [RelayCommand]
-    private void NewUser() => SelectedUser = null;
+    private void NewUser()
+    {
+        // Luôn xóa trắng form, kể cả khi đang ở form thêm mới (SelectedUser đã null thì không có sự kiện đổi)
+        if (SelectedUser is null) OnSelectedUserChanged(null); else SelectedUser = null;
+        ErrorMessage = null;
+    }
 
     [RelayCommand]
     private Task SaveUserAsync() => RunAsync(async () =>

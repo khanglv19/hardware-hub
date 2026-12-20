@@ -42,6 +42,9 @@ Giai đoạn 2:
   ở góc khung trên nên bật tắt camera/bàn phím không làm giao diện co giãn
 - Bán hàng gọn lại: bỏ ghi chú/giao hàng và báo giá khỏi màn bán, nút Thanh toán ngay dưới Tổng cộng, camera cạnh bàn phím số, giỏ hàng
   hiện đủ cột không kéo ngang. Camera đọc khung tới 1920px, nhận cả khung GPU, hiện "Đã đọc: mã"; tem thử có thêm mã QR (dễ đọc hơn)
+- Camera bán hàng nằm bên phải bàn phím số (dưới nút Thanh toán), nút Xóa hết (Ctrl+Delete), F12 hoặc nút Máy tính ở menu mở Máy tính Windows.
+  Người dùng và phân quyền: bỏ ô giảm giá tối đa, danh sách người dùng có tiêu đề và số lượng, form thêm mới tick sẵn quyền thu ngân,
+  nút mẫu Giao hàng không bị cắt
 
 ## Còn lại (giai đoạn sau)
 

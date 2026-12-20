@@ -211,4 +211,15 @@ public sealed partial class PosPage : Page
         e.Handled = true;
     }
     private void OnHold(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ViewModel.HoldOrderCommand.Execute(null); e.Handled = true; }
+    private void OnClearAllKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; OnClearAll(s, null!); }
+
+    /// <summary>Xóa hết mọi giá trị trên màn hình bán; giỏ còn hàng thì hỏi lại trước.</summary>
+    private async void OnClearAll(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Lines.Count > 0 && !await App.Services.GetRequiredService<IDialogService>()
+                .ConfirmAsync("Xóa hết", $"Xóa {ViewModel.Lines.Count} dòng hàng, khách, giảm giá và các ô đang nhập?", "Xóa hết"))
+            return;
+        ViewModel.ClearAllCommand.Execute(null);
+        ScanBox.Focus(FocusState.Programmatic);
+    }
 }
