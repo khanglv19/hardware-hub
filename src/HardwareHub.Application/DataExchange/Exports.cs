@@ -1,7 +1,6 @@
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Catalog;
-using HardwareHub.Application.Debts;
 using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Debts;
@@ -161,22 +160,5 @@ internal sealed class ExportHandler(
                     new ExportTable("Theo mặt hàng", "DOANH THU THEO MẶT HÀNG", sub, pCols, pRows, TotalRow: true)));
             }
         }
-    }
-}
-
-/// <summary>Sao kê công nợ một khách/NCC ra Excel.</summary>
-public sealed record ExportStatementQuery(PartyType PartyType, Guid PartyId, DateOnly From, DateOnly To) : IQuery<ExportFile>;
-
-internal sealed class ExportStatementHandler(ISpreadsheetService excel, IDebtReadService debts) : IQueryHandler<ExportStatementQuery, ExportFile>
-{
-    public async Task<ExportFile> HandleAsync(ExportStatementQuery q, CancellationToken ct)
-    {
-        var s = await debts.GetStatementAsync(q.PartyType, q.PartyId, q.From, q.To, ct);
-        var rows = new List<object?[]> { new object?[] { null, null, "Nợ đầu kỳ", null, null, s.OpeningBalance } };
-        rows.AddRange(s.Lines.Select(l => new object?[] { l.At, l.DocumentNumber, l.Description, l.Increase == 0 ? null : l.Increase, l.Decrease == 0 ? null : l.Decrease, l.Balance }));
-        rows.Add([null, null, "Nợ cuối kỳ", s.Lines.Sum(l => l.Increase), s.Lines.Sum(l => l.Decrease), s.ClosingBalance]);
-        return new($"doi-chieu-{s.PartyCode}-{q.To:yyyyMMdd}.xlsx", excel.Write(new ExportTable("Đối chiếu", $"ĐỐI CHIẾU CÔNG NỢ: {s.PartyName}",
-            $"Từ {q.From:dd/MM/yyyy} đến {q.To:dd/MM/yyyy}",
-            [new("Ngày", ExportFormat.Date), new("Chứng từ"), new("Diễn giải", Width: 36), new("Phát sinh", Money), new("Đã trả", Money), new("Còn nợ", Money)], rows)));
     }
 }

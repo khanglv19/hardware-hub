@@ -1,4 +1,3 @@
-using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;

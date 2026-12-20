@@ -1,5 +1,4 @@
 using System.Globalization;
-using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;

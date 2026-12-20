@@ -1,4 +1,3 @@
-using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
@@ -62,23 +61,7 @@ internal sealed class RecordExpenseHandler(IShiftRepository shifts, ICurrentUser
     }
 }
 
-public sealed record CloseShiftCommand(long CountedCash, string? VarianceNote, IReadOnlyList<CashCountLine>? Count = null)
-    : ICommand<ShiftSummary>, IRequirePermission
-{
-    public Permission RequiredPermission => Permission.ManageShift;
-}
-
 public sealed record ShiftSummary(Guid ShiftId, DateTime OpenedAt, long OpeningCash, long ExpectedCash, long BankTransfer, long? CountedCash, long? Variance, ShiftStatus Status);
-
-internal sealed class CloseShiftHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<CloseShiftCommand, ShiftSummary>
-{
-    public async Task<ShiftSummary> HandleAsync(CloseShiftCommand cmd, CancellationToken ct)
-    {
-        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Không có ca đang mở.");
-        shift.Close(new Money(cmd.CountedCash), cmd.VarianceNote, clock.Now, CashCounts.Format(cmd.Count));
-        return shift.ToSummary();
-    }
-}
 
 public sealed record GetCurrentShiftQuery : IQuery<ShiftSummary?>;
 

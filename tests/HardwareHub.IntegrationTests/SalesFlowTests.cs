@@ -480,7 +480,6 @@ public sealed class SalesFlowTests : IAsyncLifetime
             read.MissingColumns.ShouldBeEmpty();
             read.Rows.ShouldNotBeEmpty();
         }
-        (await Query(new ExportStatementQuery(HardwareHub.Domain.Debts.PartyType.Customer, worker, today, today))).Content.Length.ShouldBeGreaterThan(3000);
 
         // Thu ngân không xem được báo cáo lãi
         _user.SignIn(owner with { Roles = Role.Cashier });

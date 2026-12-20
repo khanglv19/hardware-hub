@@ -173,6 +173,4 @@ internal sealed class SaleLineResolver(IProductRepository products, IPricingRead
         }
         return result;
     }
-
-    private static Money? ToMoney(long? amount) => amount is { } a ? new Money(a) : null;
 }

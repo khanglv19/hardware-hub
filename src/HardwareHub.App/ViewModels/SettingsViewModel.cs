@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using HardwareHub.App.Helpers;
 using HardwareHub.App.Services;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;

@@ -70,7 +70,7 @@ public sealed class PurchaseReceipt : AggregateRoot
         FreightCost = Guard.NotNegative(freight, "Phí vận chuyển");
     }
 
-    public void Complete(string number, Money paidAmount, PaymentMethod? method, DateTime now)
+    public void Complete(string number, Money paidAmount, PaymentMethod? method)
     {
         EnsureDraft();
         if (_lines.Count == 0) throw new DomainException("Phiếu nhập chưa có hàng.");

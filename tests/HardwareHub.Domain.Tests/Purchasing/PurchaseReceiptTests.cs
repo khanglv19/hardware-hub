@@ -40,7 +40,7 @@ public class PurchaseReceiptTests
         var receipt = PurchaseReceipt.Start(Guid.NewGuid(), Guid.NewGuid(), Now);
         receipt.AddLine(Guid.NewGuid(), Guid.NewGuid(), "Ống PVC 21", "cây", 4, 100, new Money(30_000));
 
-        receipt.Complete("PN-2026-0001", new Money(1_000_000), PaymentMethod.Cash, Now);
+        receipt.Complete("PN-2026-0001", new Money(1_000_000), PaymentMethod.Cash);
 
         var e = receipt.DomainEvents.OfType<GoodsReceived>().Single();
         e.PayableAmount.ShouldBe(new Money(2_000_000));

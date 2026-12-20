@@ -5,7 +5,6 @@ using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
-using HardwareHub.Domain.Partners;
 using HardwareHub.Domain.Purchasing;
 
 namespace HardwareHub.Application.Purchasing;
@@ -60,7 +59,7 @@ internal sealed class ReceiveGoodsHandler(
         receipt.SetFreightCost(new Money(cmd.FreightCost));
 
         var number = await numbers.NextAsync(DocumentType.PurchaseReceipt, now, ct);
-        receipt.Complete(number, new Money(cmd.PaidAmount), cmd.PaymentMethod, now);
+        receipt.Complete(number, new Money(cmd.PaidAmount), cmd.PaymentMethod);
         receipts.Add(receipt);
 
         return new ReceiveGoodsResult(receipt.Id, number, receipt.Total.Amount, receipt.PayableAmount.Amount);

@@ -29,8 +29,6 @@ internal sealed class GetSalePricesHandler(ICustomerRepository customers, IPrici
         }
         return result;
     }
-
-    private static Money? Of(long? v) => v is { } a ? new Money(a) : null;
 }
 
 public sealed record CustomerCreditDto(bool CanBuyOnCredit, long CreditLimit, long CurrentDebt, long Remaining, bool HasOverdue, int? OldestDebtDays);
