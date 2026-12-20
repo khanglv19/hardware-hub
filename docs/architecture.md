@@ -92,7 +92,7 @@ ViewModel ──CheckoutSaleCommand──► Dispatcher
 | DbContext | Mỗi thao tác một DI scope → một DbContext ngắn hạn. |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |
 | Log | Serilog, file theo ngày tại `%LOCALAPPDATA%\HardwareHub\logs`; sau này thêm sink sang hệ thống log tập trung. |
-| In hóa đơn | K80 qua lệnh ESC/POS gửi thẳng máy in nhiệt; A5/báo giá xuất PDF (QuestPDF) rồi in. |
+| In hóa đơn | Hóa đơn A5/K80, phiếu kết toán, sao kê xuất PDF (QuestPDF) rồi in. |
 | Triển khai | WinUI 3 unpackaged + self-contained: chép thư mục là chạy. Yêu cầu Windows 10 1809+ hoặc Windows 11. |
 
 ## 6. Kiểm thử
@@ -100,10 +100,12 @@ ViewModel ──CheckoutSaleCommand──► Dispatcher
 - `HardwareHub.Domain.Tests`: quy đổi đơn vị, làm tròn, chọn giá, giá vốn bình quân, bán âm kho, FIFO công nợ, hạn mức nợ, chốt ca.
 - `HardwareHub.Architecture.Tests`: Domain không phụ thuộc lớp nào; Application không phụ thuộc EF Core/Infrastructure/UI;
   module Bán hàng không tham chiếu Kho/Công nợ/Quỹ; entity không có setter public.
-- Kế tiếp: integration test cho Application với SQL Server thật.
+- `HardwareHub.IntegrationTests`: chạy use case thật trên SQL Server.
+
+Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-lieu-du-an.docx](HardwareHub-tai-lieu-du-an.docx).
 
 ## 7. Lộ trình
 
 - **P1** (đang làm): hàng hóa, bảng giá, bán lẻ/bán nợ, in hóa đơn, nhập hàng, kho, khách/NCC, công nợ, ca, phân quyền, nhập Excel, sao lưu.
-- **P2**: báo giá, giao hàng nhiều đợt, kiểm kho, báo cáo lãi gộp/tuổi nợ.
+- **P2**: kiểm kho, trả hàng, khuyến mãi, báo cáo lãi gộp/tuổi nợ (đã xong; báo giá và giao hàng đã bỏ theo yêu cầu).
 - **P3**: Zalo, VietQR, hóa đơn điện tử, cân điện tử, gửi log tập trung.
