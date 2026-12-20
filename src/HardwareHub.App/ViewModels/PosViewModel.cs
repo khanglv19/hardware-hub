@@ -168,6 +168,13 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     public ObservableCollection<CustomerProjectDto> Projects { get; } = [];
     public ObservableCollection<HeldOrder> HeldOrders { get; } = [];
 
+    public override string? UnfinishedWork =>
+        IsPaying ? "Bán hàng: đang ở màn hình thanh toán"
+        : Lines.Count > 0 ? $"Bán hàng: giỏ hàng đang có {Lines.Count} dòng chưa thanh toán"
+        : Scanned is not null || !string.IsNullOrWhiteSpace(ScanText) ? "Bán hàng: đang quét hàng chưa đưa vào giỏ"
+        : HeldOrders.Count > 0 ? $"Bán hàng: đang treo {HeldOrders.Count} đơn"
+        : base.UnfinishedWork;
+
     [ObservableProperty] public partial string ProductSearchText { get; set; } = "";
 
     // ---------- Quét mã vạch / nhập mã 6 số ----------

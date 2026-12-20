@@ -63,6 +63,9 @@ public sealed partial class PurchasingViewModel(IUseCases useCases, PrintService
     public ObservableCollection<SupplierDto> Suppliers { get; } = [];
     public ObservableCollection<ProductSearchItem> ProductSuggestions { get; } = [];
     public ObservableCollection<PurchaseLineViewModel> Lines { get; } = [];
+
+    public override string? UnfinishedWork =>
+        Lines.Count > 0 ? $"Nhập hàng: phiếu nhập có {Lines.Count} dòng chưa lưu" : base.UnfinishedWork;
     public ObservableCollection<PurchaseListItem> History { get; } = [];
 
     [ObservableProperty] public partial SupplierDto? Supplier { get; set; }

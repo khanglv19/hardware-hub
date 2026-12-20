@@ -14,6 +14,9 @@ public abstract partial class ViewModelBase : ObservableObject
     [ObservableProperty] public partial string? ErrorMessage { get; set; }
     [ObservableProperty] public partial string? InfoMessage { get; set; }
 
+    /// <summary>Việc đang làm dở (chưa lưu/chưa hoàn tất) trên màn hình này; có thì không cho đăng xuất. null = không có.</summary>
+    public virtual string? UnfinishedWork => IsBusy ? "đang xử lý, chờ xong rồi đăng xuất" : null;
+
     protected static IDialogService Dialogs => App.Services.GetRequiredService<IDialogService>();
 
     protected Task RunAsync(Func<Task> action) => RunWithApprovalAsync(_ => action());

@@ -88,13 +88,36 @@ public sealed partial class ShellPage : Page
     private async void OnSignOut(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         var dialogs = App.Services.GetRequiredService<IDialogService>();
-        if (!await dialogs.ConfirmAsync("Đăng xuất", $"Đăng xuất tài khoản {_session.DisplayName}? Đơn đang bán dở chưa thanh toán sẽ không được lưu.", "Đăng xuất")) return;
+        // Còn việc dở ở màn hình nào (giỏ hàng, thanh toán, đơn treo, phiếu nhập/trả chưa lưu...) thì không cho đăng xuất
+        var unfinished = UnfinishedWork().Distinct().ToList();
+        if (unfinished.Count > 0)
+        {
+            await dialogs.ShowAsync("Chưa đăng xuất được",
+                "Hãy hoàn tất hoặc hủy các việc đang làm dở trước khi đăng xuất:\n• " + string.Join("\n• ", unfinished));
+            return;
+        }
+        if (!await dialogs.ConfirmAsync("Đăng xuất", $"Đăng xuất tài khoản {_session.DisplayName}?", "Đăng xuất")) return;
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         ContentFrame.Navigate(typeof(PlaceholderPage), ""); // rời màn hình hiện tại (tắt camera nếu đang bật)
         _session.SignOut();
         App.Services.GetRequiredService<ViewModels.PosViewModel>().ResetForSignOut();
         Current = null;
         ((MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!).ShowLogin();
+    }
+
+    /// <summary>Các việc dở: màn hình đang mở và các màn hình giữ trạng thái giữa các lần chuyển (bán hàng, nhập hàng, trả hàng).</summary>
+    private IEnumerable<string> UnfinishedWork()
+    {
+        var current = ContentFrame.Content?.GetType().GetProperty("ViewModel")?.GetValue(ContentFrame.Content) as ViewModels.ViewModelBase;
+        var kept = new ViewModels.ViewModelBase?[]
+        {
+            current,
+            App.Services.GetRequiredService<ViewModels.PosViewModel>(),
+            App.Services.GetRequiredService<ViewModels.PurchasingViewModel>(),
+            App.Services.GetRequiredService<ViewModels.ReturnsViewModel>(),
+        };
+        foreach (var vm in kept)
+            if (vm?.UnfinishedWork is { } work) yield return work;
     }
 
     // Bán hàng, kết toán, tra cứu giá đã có bàn phím số riêng: ẩn nút bàn phím ảo.

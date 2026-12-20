@@ -91,6 +91,9 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     public ObservableCollection<ReturnLineViewModel> Lines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> FreeLines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> SupplierLines { get; } = [];
+
+    public override string? UnfinishedWork =>
+        Lines.Any(l => l.Quantity > 0) || FreeLines.Count > 0 || SupplierLines.Count > 0 ? "Trả hàng: phiếu trả hàng chưa lưu" : base.UnfinishedWork;
     public ObservableCollection<ProductSearchItem> ProductSuggestions { get; } = [];
     public ObservableCollection<CustomerDto> Customers { get; } = [];
     public ObservableCollection<SupplierDto> Suppliers { get; } = [];

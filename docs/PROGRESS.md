@@ -48,6 +48,8 @@ Giai đoạn 2:
 - Quyền mới cho các tab Cài đặt: Cài đặt cửa hàng/máy in, Sao lưu, Nhật ký thao tác (cùng Người dùng và phân quyền) do admin tick cấp;
   người không được cấp chỉ thấy tab Đổi mật khẩu. Người không phải admin không tạo/sửa được tài khoản admin. Đăng xuất bỏ đơn đang bán dở
   và đơn đang giữ. Nút xóa dòng trong giỏ không bị khuyết
+- Không cho đăng xuất khi còn việc dở: giỏ hàng có hàng, đang quét, đơn đang treo, đang ở màn thanh toán, phiếu nhập/trả hàng chưa lưu,
+  hoặc màn hình đang xử lý; app liệt kê các việc dở cần hoàn tất hay hủy
 
 ## Còn lại (giai đoạn sau)
 
