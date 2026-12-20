@@ -72,7 +72,7 @@ internal sealed class SearchAuditHandler(IAuditReadService reader, ICurrentUser 
 {
     public Task<IReadOnlyList<AuditEntryDto>> HandleAsync(SearchAuditQuery q, CancellationToken ct)
     {
-        if (!user.Can(Domain.Identity.Permission.ManageUsers)) throw new Abstractions.ForbiddenException("Chỉ chủ cửa hàng xem được nhật ký thao tác.");
+        if (!user.Can(Domain.Identity.Permission.ViewAuditLog)) throw new Abstractions.ForbiddenException("Chưa được admin cấp quyền xem nhật ký thao tác.");
         return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Text, 1000, ct);
     }
 }

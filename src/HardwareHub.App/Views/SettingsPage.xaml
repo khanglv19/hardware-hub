@@ -12,8 +12,8 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
         <InfoBar Grid.Row="1" Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
-        <Pivot Grid.Row="2">
-            <PivotItem Header="Cửa hàng và máy in">
+        <Pivot x:Name="Tabs" Grid.Row="2">
+            <PivotItem x:Name="StoreTab" Header="Cửa hàng và máy in">
                 <!-- Hai cột để hiện hết trên một màn hình, không phải cuộn -->
                 <Grid ColumnSpacing="32" Padding="0,8,16,8" MaxWidth="1300" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -51,7 +51,7 @@
                 </Grid>
             </PivotItem>
 
-            <PivotItem Header="Sao lưu">
+            <PivotItem x:Name="BackupTab" Header="Sao lưu">
                 <StackPanel Spacing="8" Padding="0,8,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Sao lưu ngay" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.BackupNowCommand}" />
@@ -74,7 +74,7 @@
                 </StackPanel>
             </PivotItem>
 
-            <PivotItem Header="Người dùng và phân quyền">
+            <PivotItem x:Name="UsersTab" Header="Người dùng và phân quyền">
                 <Grid ColumnSpacing="20" Padding="0,8,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" /><ColumnDefinition Width="300" /><ColumnDefinition Width="460" /></Grid.ColumnDefinitions>
                     <Grid RowSpacing="8">
@@ -123,7 +123,8 @@
                             <Button Content="Giao hàng" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Driver" />
                             </StackPanel>
                         </StackPanel>
-                        <Grid Grid.Row="2" ColumnSpacing="16">
+                        <ScrollViewer Grid.Row="2" Padding="0,0,12,0">
+                        <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                             <ItemsControl ItemsSource="{x:Bind ViewModel.PermissionGroupsLeft}">
                                 <ItemsControl.ItemTemplate>
@@ -162,11 +163,12 @@
                             </ItemsControl>
                             </Grid>
                         </Grid>
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </PivotItem>
 
-            <PivotItem Header="Nhật ký thao tác">
+            <PivotItem x:Name="AuditTab" Header="Nhật ký thao tác">
                 <Grid RowSpacing="8" Padding="0,8,0,0">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="8">

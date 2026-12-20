@@ -613,6 +613,14 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     private void NewOrder() => ResetOrder();
 
     /// <summary>Xóa hết mọi giá trị trên màn hình bán: hàng trong giỏ, khách, giảm giá, ô quét và thông báo.</summary>
+    /// <summary>Đăng xuất: bỏ đơn đang bán dở và các đơn đang giữ để người sau không thấy.</summary>
+    public void ResetForSignOut()
+    {
+        ClearAll();
+        HeldOrders.Clear();
+        LastResult = null;
+    }
+
     [RelayCommand]
     private void ClearAll()
     {

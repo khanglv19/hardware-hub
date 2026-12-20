@@ -57,6 +57,13 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
     public async Task<Guid> HandleAsync(SaveUserCommand cmd, CancellationToken ct)
     {
         var existing = await users.FindByUsernameAsync(cmd.Username.Trim().ToLowerInvariant(), ct);
+        // Người được cấp quyền quản lý người dùng nhưng không phải admin thì không tạo/sửa tài khoản admin
+        if (!current.Roles.HasFlag(Role.Owner))
+        {
+            if (cmd.Roles.HasFlag(Role.Owner)) throw new DomainException("Chỉ admin được tạo hoặc cấp quyền admin.");
+            if (cmd.Id is { } editId && (await users.FindAsync(editId, ct))?.Roles.HasFlag(Role.Owner) == true)
+                throw new DomainException("Chỉ admin được sửa tài khoản admin.");
+        }
         if (cmd.Id is null)
         {
             if (existing is not null) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");

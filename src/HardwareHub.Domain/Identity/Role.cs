@@ -39,6 +39,9 @@ public enum Permission
     ProcessReturns,
     ManageCustomers,
     ManageSuppliers,
+    ManageSettings,  // Cài đặt cửa hàng, máy in
+    ManageBackup,    // Sao lưu dữ liệu
+    ViewAuditLog,    // Xem nhật ký thao tác
 }
 
 /// <summary>Bảng phân quyền theo vai trò, đúng như mục "Vai trò người dùng và phân quyền" trong tài liệu nghiệp vụ.</summary>

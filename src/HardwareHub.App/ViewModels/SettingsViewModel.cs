@@ -45,7 +45,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
 
     public ObservableCollection<UserRow> Users { get; } = [];
 
-    /// <summary>Các tính năng theo nhóm; quản lý người dùng chỉ dành cho admin nên không có ở đây.</summary>
+    /// <summary>Các tính năng theo nhóm; admin tick để cấp cho từng người (kể cả các tab Cài đặt).</summary>
     public PermissionGroup[] PermissionGroupsLeft { get; } =
     new PermissionGroup[]
     {
@@ -54,6 +54,8 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
             P(Permission.ManageDeliveries, "Giao hàng"), P(Permission.ManageShift, "Kết toán")]),
         new("Hàng hóa và kho", [P(Permission.ManageProducts, "Hàng hóa (thêm, sửa)"), P(Permission.ChangePrices, "Sửa giá bán, khuyến mãi"),
             P(Permission.ReceiveGoods, "Nhập hàng"), P(Permission.AdjustStock, "Kiểm kho"), P(Permission.ApproveStockCount, "Duyệt phiếu kiểm kho")]),
+        new("Hệ thống (Cài đặt)", [P(Permission.ManageSettings, "Cài đặt cửa hàng, máy in"), P(Permission.ManageBackup, "Sao lưu dữ liệu"),
+            P(Permission.ManageUsers, "Người dùng và phân quyền"), P(Permission.ViewAuditLog, "Nhật ký thao tác")]),
     };
 
     public PermissionGroup[] PermissionGroupsRight { get; } =
@@ -94,7 +96,11 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     public ObservableCollection<BackupInfo> Backups { get; } = [];
     public string[] Printers { get; } = ["(máy in mặc định)", .. PrintService.InstalledPrinters()];
 
-    public bool IsOwner => session.Can(Permission.ManageUsers);
+    // Mỗi tab Cài đặt chỉ hiện khi admin đã cấp quyền; ai cũng đổi được mật khẩu của mình
+    public bool IsOwner => session.Can(Permission.ManageSettings);
+    public bool CanBackup => session.Can(Permission.ManageBackup);
+    public bool CanManageUsers => session.Can(Permission.ManageUsers);
+    public bool CanViewAudit => session.Can(Permission.ViewAuditLog);
 
     // Cửa hàng
     [ObservableProperty] public partial string StoreName { get; set; } = settings.Store.Name;
@@ -158,10 +164,9 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task LoadAsync() => RunAsync(async () =>
     {
-        LoadBackups();
-        if (!IsOwner) return;
-        await LoadUsersAsync();
-        await SearchAuditAsync();
+        if (CanBackup) LoadBackups();
+        if (CanManageUsers) await LoadUsersAsync();
+        if (CanViewAudit) await SearchAuditAsync();
     });
 
     private async Task LoadUsersAsync()
@@ -185,7 +190,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task SaveStoreAsync() => RunAsync(() =>
     {
-        if (!IsOwner) { ErrorMessage = "Chỉ tài khoản quản trị (admin) được sửa cài đặt."; return Task.CompletedTask; }
+        if (!IsOwner) { ErrorMessage = "Chưa được admin cấp quyền sửa cài đặt."; return Task.CompletedTask; }
         var s = settings.Store;
         s.Name = string.IsNullOrWhiteSpace(StoreName) ? "Cửa hàng" : StoreName.Trim();
         s.Address = Empty(StoreAddress);
@@ -212,6 +217,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task BackupNowAsync() => RunAsync(async () =>
     {
+        if (!CanBackup) { ErrorMessage = "Chưa được admin cấp quyền sao lưu."; return; }
         await using var scope = scopes.CreateAsyncScope();
         var info = await scope.ServiceProvider.GetRequiredService<IBackupService>().BackupAsync(default);
         LoadBackups();

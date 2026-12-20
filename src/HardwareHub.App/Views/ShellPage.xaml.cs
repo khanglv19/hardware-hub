@@ -92,6 +92,7 @@ public sealed partial class ShellPage : Page
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         ContentFrame.Navigate(typeof(PlaceholderPage), ""); // rời màn hình hiện tại (tắt camera nếu đang bật)
         _session.SignOut();
+        App.Services.GetRequiredService<ViewModels.PosViewModel>().ResetForSignOut();
         Current = null;
         ((MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!).ShowLogin();
     }
