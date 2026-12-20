@@ -18,8 +18,6 @@ internal sealed class DocumentNumberGenerator(HardwareHubDbContext db) : IDocume
         [DocumentType.SupplierPayment] = "PC",
         [DocumentType.SalesReturn] = "TH",
         [DocumentType.StockAdjustment] = "DC",
-        [DocumentType.Quotation] = "BG",
-        [DocumentType.Delivery] = "GH",
         [DocumentType.StockCount] = "KK",
         [DocumentType.PurchaseReturn] = "TN",
     };

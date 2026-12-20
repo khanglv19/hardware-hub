@@ -45,7 +45,6 @@ public sealed partial class PriceLookupViewModel(IUseCases useCases) : ViewModel
                 promo ? $"{sp.PromotionName} (đến hết {sp.PromotionEnds:dd/MM/yyyy})" : "không có khuyến mãi", promo));
         }
         Product = p;
-        StockText = $"Tồn kho: {Format.Quantity(p.OnHand)} {p.BaseUnit}" +
-                    (p.AwaitingDelivery > 0 ? $" (chờ giao {Format.Quantity(p.AwaitingDelivery)}, còn bán được {Format.Quantity(p.Available)})" : "");
+        StockText = $"Tồn kho: {Format.Quantity(p.OnHand)} {p.BaseUnit}";
     });
 }

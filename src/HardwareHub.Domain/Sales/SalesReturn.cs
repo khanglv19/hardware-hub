@@ -41,15 +41,11 @@ public sealed class SalesReturn : AggregateRoot
 
     /// <summary>
     /// Trả theo hóa đơn gốc. <paramref name="alreadyReturned"/>: số đã trả trước đó theo từng dòng hóa đơn.
-    /// <paramref name="delivered"/>: với đơn giao hàng, số khách đã thực nhận theo từng dòng (phiếu giao đã xác nhận);
-    /// hàng chưa giao chưa ra khỏi kho nên không nhận trả.
     /// </summary>
     public static SalesReturn ForInvoice(string number, SalesInvoice invoice, IReadOnlyList<ReturnRequestLine> lines,
         IReadOnlyDictionary<Guid, Quantity> alreadyReturned, Money fee, RefundMethod method, Guid createdBy, Guid? shiftId,
-        DateTime at, string? reason, IReadOnlyDictionary<Guid, Quantity>? delivered = null)
+        DateTime at, string? reason)
     {
-        if (invoice.ForDelivery && delivered is null)
-            throw new InvalidOperationException("Đơn giao hàng cần số đã giao thực tế để kiểm tra trả hàng.");
         if (invoice.Status != SalesInvoiceStatus.Completed) throw new DomainException("Chỉ nhận trả hàng của hóa đơn đã hoàn tất.");
         // Giảm giá cả đơn và bớt lẻ chia đều theo tỷ lệ tiền hàng
         var orderFactor = invoice.Subtotal.IsZero ? 0m : (decimal)invoice.Total.Amount / invoice.Subtotal.Amount;
@@ -64,12 +60,9 @@ public sealed class SalesReturn : AggregateRoot
             // Cùng một dòng có thể tách làm hai (phần nhập lại kho, phần hỏng) nên cộng dồn trong phiếu này
             var returned = alreadyReturned.GetValueOrDefault(line.Id) + inThisReturn.GetValueOrDefault(line.Id);
             inThisReturn[line.Id] = inThisReturn.GetValueOrDefault(line.Id) + req.Quantity;
-            var received = invoice.ForDelivery ? delivered!.GetValueOrDefault(line.Id) : line.Quantity;
-            var remaining = received - returned;
+            var remaining = line.Quantity - returned;
             if (req.Quantity > remaining)
-                throw new DomainException(invoice.ForDelivery
-                    ? $"{line.ProductName}: chỉ còn trả được {Max0(remaining)} {line.UnitName} (đã mua {line.Quantity}, đã giao {received}, đã trả {returned})."
-                    : $"{line.ProductName}: chỉ còn trả được {Max0(remaining)} {line.UnitName} (đã mua {line.Quantity}, đã trả {returned}).");
+                throw new DomainException($"{line.ProductName}: chỉ còn trả được {Max0(remaining)} {line.UnitName} (đã mua {line.Quantity}, đã trả {returned}).");
             var unitPrice = line.Quantity.IsZero ? 0m : line.Amount.Amount * orderFactor / line.Quantity.Value;
             ret._lines.Add(SalesReturnLine.Create(line.Id, line.ProductId, line.ProductUnitId, line.ProductName, line.UnitName,
                 line.ConversionFactor, req.Quantity, unitPrice, req.Restock));

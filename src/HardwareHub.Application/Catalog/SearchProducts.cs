@@ -12,12 +12,7 @@ public sealed record ProductSearchItem(
     string BaseUnit,
     decimal OnHand,
     bool IsDiscontinued,
-    IReadOnlyList<ProductUnitDto> Units,
-    decimal AwaitingDelivery = 0)
-{
-    /// <summary>Tồn còn bán được: tồn kho trừ hàng đã bán chờ giao.</summary>
-    public decimal Available => OnHand - AwaitingDelivery;
-}
+    IReadOnlyList<ProductUnitDto> Units);
 
 /// <summary>Tìm hàng theo một phần mã/tên/tên gọi tắt, không dấu ("ong 21 binh minh"), hoặc đúng mã vạch.</summary>
 public sealed record SearchProductsQuery(string Text, int Take = 30, bool IncludeDiscontinued = false)

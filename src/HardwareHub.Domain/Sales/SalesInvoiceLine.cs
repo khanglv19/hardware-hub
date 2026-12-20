@@ -18,7 +18,6 @@ public sealed class SalesInvoiceLine : Entity
     public Money UnitPrice { get; private set; }
     public PriceSource PriceSource { get; private set; }
     public Money Discount { get; private set; }
-    public string? Note { get; private set; }
 
     public Quantity BaseQuantity => Quantity * ConversionFactor;
     public Money GrossAmount => Money.FromDecimal(Quantity.Value * UnitPrice.Amount);
@@ -37,7 +36,6 @@ public sealed class SalesInvoiceLine : Entity
         UnitPrice = Guard.NotNegative(item.UnitPrice, "Đơn giá"),
         PriceSource = item.PriceSource,
         Discount = Money.Zero,
-        Note = item.Note,
     };
 
     internal void ChangeQuantity(Quantity quantity)
@@ -74,5 +72,4 @@ public sealed record SaleLineItem(
     decimal ConversionFactor,
     Quantity Quantity,
     Money UnitPrice,
-    PriceSource PriceSource,
-    string? Note = null);
+    PriceSource PriceSource);

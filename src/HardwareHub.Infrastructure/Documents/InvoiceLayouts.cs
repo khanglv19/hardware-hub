@@ -35,7 +35,6 @@ internal sealed partial class DocumentRenderer
             Row(col, "Tiền hàng", M(inv.Subtotal));
             if (inv.LineDiscounts + inv.OrderDiscount > 0) Row(col, "Giảm giá", "-" + M(inv.LineDiscounts + inv.OrderDiscount));
             if (inv.RoundingDiscount > 0) Row(col, "Bớt lẻ", "-" + M(inv.RoundingDiscount));
-            if (inv.ShippingFee > 0) Row(col, "Phí giao hàng", M(inv.ShippingFee));
             Row(col, "TỔNG CỘNG", M(inv.Total), bold: true);
             foreach (var p in inv.Payments)
                 Row(col, p.Method.DisplayName(), M(p.Amount));
@@ -48,7 +47,6 @@ internal sealed partial class DocumentRenderer
                 Row(col, "Tổng nợ", M(inv.TotalDebtAfter), bold: true);
             }
 
-            if (!string.IsNullOrWhiteSpace(inv.Note)) col.Item().PaddingTop(4).Text("Ghi chú: " + inv.Note).Italic();
             if (!string.IsNullOrWhiteSpace(_store.BankInfo)) col.Item().PaddingTop(4).Text("Chuyển khoản: " + _store.BankInfo);
 
             if (!inv.IsWalkIn && inv.Debt > 0)

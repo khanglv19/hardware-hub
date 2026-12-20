@@ -24,10 +24,6 @@ public sealed class SalesInvoice : AggregateRoot
     public Money OrderDiscount { get; private set; }
     /// <summary>Phần "bớt lẻ" khi làm tròn tổng, ghi nhận như giảm giá.</summary>
     public Money RoundingDiscount { get; private set; }
-    public string? Note { get; private set; }
-    /// <summary>Đơn giao tận nơi: không trừ kho khi chốt, trừ khi phiếu giao xuất kho.</summary>
-    public bool ForDelivery { get; private set; }
-    public Money ShippingFee { get; private set; }
     public DateTime? CancelledAt { get; private set; }
     public Guid? CancelledBy { get; private set; }
     public string? CancelReason { get; private set; }
@@ -36,7 +32,7 @@ public sealed class SalesInvoice : AggregateRoot
     public IReadOnlyList<SalesPayment> Payments => _payments;
 
     public Money Subtotal => _lines.Aggregate(Money.Zero, (sum, l) => sum + l.Amount);
-    public Money Total => Subtotal - OrderDiscount - RoundingDiscount + ShippingFee;
+    public Money Total => Subtotal - OrderDiscount - RoundingDiscount;
     public Money PaidAmount => _payments.Aggregate(Money.Zero, (sum, p) => sum + p.Amount);
     public Money DebtAmount => Money.Max(Money.Zero, Total - PaidAmount);
 
@@ -50,16 +46,7 @@ public sealed class SalesInvoice : AggregateRoot
         Status = SalesInvoiceStatus.Draft,
         OrderDiscount = Money.Zero,
         RoundingDiscount = Money.Zero,
-        ShippingFee = Money.Zero,
     };
-
-    /// <summary>Chọn "Giao hàng": phí giao cộng vào tổng đơn (0 = miễn phí).</summary>
-    public void SetDelivery(bool forDelivery, Money fee)
-    {
-        EnsureEditable();
-        ForDelivery = forDelivery;
-        ShippingFee = forDelivery ? Guard.NotNegative(fee, "Phí giao hàng") : Money.Zero;
-    }
 
     public void ChangeCustomer(Guid customerId, Guid? projectId = null, string? receiverName = null)
     {
@@ -103,7 +90,7 @@ public sealed class SalesInvoice : AggregateRoot
     {
         var gross = _lines.Aggregate(Money.Zero, (s, l) => s + l.GrossAmount);
         if (gross.IsZero) return 0;
-        var discount = gross - (Total - ShippingFee);
+        var discount = gross - Total;
         return discount.Amount * 100m / gross.Amount;
     }
 
@@ -114,8 +101,6 @@ public sealed class SalesInvoice : AggregateRoot
         var beforeRounding = Subtotal - OrderDiscount;
         RoundingDiscount = beforeRounding - beforeRounding.RoundDownTo(unit);
     }
-
-    public void SetNote(string? note) { EnsureEditable(); Note = note?.Trim(); }
 
     public void Hold()
     {
@@ -152,7 +137,7 @@ public sealed class SalesInvoice : AggregateRoot
         Raise(new SaleCompleted(
             Id, Number, CustomerId, CustomerProjectId, ShiftId, now, Total, DebtAmount,
             _payments.Select(p => new PaymentInput(p.Method, p.Amount)).ToList(),
-            _lines.Select(l => new SoldItem(l.ProductId, l.BaseQuantity)).ToList(), ForDelivery));
+            _lines.Select(l => new SoldItem(l.ProductId, l.BaseQuantity)).ToList()));
     }
 
     /// <summary>Hủy hóa đơn đã chốt: hoàn kho, hoàn công nợ, ghi lý do. Cần quyền chủ cửa hàng sau khi chốt ca.</summary>
@@ -196,8 +181,7 @@ public sealed record SaleCompleted(
     Money Total,
     Money DebtAmount,
     IReadOnlyList<PaymentInput> Payments,
-    IReadOnlyList<SoldItem> Items,
-    bool ForDelivery = false) : IDomainEvent;
+    IReadOnlyList<SoldItem> Items) : IDomainEvent;
 
 public sealed record SaleCancelled(
     Guid InvoiceId,

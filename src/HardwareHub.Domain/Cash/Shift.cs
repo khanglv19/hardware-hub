@@ -19,7 +19,6 @@ public enum CashCategory
 {
     Sale = 1,
     DebtCollection = 2,
-    DeliveryCollection = 3,
     SupplierPayment = 4,
     Expense = 5,     // Chi vặt: xăng, ăn uống, bốc vác thuê
     SaleRefund = 6,

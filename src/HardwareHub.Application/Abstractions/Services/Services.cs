@@ -10,8 +10,6 @@ public enum DocumentType
     SupplierPayment, // PC (phiếu chi)
     SalesReturn,     // TH
     StockAdjustment, // DC
-    Quotation,       // BG
-    Delivery,        // GH
     StockCount,      // KK
     PurchaseReturn,  // TN (trả NCC)
 }

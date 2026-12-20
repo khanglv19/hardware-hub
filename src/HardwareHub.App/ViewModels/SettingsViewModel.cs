@@ -39,7 +39,6 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         new(Role.Manager, "Quản lý", "Nhập hàng, sửa giá, kiểm kho, thu nợ, xem báo cáo"),
         new(Role.Cashier, "Thu ngân", "Bán hàng, ghi nợ trong hạn mức, thu nợ, chốt ca"),
         new(Role.Warehouse, "Thủ kho", "Nhập hàng, kiểm kho"),
-        new(Role.Driver, "Giao hàng", "Xem phiếu giao"),
     ];
 
     public ObservableCollection<UserRow> Users { get; } = [];
@@ -49,8 +48,8 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     new PermissionGroup[]
     {
         new("Bán hàng", [P(Permission.SellAtCounter, "Bán hàng tại quầy"), P(Permission.SellOnCredit, "Bán ghi nợ"),
-            P(Permission.ViewInvoices, "Xem hóa đơn"), P(Permission.ManageQuotations, "Báo giá"), P(Permission.ProcessReturns, "Trả hàng"),
-            P(Permission.ManageDeliveries, "Giao hàng"), P(Permission.ManageShift, "Kết toán")]),
+            P(Permission.ViewInvoices, "Xem hóa đơn"), P(Permission.ProcessReturns, "Trả hàng"),
+            P(Permission.ManageShift, "Kết toán")]),
         new("Hàng hóa và kho", [P(Permission.ManageProducts, "Hàng hóa (thêm, sửa)"), P(Permission.ChangePrices, "Sửa giá bán, khuyến mãi"),
             P(Permission.ReceiveGoods, "Nhập hàng"), P(Permission.AdjustStock, "Kiểm kho"), P(Permission.ApproveStockCount, "Duyệt phiếu kiểm kho")]),
         new("Hệ thống (Cài đặt)", [P(Permission.ManageSettings, "Cài đặt cửa hàng, máy in"), P(Permission.ManageBackup, "Sao lưu dữ liệu"),

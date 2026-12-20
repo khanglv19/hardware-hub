@@ -26,23 +26,6 @@ public static class Format
         _ => "Lỗi",
     };
     public static bool Not(bool value) => !value;
-    public static string AwaitingDelivery(decimal q) => q > 0 ? $" (chờ giao {Quantity(q)})" : "";
-    public static string DeliveryStatus(HardwareHub.Domain.Sales.DeliveryStatus s) => s switch
-    {
-        HardwareHub.Domain.Sales.DeliveryStatus.Planned => "Đang soạn",
-        HardwareHub.Domain.Sales.DeliveryStatus.Dispatched => "Đang giao",
-        HardwareHub.Domain.Sales.DeliveryStatus.Delivered => "Đã giao",
-        _ => "Đã hủy",
-    };
-    public static string QuotationCustomer(string? customer, string? contact) =>
-        contact is { Length: > 0 } ? $"{customer} · {contact}" : customer ?? "";
-    public static string QuotationState(HardwareHub.Application.Sales.QuotationState state, System.DateOnly validUntil, string? invoice) => state switch
-    {
-        HardwareHub.Application.Sales.QuotationState.Open => $"Còn hạn đến {validUntil:dd/MM}",
-        HardwareHub.Application.Sales.QuotationState.Expired => $"Hết hạn {validUntil:dd/MM}",
-        HardwareHub.Application.Sales.QuotationState.Converted => "Đã chuyển " + invoice,
-        _ => "Đã hủy",
-    };
     public static string StockCountLine(System.DateTime started, HardwareHub.Domain.Inventory.StockCountStatus status, int counted, int lines, int variances) =>
         $"{DateTime(started)} · " + status switch
         {

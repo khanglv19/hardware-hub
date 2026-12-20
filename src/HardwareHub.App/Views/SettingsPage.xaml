@@ -120,7 +120,6 @@
                             <Button Content="Quản lý" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Manager" />
                             <Button Content="Thu ngân" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Cashier" />
                             <Button Content="Thủ kho" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Warehouse" />
-                            <Button Content="Giao hàng" Command="{x:Bind ViewModel.ApplyPresetCommand}" CommandParameter="Driver" />
                             </StackPanel>
                         </StackPanel>
                         <ScrollViewer Grid.Row="2" Padding="0,0,12,0">

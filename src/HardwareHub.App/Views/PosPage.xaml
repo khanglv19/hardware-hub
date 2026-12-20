@@ -169,7 +169,7 @@
                                         <TextBlock Text="{x:Bind Code}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Grid.Column="2" VerticalAlignment="Center">
-                                            <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" /><Run Text="{x:Bind h:Format.AwaitingDelivery(AwaitingDelivery)}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                            <Run Text="Tồn" /> <Run Text="{x:Bind h:Format.Quantity(OnHand)}" /> <Run Text="{x:Bind BaseUnit}" />
                                         </TextBlock>
                                     </Grid>
                                 </DataTemplate>
@@ -322,8 +322,6 @@
             </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="1" Spacing="8" Padding="0,0,12,0">
-                <InfoBar Severity="Informational" IsClosable="False" IsOpen="{x:Bind ViewModel.HasQuotation, Mode=OneWay}"
-                         Message="{x:Bind ViewModel.QuotationBanner, Mode=OneWay}" />
                 <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                          Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
                 <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}"

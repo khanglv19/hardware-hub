@@ -12,7 +12,7 @@ public sealed class PrintingOptions
     public const string Section = "Printing";
     /// <summary>Tên máy in nhiệt K80 trong Windows; để trống = máy in mặc định.</summary>
     public string? ReceiptPrinter { get; set; }
-    /// <summary>Máy in A4/A5 cho hóa đơn nhiều dòng, báo giá, sao kê.</summary>
+    /// <summary>Máy in A4/A5 cho hóa đơn nhiều dòng, sao kê.</summary>
     public string? DocumentPrinter { get; set; }
     public int ReceiptDpi { get; set; } = 203;
     public int DocumentDpi { get; set; } = 200;

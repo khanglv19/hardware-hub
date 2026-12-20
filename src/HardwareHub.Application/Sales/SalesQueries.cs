@@ -58,7 +58,7 @@ public sealed record InvoiceDetailDto(
     string? ProjectName, string? ReceiverName, string CashierName,
     IReadOnlyList<InvoiceLineDto> Lines, IReadOnlyList<InvoicePaymentDto> Payments,
     long Subtotal, long LineDiscounts, long OrderDiscount, long RoundingDiscount, long Total, long Paid, long Debt,
-    long PreviousDebt, long TotalDebtAfter, string? Note, string? CancelReason, long ShippingFee = 0);
+    long PreviousDebt, long TotalDebtAfter, string? CancelReason);
 
 public sealed record InvoiceListItem(Guid Id, string? Number, DateTime? CompletedAt, string CustomerName, long Total, long Paid, long Debt, SalesInvoiceStatus Status, string CashierName);
 

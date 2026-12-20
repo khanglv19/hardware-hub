@@ -73,8 +73,6 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddTransient<ReportsViewModel>();
                 services.AddSingleton<ReturnsViewModel>();
                 services.AddSingleton<StockCountViewModel>();
-                services.AddTransient<QuotationsViewModel>();
-                services.AddTransient<DeliveriesViewModel>();
                 services.AddTransient<SettingsViewModel>();
                 services.AddSingleton<DataExchangeViewModel>();
                 services.AddSingleton<FileService>();

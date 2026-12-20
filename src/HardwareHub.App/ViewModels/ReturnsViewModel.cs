@@ -15,7 +15,6 @@ public sealed partial class ReturnLineViewModel(ReturnableLineDto line, Action c
 {
     public ReturnableLineDto Line { get; } = line;
     public string SoldText => $"Mua {Format.Quantity(Line.Sold)} {Line.UnitName}"
-        + (Line.Delivered is { } d ? $", đã giao {Format.Quantity(d)}" : "")
         + (Line.Returned > 0 ? $", đã trả {Format.Quantity(Line.Returned)}" : "");
     public string PriceText => Format.Money((long)Math.Round(Line.RefundUnitPrice));
     public bool CanReturn => Line.Remaining > 0;

@@ -20,8 +20,6 @@ public sealed partial class ShellPage : Page
         ["Debts"] = typeof(DebtsPage),
         ["Invoices"] = typeof(InvoicesPage),
         ["Returns"] = typeof(ReturnsPage),
-        ["Quotations"] = typeof(QuotationsPage),
-        ["Deliveries"] = typeof(DeliveriesPage),
         ["StockCount"] = typeof(StockCountPage),
         ["Reports"] = typeof(ReportsPage),
         ["Data"] = typeof(DataExchangePage),
@@ -40,8 +38,6 @@ public sealed partial class ShellPage : Page
     {
         ["Pos"] = Permission.SellAtCounter,
         ["Invoices"] = Permission.ViewInvoices,
-        ["Quotations"] = Permission.ManageQuotations,
-        ["Deliveries"] = Permission.ManageDeliveries,
         ["Returns"] = Permission.ProcessReturns,
         ["Products"] = Permission.ManageProducts,
         ["Promotions"] = Permission.ChangePrices,

@@ -27,10 +27,7 @@ public sealed record CheckoutSaleCommand(
     bool RoundDown = false,
     Guid? CustomerProjectId = null,
     string? ReceiverName = null,
-    ApprovalCredentials? Approval = null,
-    string? Note = null,
-    Guid? QuotationId = null,
-    DeliveryRequest? Delivery = null) : ICommand<CheckoutResult>, IRequirePermission, IValidatable
+    ApprovalCredentials? Approval = null) : ICommand<CheckoutResult>, IRequirePermission, IValidatable
 {
     public Permission RequiredPermission => Permission.SellAtCounter;
 
@@ -40,25 +37,14 @@ public sealed record CheckoutSaleCommand(
         if (Lines.Any(l => l.Quantity <= 0)) yield return "Số lượng phải lớn hơn 0.";
         if (Payments.Any(p => p.Amount < 0)) yield return "Số tiền thanh toán không được âm.";
         if (OrderDiscount < 0) yield return "Giảm giá không được âm.";
-        if (Delivery is { } d && string.IsNullOrWhiteSpace(d.Details.Address)) yield return "Nhập địa chỉ giao hàng.";
-        if (Delivery is { Fee: < 0 }) yield return "Phí giao không được âm.";
     }
 }
-
-/// <summary>
-/// Đơn giao tận nơi. <paramref name="PlanAllNow"/>: lập luôn một phiếu giao cho toàn bộ hàng
-/// (muốn giao nhiều đợt thì hủy phiếu này và lập từng đợt ở màn hình Giao hàng, hoặc để false).
-/// Khách lẻ: phần chưa trả thành tiền tài xế thu hộ.
-/// </summary>
-public sealed record DeliveryRequest(DeliveryDetails Details, long Fee = 0, bool PlanAllNow = true);
 
 public sealed record CheckoutResult(Guid InvoiceId, string Number, long Total, long Paid, long Debt);
 
 internal sealed class CheckoutSaleHandler(
     ICustomerRepository customers,
     SaleLineResolver lineResolver,
-    IRepository<Quotation> quotations,
-    IRepository<DeliveryNote> deliveries,
     IRepository<SalesInvoice> invoices,
     IApprovalService approvals,
     IShiftRepository shifts,
@@ -84,10 +70,8 @@ internal sealed class CheckoutSaleHandler(
         invoice.ChangeCustomer(customer.Id, cmd.CustomerProjectId, cmd.ReceiverName);
         await AddLinesAsync(invoice, customer, cmd.Lines, now, ct);
 
-        if (cmd.Delivery is { } delivery) invoice.SetDelivery(true, new Money(delivery.Fee));
         if (cmd.OrderDiscount > 0) invoice.ApplyOrderDiscount(new Money(cmd.OrderDiscount));
         if (cmd.RoundDown) invoice.RoundTotalDown(options.RoundingUnit);
-        invoice.SetNote(cmd.Note);
 
         EnsureDiscountAllowed(invoice, approver);
 
@@ -95,7 +79,7 @@ internal sealed class CheckoutSaleHandler(
         var creditApprover = approver?.Can(Permission.ApproveOverCreditLimit) == true ? approver.Id : (Guid?)null;
         if (creditApprover is null && user.Can(Permission.ApproveOverCreditLimit)) creditApprover = user.UserId;
         var creditCheck = customer.IsWalkIn
-            ? cmd.Delivery is null ? CreditCheck.WalkIn : new CreditCheck(true, invoice.Total, Money.Zero, false) // khách lẻ trả khi nhận hàng
+            ? CreditCheck.WalkIn
             : await credit.GetCreditCheckAsync(customer, DateOnly.FromDateTime(now), creditApprover, ct);
 
         var paidTotal = new Money(Math.Min(payments.Sum(p => p.Amount.Amount), invoice.Total.Amount));
@@ -109,20 +93,6 @@ internal sealed class CheckoutSaleHandler(
         var number = await numbers.NextAsync(DocumentType.SalesInvoice, now, ct);
         invoice.Complete(number, payments, creditCheck, shift.Id, now);
         invoices.Add(invoice);
-
-        if (cmd.Delivery is { PlanAllNow: true } plan)
-        {
-            var cod = customer.IsWalkIn ? invoice.DebtAmount.Amount : 0;
-            deliveries.Add(await DeliveryPlanning.PlanAsync(invoice, invoice.Lines.ToDictionary(l => l.Id, l => l.Quantity.Value),
-                invoice.Lines.Select(l => new DeliveryLineInput(l.Id, l.Quantity.Value)).ToList(), plan.Details, cod, numbers, user.UserId, now, ct));
-        }
-
-        if (cmd.QuotationId is { } quotationId)
-        {
-            var quotation = await quotations.FindAsync(quotationId, ct) ?? throw new NotFoundException("báo giá", quotationId);
-            if (quotation.CustomerId != customer.Id) throw new DomainException("Khách trên đơn khác khách trên báo giá.");
-            quotation.MarkConverted(invoice.Id, number, now);
-        }
 
         return new CheckoutResult(invoice.Id, number, invoice.Total.Amount, invoice.PaidAmount.Amount, invoice.DebtAmount.Amount);
     }
@@ -147,7 +117,7 @@ internal sealed class CheckoutSaleHandler(
 
 }
 
-/// <summary>Tra tên, đơn vị, giá bán hiệu lực cho các dòng hàng (dùng chung cho bán hàng và báo giá).</summary>
+/// <summary>Tra tên, đơn vị, giá bán hiệu lực cho các dòng hàng.</summary>
 internal sealed class SaleLineResolver(IProductRepository products, IPricingReadService pricing)
 {
     public async Task<IReadOnlyList<(SaleLineItem Item, Money Discount)>> ResolveAsync(Customer customer, IReadOnlyList<CheckoutLine> lines,

@@ -11,7 +11,7 @@ public enum PaperSize
 }
 
 /// <summary>
-/// Dựng chứng từ in (hóa đơn, báo giá, sao kê) thành PDF để gửi Zalo, hoặc thành ảnh để in thẳng ra máy in.
+/// Dựng chứng từ in (hóa đơn, sao kê) thành PDF để gửi Zalo, hoặc thành ảnh để in thẳng ra máy in.
 /// Một bố cục duy nhất cho cả hai đầu ra.
 /// </summary>
 public interface IDocumentRenderer
@@ -33,10 +33,6 @@ public sealed record PurchasePrint(Purchasing.PurchaseDetailDto Receipt) : Print
 
 /// <summary>Phiếu kiểm kho. <paramref name="ShowResult"/> = false: phiếu đếm để trống, không in số tồn để người đếm không bị ảnh hưởng.</summary>
 public sealed record StockCountPrint(Inventory.StockCountDto Count, bool ShowResult) : PrintableDocument;
-
-public sealed record QuotationPrint(Sales.QuotationDetailDto Quotation) : PrintableDocument;
-
-public sealed record DeliveryPrint(Sales.DeliveryDetailDto Delivery) : PrintableDocument;
 
 /// <summary>Phiếu kết toán ca (giấy 80mm).</summary>
 public sealed record CloseOutPrint(Cash.CloseOutDto CloseOut, string Cashier) : PrintableDocument;

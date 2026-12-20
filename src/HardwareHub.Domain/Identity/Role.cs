@@ -9,39 +9,37 @@ public enum Role
     Manager = 2,   // Quản lý / người nhà
     Cashier = 4,   // Thu ngân / bán hàng
     Warehouse = 8, // Thủ kho / bốc xếp
-    Driver = 16,   // Giao hàng
 }
 
+/// <summary>Quyền lưu theo số bit của từng người dùng: giữ nguyên số, không đánh lại khi bỏ quyền.</summary>
 public enum Permission
 {
-    SellAtCounter,
-    SellOnCredit,
-    ApproveOverLimitDiscount,
-    ApproveOverCreditLimit,
-    CancelCompletedInvoice,
-    ManageProducts,
-    ChangePrices,
-    ViewCostAndProfit,
-    ReceiveGoods,
-    CollectDebt,
-    WriteOffDebt,
-    ManageShift,
-    ConfirmShift,
-    AdjustStock,
-    ViewReports,
-    ImportData,
-    ManageUsers,
-    ApproveStockCount,
-    ManageDeliveries,
-    // Thêm sau: giữ đúng thứ tự vì quyền của từng người lưu theo số thứ tự
-    ViewInvoices,
-    ManageQuotations,
-    ProcessReturns,
-    ManageCustomers,
-    ManageSuppliers,
-    ManageSettings,  // Cài đặt cửa hàng, máy in
-    ManageBackup,    // Sao lưu dữ liệu
-    ViewAuditLog,    // Xem nhật ký thao tác
+    SellAtCounter = 0,
+    SellOnCredit = 1,
+    ApproveOverLimitDiscount = 2,
+    ApproveOverCreditLimit = 3,
+    CancelCompletedInvoice = 4,
+    ManageProducts = 5,
+    ChangePrices = 6,
+    ViewCostAndProfit = 7,
+    ReceiveGoods = 8,
+    CollectDebt = 9,
+    WriteOffDebt = 10,
+    ManageShift = 11,
+    ConfirmShift = 12,
+    AdjustStock = 13,
+    ViewReports = 14,
+    ImportData = 15,
+    ManageUsers = 16,
+    ApproveStockCount = 17,
+    // 18: Giao hàng, 20: Báo giá (đã bỏ)
+    ViewInvoices = 19,
+    ProcessReturns = 21,
+    ManageCustomers = 22,
+    ManageSuppliers = 23,
+    ManageSettings = 24,  // Cài đặt cửa hàng, máy in
+    ManageBackup = 25,    // Sao lưu dữ liệu
+    ViewAuditLog = 26,    // Xem nhật ký thao tác
 }
 
 /// <summary>Bảng phân quyền theo vai trò, đúng như mục "Vai trò người dùng và phân quyền" trong tài liệu nghiệp vụ.</summary>
@@ -54,16 +52,15 @@ public static class RolePermissions
         [
             Permission.SellAtCounter, Permission.SellOnCredit, Permission.ManageProducts, Permission.ChangePrices,
             Permission.ReceiveGoods, Permission.CollectDebt, Permission.ManageShift, Permission.AdjustStock,
-            Permission.ViewReports, Permission.ImportData, Permission.ManageDeliveries,
-            Permission.ViewInvoices, Permission.ManageQuotations, Permission.ProcessReturns, Permission.ManageCustomers, Permission.ManageSuppliers,
+            Permission.ViewReports, Permission.ImportData,
+            Permission.ViewInvoices, Permission.ProcessReturns, Permission.ManageCustomers, Permission.ManageSuppliers,
         ],
         [Role.Cashier] =
         [
-            Permission.SellAtCounter, Permission.SellOnCredit, Permission.CollectDebt, Permission.ManageShift, Permission.ManageDeliveries,
-            Permission.ViewInvoices, Permission.ManageQuotations, Permission.ProcessReturns, Permission.ManageCustomers,
+            Permission.SellAtCounter, Permission.SellOnCredit, Permission.CollectDebt, Permission.ManageShift,
+            Permission.ViewInvoices, Permission.ProcessReturns, Permission.ManageCustomers,
         ],
-        [Role.Warehouse] = [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ManageDeliveries, Permission.ManageSuppliers],
-        [Role.Driver] = [Permission.ManageDeliveries],
+        [Role.Warehouse] = [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ManageSuppliers],
     };
 
     public static bool Has(Role roles, Permission permission) =>

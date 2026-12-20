@@ -16,10 +16,6 @@ Giai đoạn 1:
 Giai đoạn 2:
 - Trả hàng: khách trả theo hóa đơn/không hóa đơn, trả nhà cung cấp
 - Kiểm kho: chụp tồn, phiếu đếm, duyệt chênh lệch
-- Báo giá: lưu từ màn hình bán hàng, hiệu lực 3 ngày (thép) / 15 ngày, chuyển thành đơn giữ giá báo, sửa, hủy, PDF
-- Giao hàng: đơn "Giao hàng tận nơi" có phí giao, giao nhiều đợt, trừ kho khi xuất giao,
-  giao thiếu nhập lại kho, tiền thu hộ vào quỹ ca và trừ nợ hóa đơn, tìm hàng hiện "chờ giao", in phiếu giao A5;
-  trả hàng của đơn giao chỉ trả được phần khách đã thực nhận
 - Bảo mật và dữ liệu: mật khẩu Argon2id (tự nâng cấp mã PBKDF2 cũ), mã hàng 6 số theo đầu mã nhóm, nạp dữ liệu mẫu
 - Bán hàng: chọn tiền mặt, chuyển khoản, MoMo, ZaloPay; bàn phím mệnh giá và tiền thối; bố cục responsive
 - Quét mã ở màn hình bán hàng: ô quét mã vạch hoặc nhập mã 6 số, hiện hàng vừa quét và nhảy sang ô số lượng,
@@ -50,14 +46,20 @@ Giai đoạn 2:
   và đơn đang giữ. Nút xóa dòng trong giỏ không bị khuyết
 - Không cho đăng xuất khi còn việc dở: giỏ hàng có hàng, đang quét, đơn đang treo, đang ở màn thanh toán, phiếu nhập/trả hàng chưa lưu,
   hoặc màn hình đang xử lý; app liệt kê các việc dở cần hoàn tất hay hủy
-- Chặn đăng xuất ở mọi màn hình có nhập liệu: form đang sửa khác lúc mới mở/vừa lưu (hàng hóa, khuyến mãi, khách hàng, NCC, giao hàng,
+- Chặn đăng xuất ở mọi màn hình có nhập liệu: form đang sửa khác lúc mới mở/vừa lưu (hàng hóa, khuyến mãi, khách hàng, NCC,
   cài đặt), đổi giá hàng loạt đã xem trước chưa áp dụng, công nợ đang nhập khoản thu/trả, kết toán đang đếm tiền, kiểm kho có số đếm
   chưa lưu, nhập Excel đã chọn file chưa nhập
 
+- Dọn trước khi kết thúc: bỏ hẳn Báo giá và Giao hàng (màn hình, quyền, vai trò "Giao hàng", 4 bảng Quotations/QuotationLines/
+  DeliveryNotes/DeliveryLines, cột ForDelivery/ShippingFee/Note của hóa đơn và Note của dòng hóa đơn; migration
+  RemoveQuotationsAndDeliveries gỡ luôn quyền/vai trò cũ đã cấp). Bỏ lệnh chốt ca cũ, xuất sao kê Excel không dùng, using thừa
+- Sẵn sàng cho hệ thống log tập trung: Serilog đọc cấu hình từ appsettings.json, mỗi dòng log có Application, Machine,
+  lệnh nghiệp vụ ghi kèm người làm; chỉ cần thêm sink gửi sang hệ thống log trong cấu hình
+
 ## Còn lại (giai đoạn sau)
 
-- Phiếu mượn/trả dụng cụ, giữ hàng cho báo giá, bù trừ công nợ, khách đặt cọc
-- Ảnh/chữ ký xác nhận giao hàng, nối cân điện tử, hóa đơn điện tử
+- Phiếu mượn/trả dụng cụ, bù trừ công nợ, khách đặt cọc
+- Nối cân điện tử, hóa đơn điện tử
 
 ## Cách kiểm tra
 

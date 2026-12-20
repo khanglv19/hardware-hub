@@ -88,7 +88,7 @@ internal sealed class SalesReadService(HardwareHubDbContext db) : ISalesReadServ
             lines, inv.Payments.Select(p => new InvoicePaymentDto(p.Method, p.Amount.Amount)).ToList(),
             lines.Sum(l => l.Amount + l.Discount), lines.Sum(l => l.Discount), inv.OrderDiscount.Amount, inv.RoundingDiscount.Amount,
             inv.Total.Amount, inv.PaidAmount.Amount, inv.DebtAmount.Amount,
-            totalDebt - thisOutstanding, totalDebt, inv.Note, inv.CancelReason, inv.ShippingFee.Amount);
+            totalDebt - thisOutstanding, totalDebt, inv.CancelReason);
     }
 
     public async Task<IReadOnlyList<InvoiceListItem>> SearchInvoicesAsync(DateOnly from, DateOnly to, Guid? customerId, string? number, int take, CancellationToken ct)
