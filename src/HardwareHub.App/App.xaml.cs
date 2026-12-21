@@ -34,13 +34,20 @@ public partial class App : Microsoft.UI.Xaml.Application
         _host = Host.CreateDefaultBuilder()
             .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureAppConfiguration(cfg => cfg.AddJsonFile(SettingsService.FilePath, optional: true, reloadOnChange: false))
-            .UseSerilog((ctx, cfg) => cfg
-                .ReadFrom.Configuration(ctx.Configuration)
-                .Enrich.FromLogContext()
-                .Enrich.WithProperty("Application", "HardwareHub")
-                .Enrich.WithProperty("Machine", Environment.MachineName)
-                // Sau này thêm sink gửi sang hệ thống log tập trung (C# + MongoDB) ở đây.
-                .WriteTo.File(Path.Combine(logDir, "hardwarehub-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 60))
+            .UseSerilog((ctx, cfg) =>
+            {
+                cfg.ReadFrom.Configuration(ctx.Configuration)
+                    .Enrich.FromLogContext()
+                    .Enrich.WithProperty("Application", "HardwareHub")
+                    .Enrich.WithProperty("MachineName", Environment.MachineName)
+                    .WriteTo.File(Path.Combine(logDir, "hardwarehub-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 60);
+
+                // Gửi log sang hệ thống log tập trung LogHub khi đã cấu hình API key (mục "LogHub" trong appsettings.json).
+                // Sink gửi nền theo lô: LogHub tắt hay mất mạng thì app vẫn chạy bình thường, log vẫn có trong file.
+                var logHub = ctx.Configuration.GetSection(LogHubOptions.Section).Get<LogHubOptions>() ?? new LogHubOptions();
+                if (logHub.IsConfigured)
+                    cfg.WriteTo.LogHub(logHub.ServerUrl!, logHub.ApiKey!, restrictedToMinimumLevel: logHub.MinimumLevel);
+            })
             .ConfigureServices((ctx, services) =>
             {
                 var store = ctx.Configuration.GetSection(StoreOptions.Section).Get<StoreOptions>() ?? new StoreOptions();

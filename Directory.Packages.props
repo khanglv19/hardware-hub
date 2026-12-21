@@ -9,6 +9,7 @@
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
     <PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="LogHub.Serilog.Sink" Version="0.1.0" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />

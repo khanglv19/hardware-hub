@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # HardwareHub
 *.log
+
+# Gói NuGet nội bộ (LogHub.Serilog.Sink) dùng làm nguồn cục bộ cho tới khi phát hành lên nuget.org
+!nuget-local/*.nupkg
