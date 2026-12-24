@@ -485,6 +485,12 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         File.Exists(info.Path).ShouldBeTrue();
         info.SizeBytes.ShouldBeGreaterThan(100_000);
         (await backup.ListAsync(default)).ShouldContain(b => b.Path == info.Path);
+
+        // File của CSDL khác để chung thư mục thì không tính là bản sao lưu của CSDL này
+        var other = Path.Combine(TestDatabase.BackupFolder, "HardwareHub_Test_Khac_20990101_000000.bak");
+        await File.WriteAllTextAsync(other, "");
+        try { (await backup.ListAsync(default)).ShouldNotContain(b => b.Path == other); }
+        finally { File.Delete(other); }
     }
 
 

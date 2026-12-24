@@ -19,7 +19,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox Width="240" PlaceholderText="Số hóa đơn gốc (20261220.0012 hoặc 12)" Text="{x:Bind ViewModel.InvoiceNumber, Mode=TwoWay}"
+                        <TextBox Width="340" PlaceholderText="Số hóa đơn gốc (20261220.0012 hoặc 12)" Text="{x:Bind ViewModel.InvoiceNumber, Mode=TwoWay}"
                                  KeyDown="OnInvoiceKeyDown" IsEnabled="{x:Bind h:Format.Not(ViewModel.WithoutInvoice), Mode=OneWay}" />
                         <Button Content="Tìm hóa đơn" Command="{x:Bind ViewModel.FindInvoiceCommand}" IsEnabled="{x:Bind h:Format.Not(ViewModel.WithoutInvoice), Mode=OneWay}" />
                         <CheckBox Content="Không có hóa đơn (cần chủ duyệt)" IsChecked="{x:Bind ViewModel.WithoutInvoice, Mode=TwoWay}" Margin="12,0,0,0" />
@@ -37,7 +37,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" /><ColumnDefinition Width="70" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="Hàng" FontWeight="SemiBold" />
                                 <TextBlock Grid.Column="1" Text="Giá hoàn" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="2" Text="Số trả" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="Số trả" FontWeight="SemiBold" Margin="8,0,0,0" />
                                 <TextBlock Grid.Column="3" Text="Trong đó hỏng" FontWeight="SemiBold" />
                                 <TextBlock Grid.Column="5" Text="Tiền hoàn" FontWeight="SemiBold" HorizontalAlignment="Right" />
                             </Grid>

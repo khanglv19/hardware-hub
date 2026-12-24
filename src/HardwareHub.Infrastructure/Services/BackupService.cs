@@ -8,14 +8,18 @@ namespace HardwareHub.Infrastructure.Services;
 
 internal sealed class BackupService(HardwareHubDbContext db, IStoreSettings settings, ILogger<BackupService> logger) : IBackupService
 {
-    private const string Prefix = "HardwareHub_";
+    /// <summary>
+    /// Tên file bắt đầu bằng tên CSDL và chỉ tính file của đúng CSDL đó: sao lưu CSDL thử vào chung thư mục
+    /// không làm lùi lịch hay xóa mất bản sao lưu của CSDL thật.
+    /// </summary>
+    private string Database => db.Database.GetDbConnection().Database;
 
     public async Task<BackupInfo> BackupAsync(CancellationToken ct)
     {
         var options = await settings.GetBackupAsync(ct);
         Directory.CreateDirectory(options.Folder);
-        var database = db.Database.GetDbConnection().Database;
-        var path = Path.Combine(options.Folder, $"{Prefix}{DateTime.Now:yyyyMMdd_HHmmss}.bak");
+        var database = Database;
+        var path = Path.Combine(options.Folder, $"{database}_{DateTime.Now:yyyyMMdd_HHmmss}.bak");
 
         db.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
         // BACKUP không chạy được trong transaction; tên CSDL không nhận tham số nên bọc [] sau khi kiểm tra.
@@ -39,10 +43,10 @@ internal sealed class BackupService(HardwareHubDbContext db, IStoreSettings sett
         return await BackupAsync(ct);
     }
 
-    private static IReadOnlyList<BackupInfo> List(BackupOptions options)
+    private IReadOnlyList<BackupInfo> List(BackupOptions options)
     {
         if (!Directory.Exists(options.Folder)) return [];
-        return new DirectoryInfo(options.Folder).GetFiles(Prefix + "*.bak")
+        return new DirectoryInfo(options.Folder).GetFiles(Database + "_????????_??????.bak")
             .OrderByDescending(f => f.CreationTime)
             .Select(f => new BackupInfo(f.FullName, f.CreationTime, f.Length)).ToList();
     }
