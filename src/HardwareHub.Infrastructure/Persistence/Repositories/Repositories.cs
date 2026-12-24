@@ -7,6 +7,7 @@ using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Inventory;
 using HardwareHub.Domain.Partners;
+using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.Infrastructure.Persistence.Repositories;
 
@@ -71,6 +72,41 @@ internal sealed class ShiftRepository(HardwareHubDbContext db) : Repository<Shif
     public async Task<Shift?> GetOpenShiftAsync(Guid cashierId, CancellationToken ct) =>
         Db.Shifts.Local.FirstOrDefault(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open)
         ?? await Db.Shifts.FirstOrDefaultAsync(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open, ct);
+
+    public async Task<Guid?> GetOpenShiftIdAsync(Guid cashierId, CancellationToken ct) =>
+        await Db.Shifts.Where(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
+}
+
+internal sealed class CounterOrderRepository(HardwareHubDbContext db) : Repository<CounterOrder>(db), ICounterOrderRepository
+{
+    public async Task<CounterOrder?> GetActiveAsync(Guid cashierId, CancellationToken ct)
+    {
+        await Db.LockAsync($"cart:{cashierId:N}", ct);
+        return await Db.CounterOrders.Where(o => o.CashierId == cashierId && o.Status == CounterOrderStatus.Active)
+            .OrderBy(o => o.CreatedAt).FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CounterOrder>> GetOpenAsync(Guid cashierId, CancellationToken ct) =>
+        await Db.CounterOrders.AsNoTracking()
+            .Where(o => o.CashierId == cashierId && (o.Status == CounterOrderStatus.Active || o.Status == CounterOrderStatus.Held))
+            .OrderBy(o => o.CreatedAt).ToListAsync(ct);
+
+    public void AddAction(CounterAction action) => Db.CounterActions.Add(action);
+}
+
+internal sealed class LoginSessionRepository(HardwareHubDbContext db) : ILoginSessionRepository
+{
+    public void Add(LoginSession session) => db.LoginSessions.Add(session);
+
+    public Task<LoginSession?> FindAsync(string tokenHash, CancellationToken ct) =>
+        db.LoginSessions.AsNoTracking().FirstOrDefaultAsync(s => s.TokenHash == tokenHash, ct);
+
+    public Task EndAllAsync(Guid userId, Guid? exceptId, CancellationToken ct) =>
+        db.LoginSessions.Where(s => s.UserId == userId && s.Id != exceptId).ExecuteDeleteAsync(ct);
+
+    public Task EndAsync(Guid sessionId, CancellationToken ct) => db.LoginSessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync(ct);
+
+    public Task DeleteExpiredAsync(DateTime now, CancellationToken ct) => db.LoginSessions.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(ct);
 }
 
 internal sealed class DebtRepository(HardwareHubDbContext db) : Repository<DebtItem>(db), IDebtRepository

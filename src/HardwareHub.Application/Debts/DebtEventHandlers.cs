@@ -2,6 +2,7 @@ using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Purchasing;
 using HardwareHub.Domain.Sales;
@@ -9,7 +10,7 @@ using HardwareHub.Domain.Sales;
 namespace HardwareHub.Application.Debts;
 
 /// <summary>Module Công nợ: phần khách chưa trả của hóa đơn trở thành một khoản nợ mở.</summary>
-internal sealed class OpenReceivableOnSaleCompleted(IDebtRepository debts, ICustomerRepository customers, StoreOptions options)
+internal sealed class OpenReceivableOnSaleCompleted(IDebtRepository debts, ICustomerRepository customers, IStoreSettings settings)
     : IDomainEventHandler<SaleCompleted>
 {
     public async Task HandleAsync(SaleCompleted e, CancellationToken ct)
@@ -19,7 +20,7 @@ internal sealed class OpenReceivableOnSaleCompleted(IDebtRepository debts, ICust
 
         debts.Add(DebtItem.Open(PartyType.Customer, e.CustomerId, DebtSource.SalesInvoice,
             new DocumentInfo(e.InvoiceId, e.InvoiceNumber), e.OccurredAt, e.DebtAmount,
-            customer.MaxDebtDays ?? options.DefaultCustomerDebtDays, e.CustomerProjectId));
+            customer.MaxDebtDays ?? (await settings.GetStoreAsync(ct)).DefaultCustomerDebtDays, e.CustomerProjectId));
     }
 }
 

@@ -52,7 +52,7 @@ public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayNa
     }
 }
 
-internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher hasher, ICurrentUser current) : ICommandHandler<SaveUserCommand, Guid>
+internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher hasher, ICurrentUser current, ILoginSessionRepository sessions) : ICommandHandler<SaveUserCommand, Guid>
 {
     public async Task<Guid> HandleAsync(SaveUserCommand cmd, CancellationToken ct)
     {
@@ -84,6 +84,8 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
         u.SetMaxDiscount(cmd.MaxDiscountPercent);
         if (cmd.IsActive) u.Activate(); else u.Deactivate();
         if (!string.IsNullOrEmpty(cmd.Password)) u.ChangePassword(hasher.Hash(cmd.Password));
+        // Khóa tài khoản hoặc đặt lại mật khẩu: các máy đang đăng nhập bằng tài khoản này phải đăng nhập lại
+        if (!cmd.IsActive || !string.IsNullOrEmpty(cmd.Password)) await sessions.EndAllAsync(u.Id, current.SessionId, ct);
         return u.Id;
     }
 }
@@ -92,20 +94,22 @@ public sealed record ChangeOwnPasswordCommand(string CurrentPassword, string New
 {
     public IEnumerable<string> Validate()
     {
-        if (NewPassword.Length < 6) yield return "Mật khẩu mới tối thiểu 6 ký tự.";
+        if (NewPassword is null || NewPassword.Length < 6) yield return "Mật khẩu mới tối thiểu 6 ký tự.";
     }
 
     // Không ghi mật khẩu vào nhật ký
     public override string ToString() => nameof(ChangeOwnPasswordCommand);
 }
 
-internal sealed class ChangeOwnPasswordHandler(IUserRepository users, IPasswordHasher hasher, ICurrentUser current) : ICommandHandler<ChangeOwnPasswordCommand, Unit>
+internal sealed class ChangeOwnPasswordHandler(IUserRepository users, CredentialVerifier verifier, IPasswordHasher hasher,
+    ILoginSessionRepository sessions, ICurrentUser current) : ICommandHandler<ChangeOwnPasswordCommand, Unit>
 {
     public async Task<Unit> HandleAsync(ChangeOwnPasswordCommand cmd, CancellationToken ct)
     {
         var u = await users.FindAsync(current.UserId, ct) ?? throw new ForbiddenException("Chưa đăng nhập.");
-        if (!hasher.Verify(cmd.CurrentPassword, u.PasswordHash)) throw new DomainException("Mật khẩu hiện tại không đúng.");
+        await verifier.VerifyAsync(u, cmd.CurrentPassword, "Mật khẩu hiện tại không đúng.", ct);
         u.ChangePassword(hasher.Hash(cmd.NewPassword));
+        await sessions.EndAllAsync(u.Id, current.SessionId, ct);
         return Unit.Value;
     }
 }

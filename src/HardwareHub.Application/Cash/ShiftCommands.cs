@@ -2,6 +2,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Cash;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
@@ -34,19 +35,21 @@ public sealed record EnsureShiftOpenCommand : ICommand<Guid>, IRequirePermission
     public Permission RequiredPermission => Permission.ManageShift;
 }
 
-internal sealed class EnsureShiftOpenHandler(IShiftRepository shifts, ICurrentUser user, IClock clock, StoreOptions store)
+internal sealed class EnsureShiftOpenHandler(IShiftRepository shifts, ICurrentUser user, IClock clock, IStoreSettings settings)
     : ICommandHandler<EnsureShiftOpenCommand, Guid>
 {
     public async Task<Guid> HandleAsync(EnsureShiftOpenCommand cmd, CancellationToken ct)
     {
         if (await shifts.GetOpenShiftAsync(user.UserId, ct) is { } open) return open.Id;
+        var store = await settings.GetStoreAsync(ct);
         var shift = Shift.Open(user.UserId, new Money(Math.Max(0, store.CashFloat)), clock.Now);
         shifts.Add(shift);
         return shift.Id;
     }
 }
 
-public sealed record RecordExpenseCommand(long Amount, string Note, PaymentMethod Method = PaymentMethod.Cash) : ICommand<Unit>, IRequirePermission
+public sealed record RecordExpenseCommand(long Amount, string Note, PaymentMethod Method = PaymentMethod.Cash, string? IdempotencyKey = null)
+    : ICommand<Unit>, IRequirePermission, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ManageShift;
 }
@@ -153,17 +156,23 @@ public sealed record CloseOutDto(
     public long? CashToHandIn => CountedCash is { } c ? Math.Max(0, c - Float) : null;
 }
 
-/// <summary>Số liệu kết toán của ca đang mở (xem trước khi đếm tiền).</summary>
-public sealed record GetCloseOutQuery : IQuery<CloseOutDto?>;
+/// <summary>
+/// Những gì thu ngân được biết trước khi đếm tiền. Kết toán đếm mù: không có doanh thu hay tiền lý thuyết,
+/// số liệu đầy đủ chỉ trả về sau khi đã lưu số đếm.
+/// </summary>
+public sealed record OpenShiftDto(Guid ShiftId, DateTime OpenedAt, long Float);
 
-internal sealed class GetCloseOutHandler(IShiftRepository shifts, ICurrentUser user) : IQueryHandler<GetCloseOutQuery, CloseOutDto?>
+public sealed record GetOpenShiftQuery : IQuery<OpenShiftDto?>;
+
+internal sealed class GetOpenShiftHandler(IShiftRepository shifts, ICurrentUser user) : IQueryHandler<GetOpenShiftQuery, OpenShiftDto?>
 {
-    public async Task<CloseOutDto?> HandleAsync(GetCloseOutQuery query, CancellationToken ct) =>
-        (await shifts.GetOpenShiftAsync(user.UserId, ct))?.ToCloseOut();
+    public async Task<OpenShiftDto?> HandleAsync(GetOpenShiftQuery query, CancellationToken ct) =>
+        await shifts.GetOpenShiftAsync(user.UserId, ct) is { } s ? new OpenShiftDto(s.Id, s.OpenedAt, s.OpeningCash.Amount) : null;
 }
 
 /// <summary>Kết toán ca đang mở: lưu số tờ từng mệnh giá, chốt ca, trả về số liệu để in phiếu kết toán.</summary>
-public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? Note = null) : ICommand<CloseOutDto>, IRequirePermission
+public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? Note = null, string? IdempotencyKey = null)
+    : ICommand<CloseOutDto>, IRequirePermission, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ManageShift;
 }

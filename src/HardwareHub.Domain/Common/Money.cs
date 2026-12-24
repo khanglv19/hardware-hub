@@ -29,11 +29,11 @@ public readonly record struct Money(long Amount) : IComparable<Money>
     /// <summary>Phần trăm của số tiền, làm tròn đến đồng.</summary>
     public Money Percent(decimal percent) => FromDecimal(Amount * percent / 100m);
 
-    /// <summary>Làm tròn xuống bội số (thói quen "bớt lẻ": 1.234.500 → 1.234.000).</summary>
-    public Money RoundDownTo(long unit)
+    /// <summary>Làm tròn đến bội số gần nhất, đúng một nửa thì lên (129.500 → 130.000; 129.499 → 129.000).</summary>
+    public Money RoundTo(long unit)
     {
         if (unit <= 0) throw new ArgumentOutOfRangeException(nameof(unit));
-        return new(Amount - Amount % unit);
+        return new(FromDecimal((decimal)Amount / unit).Amount * unit);
     }
 
     public int CompareTo(Money other) => Amount.CompareTo(other.Amount);

@@ -60,7 +60,8 @@ public sealed record CreateSalesReturnCommand(
     long Fee,
     RefundMethod Method,
     string? Reason,
-    ApprovalCredentials? Approval = null) : ICommand<SalesReturnResult>, IRequirePermission, IValidatable
+    ApprovalCredentials? Approval = null,
+    string? IdempotencyKey = null) : ICommand<SalesReturnResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.SellAtCounter;
 

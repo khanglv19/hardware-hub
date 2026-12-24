@@ -15,7 +15,8 @@ public sealed record CollectCustomerDebtCommand(
     long Amount,
     PaymentMethod Method,
     IReadOnlyList<Guid>? ChosenDebtItemIds = null,
-    string? Note = null) : ICommand<CollectDebtResult>, IRequirePermission, IValidatable
+    string? Note = null,
+    string? IdempotencyKey = null) : ICommand<CollectDebtResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.CollectDebt;
 

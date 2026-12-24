@@ -31,58 +31,14 @@ namespace HardwareHub.IntegrationTests;
 /// <summary>
 /// Chạy trọn luồng nghiệp vụ qua Application + EF Core trên SQL Server thật (CSDL HardwareHub_Test, tạo lại mỗi lần chạy).
 /// </summary>
-public sealed class SalesFlowTests : IAsyncLifetime
+public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 {
-    private const string ConnectionString = "Server=.;Database=HardwareHub_Test;Trusted_Connection=True;TrustServerCertificate=True";
-    private readonly ServiceProvider _sp;
-    private readonly TestUser _user = new();
-
-    public SalesFlowTests()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
-        services.AddSingleton(new StoreOptions { AllowNegativeStock = false });
-        services.AddSingleton<ICurrentUser>(_user);
-        services.AddSingleton(new BackupOptions { Folder = @"C:\HardwareHub\Backup\test", KeepDays = 1 });
-        services.AddApplication();
-        services.AddInfrastructure(ConnectionString);
-        _sp = services.BuildServiceProvider();
-    }
-
-    public async Task InitializeAsync()
-    {
-        await using var scope = _sp.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<HardwareHubDbContext>();
-        await db.Database.EnsureDeletedAsync();
-        await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-    }
-
-    public Task DisposeAsync() => _sp.DisposeAsync().AsTask();
-
-    private async Task<T> Send<T>(ICommand<T> command)
-    {
-        await using var scope = _sp.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IDispatcher>().SendAsync(command);
-    }
-
-    private async Task<T> Query<T>(IQuery<T> query)
-    {
-        await using var scope = _sp.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(query);
-    }
-
-    private async Task<T> Db<T>(Func<HardwareHubDbContext, Task<T>> read)
-    {
-        await using var scope = _sp.CreateAsyncScope();
-        return await read(scope.ServiceProvider.GetRequiredService<HardwareHubDbContext>());
-    }
-
     [Fact]
     public async Task Purchase_sell_on_credit_collect_debt_and_close_shift()
     {
         // Tài khoản chủ
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
 
         // Hàng: thép phi 10, gốc kg, 1 cây = 7,21 kg
         var productId = await Send(new CreateProductCommand("TC10-HP", "Thép cây phi 10 Hòa Phát", "kg",
@@ -124,9 +80,9 @@ public sealed class SalesFlowTests : IAsyncLifetime
         receipt.Payable.ShouldBe(10_200_000);
 
         // Bán 10 cây cho thợ: giá Thợ 110.000 → 1.100.000, trả 300.000, nợ 800.000
-        var sale = await Send(new CheckoutSaleCommand(workerId,
-            [new CheckoutLine(productId, bar.Id, 10)],
-            [new CheckoutPayment(PaymentMethod.Cash, 300_000)]));
+        var sale = await Sell(workerId,
+            [(productId, bar.Id, 10)],
+            [new CheckoutPayment(PaymentMethod.Cash, 300_000)]);
         sale.Total.ShouldBe(1_100_000);
         sale.Debt.ShouldBe(800_000);
 
@@ -135,8 +91,8 @@ public sealed class SalesFlowTests : IAsyncLifetime
         stock.AverageCost.ShouldBe(14_200m); // (14.000.000 + 200.000) / 1000
 
         // Khách lẻ mua 1 cây, trả đủ
-        var retail = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, bar.Id, 1)],
-            [new CheckoutPayment(PaymentMethod.BankTransfer, 115_000)]));
+        var retail = await Sell(null, [(productId, bar.Id, 1)],
+            [new CheckoutPayment(PaymentMethod.BankTransfer, 115_000)]);
         retail.Number.ShouldBe($"{DateTime.Now:yyyyMMdd}.0002"); // hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày
 
         // Khuyến mãi: giảm 5% và giảm 1.000đ/kg cùng lúc → lấy giá thấp nhất; thợ có giá nhóm 110.000
@@ -144,19 +100,19 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await Send(new SavePromotionCommand(null, "Giảm 5% thép", today, today.AddDays(3), PromotionKind.Percent, 5, true, [productId]));
         var perKg = await Send(new SavePromotionCommand(null, "Thép giảm 1.000đ/kg", today, today, PromotionKind.AmountPerBaseUnit, 1_000, true, [productId]));
         var prices = await Query(new GetSalePricesQuery(null, [bar.Id]));
-        // Cây 7,21kg: 115.000 − 7.210 = 107.790 (thấp hơn giảm 5% = 109.250)
-        prices[bar.Id].ShouldBe(new SalePrice(107_790, PriceSource.Promotion, 115_000, "Thép giảm 1.000đ/kg", today));
+        // Cây 7,21kg: 115.000 − 7.210 = 107.790 (thấp hơn giảm 5% = 109.250), làm tròn 108.000
+        prices[bar.Id].ShouldBe(new SalePrice(108_000, PriceSource.Promotion, 115_000, "Thép giảm 1.000đ/kg", today));
         // Tắt chương trình đ/kg → còn 5%; thợ (110.000) vẫn được giảm 5% trên giá của mình
         await Send(new SavePromotionCommand(perKg, "Thép giảm 1.000đ/kg", today, today, PromotionKind.AmountPerBaseUnit, 1_000, false, [productId]));
-        (await Query(new GetSalePricesQuery(null, [bar.Id])))[bar.Id].Price.ShouldBe(109_250);
-        (await Query(new GetSalePricesQuery(workerId, [bar.Id])))[bar.Id].Price.ShouldBe(104_500);
+        (await Query(new GetSalePricesQuery(null, [bar.Id])))[bar.Id].Price.ShouldBe(109_000);
+        (await Query(new GetSalePricesQuery(workerId, [bar.Id])))[bar.Id].Price.ShouldBe(105_000);
         (await Query(new ListPromotionsQuery())).Count.ShouldBe(2);
         // Hết khuyến mãi để các bước sau tính đúng giá cũ
         await Db(db => db.Promotions.ExecuteDeleteAsync());
 
         // Khách lẻ không được nợ
-        await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(null,
-            [new CheckoutLine(productId, bar.Id, 1)], [])));
+        await Should.ThrowAsync<DomainException>(() => Sell(null,
+            [(productId, bar.Id, 1)], []));
 
         // Thu nợ 500.000
         var collected = await Send(new CollectCustomerDebtCommand(workerId, 500_000, PaymentMethod.Cash));
@@ -175,18 +131,18 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Selling_more_than_stock_is_rejected_when_negative_stock_disabled()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("CO21", "Co PVC 21 Bình Minh", "cái", [],
             [new PriceInput("cái", PriceTier.Retail, 3_000)], []));
         var unitId = (await Query(new SearchProductsQuery("co 21"))).Single().Units.Single().Id;
         await Send(new OpenShiftCommand(0));
 
-        await Should.ThrowAsync<DomainException>(() => Send(new CheckoutSaleCommand(null,
-            [new CheckoutLine(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 15_000)])));
+        await Should.ThrowAsync<DomainException>(() => Sell(null,
+            [(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 15_000)]));
 
         // Transaction rollback: không có hóa đơn và không cấp số hóa đơn
         (await Db(db => db.SalesInvoices.CountAsync())).ShouldBe(0);
-        (await Db(db => db.DocumentSequences.CountAsync())).ShouldBe(0);
+        (await Db(db => db.DocumentSequences.CountAsync(s => s.Prefix == "HD"))).ShouldBe(0);
     }
 
 
@@ -194,7 +150,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Invoice_shows_previous_debt_and_cancel_reverses_stock_debt_and_cash()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("ONG21", "Ống PVC 21", "cây", [],
             [new PriceInput("cây", PriceTier.Retail, 20_000), new PriceInput("cây", PriceTier.Contractor, 18_000)], []));
         var unitId = (await Query(new SearchProductsQuery("ong 21"))).Single().Units.Single().Id;
@@ -211,8 +167,8 @@ public sealed class SalesFlowTests : IAsyncLifetime
             [new ReceiveLine(productId, unitId, 100, 15_000)], PaidAmount: 0));
 
         // Hai hóa đơn nợ: 10 cây (180k nợ hết), rồi 5 cây trả 40k (nợ 50k)
-        var first = await Send(new CheckoutSaleCommand(c1, [new CheckoutLine(productId, unitId, 10)], []));
-        var second = await Send(new CheckoutSaleCommand(c1, [new CheckoutLine(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 40_000)]));
+        var first = await Sell(c1, [(productId, unitId, 10)], []);
+        var second = await Sell(c1, [(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 40_000)]);
 
         var detail = (await Query(new GetInvoiceQuery(second.InvoiceId)))!;
         detail.Total.ShouldBe(90_000);
@@ -222,7 +178,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new GetCustomerCreditQuery(c1))).Remaining.ShouldBe(10_000_000 - 230_000);
 
         // In được ra PDF và ảnh K80
-        await using (var scope = _sp.CreateAsyncScope())
+        await using (var scope = Services.CreateAsyncScope())
         {
             var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
             renderer.RenderPdf(new InvoicePrint(detail), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
@@ -242,7 +198,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Close_out_counts_denominations_compares_with_theoretical_cash_and_prints()
     {
         var owner = await Send(new CreateOwnerAccountCommand("kt", "Thu ngân", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("KT01", "Bóng đèn LED 9W", "cái", [],
             [new PriceInput("cái", PriceTier.Retail, 45_000)], []));
         var unit = (await Query(new SearchProductsQuery("KT01"))).Single().Units.Single();
@@ -253,33 +209,34 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null)),
             [new ReceiveLine(productId, unit.Id, 50, 30_000)], PaidAmount: 0)); // nhập nợ, không chi tiền ca
 
-        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 10)], [new CheckoutPayment(PaymentMethod.Cash, 450_000)]));
-        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 2)], [new CheckoutPayment(PaymentMethod.MoMo, 90_000)]));
+        await Sell(null, [(productId, unit.Id, 10)], [new CheckoutPayment(PaymentMethod.Cash, 450_000)]);
+        await Sell(null, [(productId, unit.Id, 2)], [new CheckoutPayment(PaymentMethod.MoMo, 90_000)]);
         // Trả kết hợp: 20.000 tiền mặt + 25.000 chuyển khoản cho 1 cái 45.000
-        var split = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unit.Id, 1)],
-            [new CheckoutPayment(PaymentMethod.Cash, 20_000), new CheckoutPayment(PaymentMethod.BankTransfer, 25_000)]));
+        var split = await Sell(null, [(productId, unit.Id, 1)],
+            [new CheckoutPayment(PaymentMethod.Cash, 20_000), new CheckoutPayment(PaymentMethod.BankTransfer, 25_000)]);
         split.Debt.ShouldBe(0);
         await Send(new RecordExpenseCommand(30_000, "Tiền xăng"));
 
-        var preview = (await Query(new GetCloseOutQuery()))!;
-        preview.Float.ShouldBe(1_765_000);
-        preview.CashRevenue.ShouldBe(470_000);
-        preview.CashOut.ShouldBe(30_000);
-        preview.ExpectedCash.ShouldBe(1_765_000 + 470_000 - 30_000);
-        preview.Revenue.ShouldBe(585_000);
-        preview.RevenueByMethod.Single(p => p.Method == PaymentMethod.BankTransfer).Amount.ShouldBe(25_000);
-        preview.RevenueByMethod.Single(p => p.Method == PaymentMethod.MoMo).Amount.ShouldBe(90_000);
+        // Đếm mù: trước khi lưu chỉ biết ca nào, mở lúc nào và tiền dự phòng
+        (await Query(new GetOpenShiftQuery()))!.Float.ShouldBe(1_765_000);
 
         // Đếm 2.180.000 (thiếu 25.000): 4 tờ 500k, 1 tờ 100k, 4 tờ 20k
         var count = CashCounts.Denominations.Select(d => new CashCountLine(d, d switch { 500_000 => 4, 100_000 => 1, 20_000 => 4, _ => 0 })).ToList();
         var closed = await Send(new CloseOutShiftCommand(count));
+        closed.Float.ShouldBe(1_765_000);
+        closed.CashRevenue.ShouldBe(470_000);
+        closed.CashOut.ShouldBe(30_000);
+        closed.ExpectedCash.ShouldBe(1_765_000 + 470_000 - 30_000);
+        closed.Revenue.ShouldBe(585_000);
+        closed.RevenueByMethod.Single(p => p.Method == PaymentMethod.BankTransfer).Amount.ShouldBe(25_000);
+        closed.RevenueByMethod.Single(p => p.Method == PaymentMethod.MoMo).Amount.ShouldBe(90_000);
         closed.CountedCash.ShouldBe(2_180_000);
         closed.Variance.ShouldBe(-25_000);
         closed.CashToHandIn.ShouldBe(2_180_000 - 1_765_000);
         closed.Count.Single(l => l.Denomination == 500_000).Count.ShouldBe(4);
-        (await Query(new GetCloseOutQuery())).ShouldBeNull();
+        (await Query(new GetOpenShiftQuery())).ShouldBeNull();
 
-        await using var scope = _sp.CreateAsyncScope();
+        await using var scope = Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
             .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
@@ -293,7 +250,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Supplier_payment_statement_and_purchase_queries()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("DAY25", "Dây điện Cadivi 2.5", "m", [new UnitInput("cuộn", 100)],
             [new PriceInput("m", PriceTier.Retail, 9_000)], []));
         var units = (await Query(new SearchProductsQuery("cadivi"))).Single().Units;
@@ -327,7 +284,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         slip.BalanceAfter.ShouldBe(950_000);
         (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(1_000_000 - 320_000 - 2_000_000);
 
-        await using var scope = _sp.CreateAsyncScope();
+        await using var scope = Services.CreateAsyncScope();
         var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
         renderer.RenderPdf(new DebtStatementPrint(statement), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
         renderer.RenderImages(new DebtPaymentPrint(slip), PaperSize.K80, 203).ShouldNotBeEmpty();
@@ -339,7 +296,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Edit_product_units_prices_and_bulk_change()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var steel = await Send(new AddCategoryCommand("Thép xây dựng"));
         var p10 = await Send(new CreateProductCommand("TC10", "Thép cây phi 10", "kg", [new UnitInput("cây", 7.21m)],
             [new PriceInput("kg", PriceTier.Retail, 16_000), new PriceInput("cây", PriceTier.Retail, 115_000)], [], CategoryId: steel));
@@ -375,8 +332,8 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Import_products_customers_suppliers_and_opening_stock_from_excel()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
-        await using var scope = _sp.CreateAsyncScope();
+        Current.SignIn(owner.User);
+        await using var scope = Services.CreateAsyncScope();
         var excel = scope.ServiceProvider.GetRequiredService<ISpreadsheetService>();
 
         // File "cũ": có tiêu đề cửa hàng ở trên, tên cột viết kiểu khác, số gõ tay kiểu Việt Nam
@@ -439,7 +396,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Reports_compute_gross_profit_stock_aging_and_exports_open()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("VAN21", "Van khóa 21", "cái", [],
             [new PriceInput("cái", PriceTier.Retail, 50_000), new PriceInput("cái", PriceTier.Worker, 45_000)], [], MinStock: 10));
         var unitId = (await Query(new SearchProductsQuery("van 21"))).Single().Units.Single().Id;
@@ -448,8 +405,8 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await Send(new OpenShiftCommand(0));
         await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 30_000)], PaidAmount: 0));
 
-        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unitId, 2)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]));
-        await Send(new CheckoutSaleCommand(worker, [new CheckoutLine(productId, unitId, 10)], [new CheckoutPayment(PaymentMethod.BankTransfer, 50_000)]));
+        await Sell(null, [(productId, unitId, 2)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]);
+        await Sell(worker, [(productId, unitId, 10)], [new CheckoutPayment(PaymentMethod.BankTransfer, 50_000)]);
         await Send(new RecordExpenseCommand(20_000, "Nước uống"));
 
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -475,14 +432,14 @@ public sealed class SalesFlowTests : IAsyncLifetime
         foreach (var kind in Enum.GetValues<ImportKind>())
         {
             var template = await Query(new GetImportTemplateQuery(kind));
-            await using var scope = _sp.CreateAsyncScope();
+            await using var scope = Services.CreateAsyncScope();
             var read = scope.ServiceProvider.GetRequiredService<ISpreadsheetService>().Read(new MemoryStream(template.Content), ImportTemplates.For(kind));
             read.MissingColumns.ShouldBeEmpty();
             read.Rows.ShouldNotBeEmpty();
         }
 
         // Thu ngân không xem được báo cáo lãi
-        _user.SignIn(owner with { Roles = Role.Cashier });
+        Current.SignIn(owner.User with { Roles = Role.Cashier });
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new SalesReportQuery(today, today)));
         (await Query(new StockReportQuery())).Single().Value.ShouldBe(0);
     }
@@ -492,41 +449,42 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Owner_manages_users_audit_log_records_commands_and_backup_works()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var cashierId = await Send(new SaveUserCommand(null, "Lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
-        (await Query(new SignInQuery("lan", "thungan1"))).Roles.ShouldBe(Role.Cashier);
+        (await SignIn("lan", "thungan1")).Roles.ShouldBe(Role.Cashier);
         await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(null, "lan", "Trùng", Role.Cashier, 0, true, "abcdef")));
-        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(owner.Id, "di", "Dì Ba", Role.Manager, 100, true, null)));
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(owner.User.Id, "di", "Dì Ba", Role.Manager, 100, true, null)));
 
         // Khóa tài khoản: không đăng nhập được; đổi vai trò và mật khẩu
         await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, false, null));
-        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new SignInQuery("lan", "thungan1")));
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => SignIn("lan", "thungan1"));
         await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, true, "matkhaumoi"));
-        var lan = await Query(new SignInQuery("lan", "matkhaumoi"));
+        var lan = await SignIn("lan", "matkhaumoi");
         (await Query(new ListUsersQuery())).Count.ShouldBe(2);
 
         // Thu ngân không quản lý người dùng được; tự đổi mật khẩu được
-        _user.SignIn(lan);
+        Current.SignIn(lan);
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Send(new SaveUserCommand(null, "x", "X", Role.Owner, 0, true, "123456")));
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new ListUsersQuery()));
-        await Should.ThrowAsync<DomainException>(() => Send(new ChangeOwnPasswordCommand("sai", "matkhau3")));
+        await Should.ThrowAsync<ForbiddenException>(() => Send(new ChangeOwnPasswordCommand("sai", "matkhau3")));
         await Send(new ChangeOwnPasswordCommand("matkhaumoi", "matkhau3"));
-        (await Query(new SignInQuery("lan", "matkhau3"))).Id.ShouldBe(cashierId);
+        (await SignIn("lan", "matkhau3")).Id.ShouldBe(cashierId);
 
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var today = DateOnly.FromDateTime(DateTime.Now);
         var log = await Query(new SearchAuditQuery(today, today));
-        log.Count.ShouldBe(5); // tạo chủ, 3 lần lưu người dùng thành công, đổi mật khẩu; lỗi thì không ghi
+        log.Count(a => a.Action == "SignIn").ShouldBe(3); // chỉ ghi lần đăng nhập đúng
+        log.Count(a => a.Action != "SignIn").ShouldBe(5); // tạo chủ, 3 lần lưu người dùng thành công, đổi mật khẩu; lỗi thì không ghi
         log.ShouldContain(a => a.Action == "ChangeOwnPassword" && a.UserName == "Chị Lan");
         log.ShouldAllBe(a => a.Details == null || !a.Details.Contains("matkhau"));
         (await Query(new SearchAuditQuery(today, today, "Lan"))).ShouldNotBeEmpty();
 
-        await using var scope = _sp.CreateAsyncScope();
+        await using var scope = Services.CreateAsyncScope();
         var backup = scope.ServiceProvider.GetRequiredService<IBackupService>();
         var info = await backup.BackupAsync(default);
         File.Exists(info.Path).ShouldBeTrue();
         info.SizeBytes.ShouldBeGreaterThan(100_000);
-        backup.List().ShouldContain(b => b.Path == info.Path);
+        (await backup.ListAsync(default)).ShouldContain(b => b.Path == info.Path);
     }
 
 
@@ -534,7 +492,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Customer_and_supplier_returns_adjust_stock_debt_cash_and_revenue()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var productId = await Send(new CreateProductCommand("CB16", "CB 16A", "cái", [],
             [new PriceInput("cái", PriceTier.Retail, 100_000)], []));
         var unitId = (await Query(new SearchProductsQuery("cb 16"))).Single().Units.Single().Id;
@@ -543,8 +501,11 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await Send(new OpenShiftCommand(0));
         await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 60_000)], PaidAmount: 0));
 
-        // Bán nợ 10 cái, giảm cả đơn 50k → mỗi cái hoàn 95k
-        var sale = await Send(new CheckoutSaleCommand(customer, [new CheckoutLine(productId, unitId, 10)], [], OrderDiscount: 50_000));
+        // Bán nợ 10 cái lúc đang khuyến mãi 5% → mỗi cái hoàn 95k, dù sau đó khuyến mãi đã hết
+        var now = DateOnly.FromDateTime(DateTime.Today);
+        await Send(new SavePromotionCommand(null, "Giảm 5%", now, now, PromotionKind.Percent, 5, true, [productId]));
+        var sale = await Sell(customer, [(productId, unitId, 10)], []);
+        await Db(db => db.Promotions.ExecuteDeleteAsync());
         sale.Debt.ShouldBe(950_000);
         var returnable = await Query(new GetReturnableInvoiceQuery(sale.InvoiceId));
         var line = returnable.Lines.ShouldHaveSingleItem();
@@ -567,13 +528,13 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new GetReturnableInvoiceQuery(sale.InvoiceId))).Lines[0].Remaining.ShouldBe(5);
 
         // Khách lẻ không trừ nợ được; trả không hóa đơn thì thu ngân cần chủ duyệt
-        var walkInSale = await Send(new CheckoutSaleCommand(null, [new CheckoutLine(productId, unitId, 1)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]));
+        var walkInSale = await Sell(null, [(productId, unitId, 1)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]);
         var walkInLine = (await Query(new GetReturnableInvoiceQuery(walkInSale.InvoiceId))).Lines[0].InvoiceLineId;
         await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(walkInSale.InvoiceId, null,
             [new ReturnLineRequest(walkInLine, 1)], null, 0, RefundMethod.DebtCredit, null)));
 
         var cashierId = await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
-        _user.SignIn(await Query(new SignInQuery("lan", "thungan1")));
+        Current.SignIn(await SignIn("lan", "thungan1"));
         await Send(new OpenShiftCommand(0));
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new CreateSalesReturnCommand(null, customer, [],
             [new FreeReturnLine(productId, unitId, 1, 90_000)], 0, RefundMethod.DebtCredit, "Không còn hóa đơn")));
@@ -582,7 +543,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         (await Query(new GetCustomerCreditQuery(customer))).CurrentDebt.ShouldBe(950_000 - 285_000 - 90_000);
 
         // Báo cáo: doanh thu 950k + 100k − 285k − 180k − 90k; giá vốn chỉ trừ phần nhập lại kho
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var today = DateOnly.FromDateTime(DateTime.Now);
         var report = await Query(new SalesReportQuery(today, today));
         report.Revenue.ShouldBe(950_000 + 100_000 - 285_000 - 180_000 - 90_000);
@@ -603,7 +564,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     public async Task Stock_count_adjusts_by_variance_even_with_sales_during_counting()
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var unitOf = new Dictionary<Guid, Guid>();
         async Task<Guid> Product(string code, string name)
         {
@@ -626,7 +587,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         count.Lines.Select(l => l.Code).ShouldBe(["THEP10", "THEP12"]);
 
         // Đang kiểm vẫn bán 5 cây phi 10
-        await Send(new CheckoutSaleCommand(null, [new CheckoutLine(phi10, unitOf[phi10], 5)], [new CheckoutPayment(PaymentMethod.Cash, 500_000)]));
+        await Sell(null, [(phi10, unitOf[phi10], 5)], [new CheckoutPayment(PaymentMethod.Cash, 500_000)]);
 
         // Đếm được phi 10 = 48 (thiếu 2 so với lúc chụp), phi 12 = 31 (thừa 1)
         var l10 = count.Lines.Single(l => l.Code == "THEP10").Id;
@@ -638,13 +599,13 @@ public sealed class SalesFlowTests : IAsyncLifetime
 
         // Quản lý không tự duyệt được, cần chủ
         await Send(new SaveUserCommand(null, "quanly", "Anh Hai", Role.Manager, 5, true, "quanly1"));
-        _user.SignIn(await Query(new SignInQuery("quanly", "quanly1")));
+        Current.SignIn(await SignIn("quanly", "quanly1"));
         (await Query(new GetStockCountQuery(countId))).Lines.ShouldAllBe(l => l.VarianceValue == 0);
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new ApproveStockCountCommand(countId, null)));
         (await Send(new ApproveStockCountCommand(countId, "Kiểm cuối tháng", new ApprovalCredentials("di", "matkhau123")))).ShouldBe(2);
 
         // Tồn = hiện tại + chênh lệch: phi 10 = 50 − 5 bán − 2 thiếu = 43; phi 12 = 31; ống không đổi
-        _user.SignIn(owner);
+        Current.SignIn(owner.User);
         var stock = await Db(db => db.StockItems.ToDictionaryAsync(s => s.ProductId, s => s.OnHand.Value));
         stock[phi10].ShouldBe(43m);
         stock[phi12].ShouldBe(31m);
@@ -653,7 +614,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
         await Should.ThrowAsync<DomainException>(() => Send(new RecordStockCountsCommand(countId, [new CountEntry(l10, 1)])));
         (await Query(new ListStockCountsQuery())).Single().Status.ShouldBe(HardwareHub.Domain.Inventory.StockCountStatus.Approved);
 
-        await using var scope = _sp.CreateAsyncScope();
+        await using var scope = Services.CreateAsyncScope();
         var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
         var final = await Query(new GetStockCountQuery(countId));
         renderer.RenderPdf(new StockCountPrint(final, false), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
@@ -664,7 +625,7 @@ public sealed class SalesFlowTests : IAsyncLifetime
     [Fact]
     public async Task Sample_data_loads_cleanly_with_six_digit_codes_by_category()
     {
-        _user.SignIn(await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123")));
+        Current.SignIn((await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123"))).User);
 
         var products = await Send(new ImportDataCommand(ImportKind.Products, SampleData.ProductRows()));
         products.Rows.ShouldAllBe(r => r.Status == RowStatus.Ok);
@@ -709,25 +670,14 @@ public sealed class SalesFlowTests : IAsyncLifetime
             return await db.SaveChangesAsync();
         });
 
-        await Should.ThrowAsync<ForbiddenException>(() => Query(new SignInQuery("chu", "saimatkhau")));
+        await Should.ThrowAsync<ForbiddenException>(() => SignIn("chu", "saimatkhau"));
         (await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync())).ShouldBe(legacy);
 
-        (await Query(new SignInQuery("chu", "matkhau123"))).Username.ShouldBe("chu");
+        (await SignIn("chu", "matkhau123")).Username.ShouldBe("chu");
         var upgraded = await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync());
         upgraded.ShouldStartWith("$argon2id$v=19$m=65536,t=3,p=4$");
 
-        (await Query(new SignInQuery("chu", "matkhau123"))).Username.ShouldBe("chu");
+        (await SignIn("chu", "matkhau123")).Username.ShouldBe("chu");
         (await Db(db => db.Users.Select(u => u.PasswordHash).SingleAsync())).ShouldBe(upgraded);
-    }
-
-    private sealed class TestUser : ICurrentUser
-    {
-        private SignedInUser? _user;
-        public void SignIn(SignedInUser user) => _user = user;
-        public Guid UserId => _user?.Id ?? Guid.Empty;
-        public string DisplayName => _user?.DisplayName ?? "test";
-        public Role Roles => _user?.Roles ?? Role.None;
-        public decimal MaxDiscountPercent => _user?.MaxDiscountPercent ?? 0;
-        public bool IsAuthenticated => _user is not null;
     }
 }

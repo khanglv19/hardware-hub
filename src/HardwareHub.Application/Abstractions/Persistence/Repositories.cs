@@ -5,6 +5,7 @@ using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Inventory;
 using HardwareHub.Domain.Partners;
+using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.Application.Abstractions.Persistence;
 
@@ -58,6 +59,27 @@ public interface IDebtRepository : IRepository<DebtItem>
 public interface IShiftRepository : IRepository<Shift>
 {
     Task<Shift?> GetOpenShiftAsync(Guid cashierId, CancellationToken ct);
+    /// <summary>Chỉ lấy mã ca, không tải các khoản thu chi.</summary>
+    Task<Guid?> GetOpenShiftIdAsync(Guid cashierId, CancellationToken ct);
+}
+
+public interface ICounterOrderRepository : IRepository<CounterOrder>
+{
+    /// <summary>Giỏ đang mở của thu ngân, khóa tới hết transaction để hai thao tác cùng lúc không ghi đè nhau.</summary>
+    Task<CounterOrder?> GetActiveAsync(Guid cashierId, CancellationToken ct);
+    /// <summary>Giỏ đang mở và các đơn treo của thu ngân (chỉ đọc).</summary>
+    Task<IReadOnlyList<CounterOrder>> GetOpenAsync(Guid cashierId, CancellationToken ct);
+    void AddAction(CounterAction action);
+}
+
+public interface ILoginSessionRepository
+{
+    void Add(LoginSession session);
+    Task<LoginSession?> FindAsync(string tokenHash, CancellationToken ct);
+    /// <summary>Kết thúc các phiên của một người, trừ phiên <paramref name="exceptId"/> (phiên đang dùng).</summary>
+    Task EndAllAsync(Guid userId, Guid? exceptId, CancellationToken ct);
+    Task EndAsync(Guid sessionId, CancellationToken ct);
+    Task DeleteExpiredAsync(DateTime now, CancellationToken ct);
 }
 
 /// <summary>

@@ -68,7 +68,7 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
             var returned = dayReturns.Sum(r => r.RefundAmount.Amount);
             var revenue = g.Sum(i => i.Total.Amount) - returned;
             var cost = g.Sum(i => costByInvoice.GetValueOrDefault(i.Id)) - dayReturns.Sum(r => restockByReturn.GetValueOrDefault(r.Id));
-            var discounts = g.Sum(i => i.Lines.Sum(l => l.Discount.Amount) + i.OrderDiscount.Amount + i.RoundingDiscount.Amount);
+            var discounts = g.Sum(i => i.Lines.Sum(l => l.Discount.Amount) + i.OrderDiscount.Amount); // làm tròn tổng không phải giảm giá
             var payments = g.SelectMany(i => i.Payments).ToList();
             return new SalesDayRow(date, g.Count, revenue, discounts, cost, revenue - cost,
                 payments.Where(p => p.Method == PaymentMethod.Cash).Sum(p => p.Amount.Amount),

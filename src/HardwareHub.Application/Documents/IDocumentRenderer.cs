@@ -23,7 +23,8 @@ public interface IDocumentRenderer
 /// <summary>Các loại chứng từ in được.</summary>
 public abstract record PrintableDocument;
 
-public sealed record InvoicePrint(InvoiceDetailDto Invoice) : PrintableDocument;
+/// <param name="Copy">Lần in thứ mấy; từ 2 trở đi in thêm chữ "Bản in lại".</param>
+public sealed record InvoicePrint(InvoiceDetailDto Invoice, int Copy = 1) : PrintableDocument;
 
 public sealed record DebtStatementPrint(Debts.DebtStatementDto Statement) : PrintableDocument;
 

@@ -11,13 +11,13 @@ public sealed record EffectivePrices(long? CustomerPrice, long? TierPrice, long?
     /// <summary>Các chương trình khuyến mãi đang chạy cho mặt hàng này.</summary>
     public IReadOnlyList<Domain.Pricing.Promotion> Promotions { get; init; } = [];
 
-    /// <summary>Giá bán sau khi chọn giá riêng → giá nhóm → giá lẻ rồi áp khuyến mãi; kèm giá trước khuyến mãi.</summary>
-    public (Domain.Pricing.ResolvedPrice Price, long Regular, Domain.Pricing.Promotion? Promotion)? Resolve()
+    /// <summary>Giá bán sau khi chọn giá riêng → giá nhóm → giá lẻ, áp khuyến mãi rồi làm tròn; kèm giá trước khuyến mãi.</summary>
+    public SalePrice? Resolve(Domain.Pricing.PriceRounding rounding)
     {
         static Domain.Common.Money? Of(long? v) => v is { } a ? new Domain.Common.Money(a) : null;
         if (Domain.Pricing.PriceResolver.Resolve(Of(CustomerPrice), Of(TierPrice), Of(RetailPrice)) is not { } baseline) return null;
         var (final, promo) = Domain.Pricing.PriceResolver.ApplyPromotions(baseline, Promotions, Factor);
-        return (final, baseline.Price.Amount, promo);
+        return new SalePrice(rounding.UnitPrice(final.Price).Amount, final.Source, rounding.UnitPrice(baseline.Price).Amount, promo?.Name, promo?.EndDate);
     }
 }
 

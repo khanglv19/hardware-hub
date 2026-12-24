@@ -10,7 +10,7 @@ namespace HardwareHub.Infrastructure.Documents;
 
 internal sealed partial class DocumentRenderer
 {
-    private void Invoice(IContainer container, InvoiceDetailDto inv, PaperSize size)
+    private void Invoice(IContainer container, InvoiceDetailDto inv, int copy, PaperSize size)
     {
         var compact = size == PaperSize.K80;
         container.Column(col =>
@@ -19,6 +19,7 @@ internal sealed partial class DocumentRenderer
             StoreHeader(col, compact);
             col.Item().PaddingTop(4).AlignCenter().Text(inv.Status == SalesInvoiceStatus.Cancelled ? "HÓA ĐƠN BÁN HÀNG (ĐÃ HỦY)" : "HÓA ĐƠN BÁN HÀNG")
                 .Bold().FontSize(compact ? 11 : 13);
+            if (copy > 1) col.Item().AlignCenter().Text($"BẢN IN LẠI (lần {copy})").Bold();
             col.Item().AlignCenter().Text($"Số: {inv.Number}   {D(inv.CompletedAt)}");
 
             col.Item().PaddingTop(4).Text(t => { t.Span("Khách: ").SemiBold(); t.Span(inv.CustomerName); });
@@ -34,7 +35,7 @@ internal sealed partial class DocumentRenderer
             col.Item().PaddingTop(4).LineHorizontal(0.5f);
             Row(col, "Tiền hàng", M(inv.Subtotal));
             if (inv.LineDiscounts + inv.OrderDiscount > 0) Row(col, "Giảm giá", "-" + M(inv.LineDiscounts + inv.OrderDiscount));
-            if (inv.RoundingDiscount > 0) Row(col, "Bớt lẻ", "-" + M(inv.RoundingDiscount));
+            if (inv.RoundingDiscount != 0) Row(col, "Làm tròn", (inv.RoundingDiscount > 0 ? "-" : "+") + M(Math.Abs(inv.RoundingDiscount)));
             Row(col, "TỔNG CỘNG", M(inv.Total), bold: true);
             foreach (var p in inv.Payments)
                 Row(col, p.Method.DisplayName(), M(p.Amount));

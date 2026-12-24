@@ -4,6 +4,7 @@ using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Catalog;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
@@ -217,7 +218,7 @@ internal sealed class ImportDataHandler(
     IStockRepository stock,
     IDocumentNumberGenerator numbers,
     ICurrentUser user,
-    StoreOptions options,
+    IStoreSettings settings,
     IClock clock) : ICommandHandler<ImportDataCommand, ImportPreview>
 {
     public async Task<ImportPreview> HandleAsync(ImportDataCommand cmd, CancellationToken ct)
@@ -225,6 +226,7 @@ internal sealed class ImportDataHandler(
         var plan = await planner.PlanAsync(cmd.Kind, cmd.Rows, ct);
         var now = clock.Now;
         var note = $"Chuyển từ Excel {now:dd/MM/yyyy}";
+        var defaultDebtDays = (await settings.GetStoreAsync(ct)).DefaultCustomerDebtDays;
 
         switch (cmd.Kind)
         {
@@ -270,12 +272,12 @@ internal sealed class ImportDataHandler(
                 {
                     var code = c.Code ?? await numbers.NextCodeAsync("KH", 4, ct);
                     var customer = Customer.Create(code, c.Name, c.Tier, c.Phone, c.Address);
-                    customer.SetCreditTerms(new Money(c.Limit), c.Days ?? options.DefaultCustomerDebtDays);
+                    customer.SetCreditTerms(new Money(c.Limit), c.Days ?? defaultDebtDays);
                     if (c.Note is { } n) customer.UpdateContact(c.Name, c.Phone, c.Address, n);
                     customers.Add(customer);
                     if (c.Debt > 0)
                         debts.Add(DebtItem.Open(PartyType.Customer, customer.Id, DebtSource.OpeningBalance, new DocumentInfo(null, "NỢ ĐẦU KỲ"),
-                            now, new Money(c.Debt), c.Days ?? options.DefaultCustomerDebtDays, null, note));
+                            now, new Money(c.Debt), c.Days ?? defaultDebtDays, null, note));
                 }
                 break;
 
