@@ -1,0 +1,12 @@
+{
+  "extraKnownMarketplaces": {
+    "my-ai-skills": {
+      "source": { "source": "github", "repo": "khanglv19/my-ai-skills" }
+    }
+  },
+  "enabledPlugins": {
+    "nextjs@my-ai-skills": true,
+    "vercel@my-ai-skills": true,
+    "winui@my-ai-skills": true
+  }
+}
