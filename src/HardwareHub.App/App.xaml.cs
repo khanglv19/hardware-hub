@@ -6,6 +6,8 @@ using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
 using HardwareHub.Application;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Settings;
+using HardwareHub.Contracts;
 using HardwareHub.Infrastructure;
 using HardwareHub.Infrastructure.Persistence;
 using Serilog;
@@ -50,12 +52,12 @@ public partial class App : Microsoft.UI.Xaml.Application
             })
             .ConfigureServices((ctx, services) =>
             {
-                var store = ctx.Configuration.GetSection(StoreOptions.Section).Get<StoreOptions>() ?? new StoreOptions();
-                services.AddSingleton(store);
+                // Bán hàng, trả hàng, thu nợ, kết toán, đăng nhập đều đi qua máy chủ HardwareHub (dịch vụ Windows trên máy này)
+                var api = ctx.Configuration["Api:BaseUrl"] ?? throw new InvalidOperationException("Thiếu 'Api:BaseUrl' trong appsettings.json.");
+                services.AddSingleton(new HardwareHubClient(new HttpClient { BaseAddress = new Uri(api), Timeout = TimeSpan.FromSeconds(30) }));
+                services.AddSingleton(new StoreOptions());
                 services.AddSingleton(ctx.Configuration.GetSection(PrintingOptions.Section).Get<PrintingOptions>() ?? new PrintingOptions());
-                services.AddSingleton(ctx.Configuration.GetSection(BackupOptions.Section).Get<BackupOptions>() ?? new BackupOptions());
                 services.AddSingleton<SettingsService>();
-                services.AddHostedService<AutoBackupService>();
                 services.AddSingleton<PrintService>();
                 services.AddSingleton<IDialogService, DialogService>();
 
@@ -104,6 +106,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         {
             await using var scope = Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            await SettingsService.ImportOldSettingsAsync(scope.ServiceProvider.GetRequiredService<IStoreSettings>(), Services.GetRequiredService<IConfiguration>());
 #if DEBUG
             if (Environment.GetCommandLineArgs().Contains("--smoke")) { await SmokeTestAsync(); return; }
 #endif
@@ -115,25 +118,4 @@ public partial class App : Microsoft.UI.Xaml.Application
             ((MainWindow)_window).ShowFatal("Không kết nối được SQL Server. Kiểm tra dịch vụ SQL Server và chuỗi kết nối trong appsettings.json.\n\n" + ex.Message);
         }
     }
-
-#if DEBUG
-    /// <summary>Chỉ bản Debug: đăng nhập giả quyền chủ, mở lần lượt mọi màn hình để bắt lỗi XAML/binding lúc chạy, rồi thoát.</summary>
-    private async Task SmokeTestAsync()
-    {
-        Services.GetRequiredService<UserSession>().SignIn(new Application.Identity.SignedInUser(Guid.Empty, "smoke", "Kiểm thử", Domain.Identity.Role.Owner, 100));
-        var window = (MainWindow)_window!;
-        window.ShowLogin();
-        window.RootFrame.Navigate(typeof(Views.ShellPage));
-        await Task.Delay(1500);
-        var shell = (Views.ShellPage)window.RootFrame.Content;
-        foreach (var tag in shell.MenuTags)
-        {
-            shell.Select(tag);
-            await Task.Delay(1500);
-            Log.Information("SMOKE ok {Page}", tag);
-        }
-        Log.Information("SMOKE done");
-        Exit();
-    }
-#endif
 }

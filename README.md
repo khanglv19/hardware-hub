@@ -3,14 +3,15 @@
 **Plumbing, Electrical & Hardware Supply Management System**
 *Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
-Ứng dụng desktop **WinUI 3 (.NET 10)** + **SQL Server**, chạy offline trên máy tại quầy: bán hàng, kho, công nợ, quỹ ca, báo cáo.
+App tính tiền **WinUI 3** → máy chủ **ASP.NET Core (.NET 10)** → **SQL Server**, chạy offline trên máy tại quầy: bán hàng, kho, công nợ, quỹ ca, báo cáo.
+Phần quản trị đang được tách dần sang web.
 
-Kiến trúc: **Modular Monolith + Layered + Event-Driven (trong tiến trình) + CQRS nhẹ**. Chi tiết: [docs/architecture.md](docs/architecture.md).
+Kiến trúc: **Client–Server 3 tầng, Modular Monolith + Layered + Event-Driven (trong tiến trình) + CQRS nhẹ**. Chi tiết: [docs/architecture.md](docs/architecture.md).
 
 ## Yêu cầu
 
 - Windows 10 1809+ hoặc Windows 11, .NET SDK 10+
-- SQL Server (Express/Developer) chạy ở máy cục bộ (`Server=.`); đổi trong `src/HardwareHub.App/appsettings.json` nếu khác
+- SQL Server (Express/Developer) chạy ở máy cục bộ (`Server=.`); đổi trong `appsettings.json` của cả `HardwareHub.Api` và `HardwareHub.App` nếu khác
 
 ## Chạy
 
@@ -18,10 +19,18 @@ Kiến trúc: **Modular Monolith + Layered + Event-Driven (trong tiến trình) 
 dotnet tool restore
 dotnet build HardwareHub.slnx
 dotnet test HardwareHub.slnx
-dotnet run --project src/HardwareHub.App
+dotnet run --project src/HardwareHub.Api     # cửa sổ 1: máy chủ
+dotnet run --project src/HardwareHub.App     # cửa sổ 2: app tính tiền
 ```
 
-Lần chạy đầu, app tự tạo CSDL `HardwareHub` (migration) và hỏi tạo tài khoản chủ cửa hàng.
+Dùng hằng ngày thì cài máy chủ thành dịch vụ Windows, tự chạy khi mở máy (PowerShell mở bằng quyền quản trị):
+
+```powershell
+.\deploy\install-api.ps1               # cài hoặc cập nhật
+.\deploy\install-api.ps1 -Uninstall    # gỡ, dữ liệu giữ nguyên
+```
+
+Lần chạy đầu, máy chủ tự tạo CSDL `HardwareHub` (migration) và hỏi tạo tài khoản chủ cửa hàng.
 
 Muốn dùng thử: vào **Nhập/xuất Excel → Nạp dữ liệu mẫu** để thêm 81 mặt hàng (11 nhóm, kèm bảng giá 4 nhóm khách và tồn đầu kỳ) và 11 nhà cung cấp.
 Mã hàng 6 số = đầu mã nhóm 2 số + số thứ tự 4 số (nhóm 10 Thép xây dựng → 100001); thêm hàng mới để trống mã thì phần mềm tự cấp theo nhóm.
@@ -47,5 +56,5 @@ sqlcmd -S . -E -C -Q "ALTER DATABASE [HardwareHub] SET SINGLE_USER WITH ROLLBACK
 
 ## Cài đặt người dùng
 
-Cài đặt sửa trong app (thông tin cửa hàng, máy in, sao lưu) lưu ở `%LOCALAPPDATA%\HardwareHub\settings.json` và đè lên `appsettings.json`.
-Nhật ký thao tác (ai làm gì, lúc nào) nằm trong bảng `system.AuditLog`, xem ở **Cài đặt → Nhật ký thao tác**; log kỹ thuật ở `%LOCALAPPDATA%\HardwareHub\logs`.
+Cài đặt cửa hàng và sao lưu lưu trong cơ sở dữ liệu. Máy in và khổ giấy là của từng máy, lưu ở `%LOCALAPPDATA%\HardwareHub\settings.json`.
+Nhật ký thao tác (ai làm gì, lúc nào) nằm trong bảng `system.AuditLog`, xem ở **Cài đặt → Nhật ký thao tác**; log kỹ thuật của app ở `%LOCALAPPDATA%\HardwareHub\logs`, của máy chủ ở `%PROGRAMDATA%\HardwareHub\logs`.

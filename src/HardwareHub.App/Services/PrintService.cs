@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Drawing.Printing;
 using HardwareHub.Application.Documents;
-using HardwareHub.Application.Sales;
+using HardwareHub.Contracts;
 using Microsoft.Extensions.Logging;
 using PaperSize = HardwareHub.Application.Documents.PaperSize;
 
@@ -23,20 +23,21 @@ public sealed class PrintingOptions
 /// In chứng từ: dựng ảnh từ cùng bố cục với PDF (QuestPDF) rồi gửi ra máy in qua driver Windows,
 /// nên in được tiếng Việt trên mọi máy in nhiệt có driver, không phụ thuộc bảng mã ESC/POS.
 /// </summary>
-public sealed class PrintService(IUseCases useCases, IDocumentRenderer renderer, PrintingOptions options, ILogger<PrintService> logger)
+public sealed class PrintService(HardwareHubClient api, IDocumentRenderer renderer, PrintingOptions options, ILogger<PrintService> logger)
 {
     public static IReadOnlyList<string> InstalledPrinters() => PrinterSettings.InstalledPrinters.Cast<string>().ToList();
 
     public async Task PrintInvoiceAsync(Guid invoiceId, PaperSize size)
     {
-        var invoice = await useCases.QueryAsync(new GetInvoiceQuery(invoiceId)) ?? throw new InvalidOperationException("Không tìm thấy hóa đơn.");
-        await PrintAsync(new InvoicePrint(invoice), size, invoice.Number ?? "hoa-don");
+        // Máy chủ đếm số lần in: từ lần thứ hai hóa đơn có chữ "Bản in lại"
+        var (invoice, copy) = await api.PrintInvoiceAsync(invoiceId);
+        await PrintAsync(new InvoicePrint(invoice, copy), size, invoice.Number ?? "hoa-don");
     }
 
     public async Task<string> SaveInvoicePdfAsync(Guid invoiceId, PaperSize size)
     {
-        var invoice = await useCases.QueryAsync(new GetInvoiceQuery(invoiceId)) ?? throw new InvalidOperationException("Không tìm thấy hóa đơn.");
-        return SavePdf(new InvoicePrint(invoice), size, invoice.Number ?? "hoa-don");
+        var (invoice, copy) = await api.PrintInvoiceAsync(invoiceId);
+        return SavePdf(new InvoicePrint(invoice, copy), size, invoice.Number ?? "hoa-don");
     }
 
     public Task PrintAsync(PrintableDocument document, PaperSize size, string jobName) => Task.Run(() =>

@@ -58,7 +58,7 @@ public static class RolePermissions
         [Role.Cashier] =
         [
             Permission.SellAtCounter, Permission.SellOnCredit, Permission.CollectDebt, Permission.ManageShift,
-            Permission.ViewInvoices, Permission.ProcessReturns, Permission.ManageCustomers,
+            Permission.ViewInvoices, Permission.ProcessReturns,
         ],
         [Role.Warehouse] = [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ManageSuppliers],
     };

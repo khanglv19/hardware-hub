@@ -3,121 +3,98 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HardwareHub.App.Helpers;
 using HardwareHub.App.Services;
-using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Documents;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Sales;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Pricing;
 
 namespace HardwareHub.App.ViewModels;
 
-/// <summary>Một dòng trong giỏ hàng tại quầy.</summary>
+/// <summary>
+/// Một dòng trong giỏ hàng. Giá và thành tiền do máy chủ tính; ở đây chỉ đổi được số lượng và đơn vị,
+/// mỗi lần đổi là gửi lên máy chủ ngay để ghi nhật ký.
+/// </summary>
 public sealed partial class CartLineViewModel : ObservableObject
 {
     private readonly PosViewModel _owner;
-    private readonly Dictionary<Guid, SalePrice> _prices = [];
-
-    public CartLineViewModel(PosViewModel owner, ProductSearchItem product, ProductUnitDto unit, decimal quantity)
-    {
-        _owner = owner;
-        Product = product;
-        Units = product.Units;
-        SelectedUnit = unit;
-        Quantity = (double)quantity;
-    }
-
-    public ProductSearchItem Product { get; }
-    public IReadOnlyList<ProductUnitDto> Units { get; }
-
-    [ObservableProperty] public partial ProductUnitDto SelectedUnit { get; set; }
-    [ObservableProperty] public partial double Quantity { get; set; }
-    [ObservableProperty] public partial double UnitPrice { get; set; }
-    [ObservableProperty] public partial double Discount { get; set; }
-    [ObservableProperty] public partial bool IsManualPrice { get; set; }
-    [ObservableProperty] public partial string PriceSourceText { get; set; } = "";
-
-    public long Amount => Money.FromDecimal((decimal)Quantity * (long)UnitPrice).Amount - (long)Discount;
-    public string AmountText => Format.Money(Amount);
-    public string BaseQuantityText => SelectedUnit.IsBase ? "" : $"= {Format.Quantity((decimal)Quantity * SelectedUnit.Factor)} {Product.BaseUnit}";
-
-    internal void SetPrices(IReadOnlyDictionary<Guid, SalePrice> prices)
-    {
-        foreach (var u in Units) if (prices.TryGetValue(u.Id, out var p)) _prices[u.Id] = p;
-        if (!IsManualPrice) ApplyPrice();
-    }
-
+    private CartLineDto _line;
     private bool _applying;
 
-    private void ApplyPrice()
+    public CartLineViewModel(PosViewModel owner, CartLineDto line)
+    {
+        _owner = owner;
+        _line = line;
+        Units = line.Units;
+        Apply(line);
+    }
+
+    public Guid Id => _line.Id;
+    public Guid ProductId => _line.ProductId;
+    public string Name => _line.ProductName;
+    public string Code => _line.ProductCode;
+    public IReadOnlyList<CartUnitDto> Units { get; }
+
+    [ObservableProperty] public partial CartUnitDto SelectedUnit { get; set; }
+    [ObservableProperty] public partial double Quantity { get; set; }
+
+    public string UnitPriceText => _line.Problem is null ? Format.Money(_line.UnitPrice) : "—";
+    public string AmountText => Format.Money(_line.Amount);
+    public string BaseQuantityText => SelectedUnit.IsBase ? "" : $"= {Format.Quantity(_line.Quantity * SelectedUnit.Factor)} {_line.BaseUnit}";
+    public string PriceSourceText => _line.Problem ?? _line.Source switch
+    {
+        PriceSource.Customer => "giá riêng",
+        PriceSource.Tier => "giá nhóm",
+        PriceSource.Promotion => $"giá KM (gốc {Format.Money(_line.RegularPrice)})",
+        _ => "giá lẻ",
+    };
+
+    /// <summary>Hiện đúng những gì máy chủ đang lưu (cũng dùng để trả lại giá trị cũ khi thao tác bị từ chối).</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(SelectedUnit))]
+    internal void Apply(CartLineDto line)
     {
         _applying = true;
-        if (_prices.TryGetValue(SelectedUnit.Id, out var p))
-        {
-            UnitPrice = p.Price;
-            PriceSourceText = p.Source switch
-            {
-                PriceSource.Customer => "giá riêng",
-                PriceSource.Tier => "giá nhóm",
-                PriceSource.Promotion => $"giá KM (gốc {Format.Money(p.RegularPrice)})",
-                _ => "giá lẻ",
-            };
-        }
-        else
-        {
-            UnitPrice = 0;
-            PriceSourceText = "chưa có giá";
-        }
+        _line = line;
+        SelectedUnit = Units.First(u => u.Id == line.ProductUnitId);
+        Quantity = (double)line.Quantity;
         _applying = false;
-    }
-
-    private bool _restoringUnit;
-
-    partial void OnSelectedUnitChanged(ProductUnitDto oldValue, ProductUnitDto newValue)
-    {
-        // Ô chọn đơn vị trong danh sách được tái sử dụng khi cuộn/thêm dòng: lúc gắn lại danh sách nó đẩy null về,
-        // giữ nguyên đơn vị cũ thay vì làm hỏng giá (trước đây gây lỗi văng app).
-        if (newValue is null)
-        {
-            if (oldValue is null) return;
-            _restoringUnit = true;
-            SelectedUnit = oldValue;
-            _restoringUnit = false;
-            return;
-        }
-        if (_restoringUnit) return;
-        IsManualPrice = false;
-        ApplyPrice();
-        Changed();
-    }
-    partial void OnQuantityChanged(double value) => Changed();
-    partial void OnDiscountChanged(double value) => Changed();
-
-    partial void OnUnitPriceChanged(double value)
-    {
-        if (!_applying) { IsManualPrice = true; PriceSourceText = "sửa tay"; }
-        Changed();
-    }
-
-    private void Changed()
-    {
-        OnPropertyChanged(nameof(Amount));
+        OnPropertyChanged(nameof(UnitPriceText));
         OnPropertyChanged(nameof(AmountText));
         OnPropertyChanged(nameof(BaseQuantityText));
-        _owner.Recalculate();
+        OnPropertyChanged(nameof(PriceSourceText));
     }
 
-    internal CheckoutLine ToCheckoutLine() => new(Product.Id, SelectedUnit.Id, (decimal)Quantity,
-        IsManualPrice ? (long)UnitPrice : null, (long)Discount);
+    partial void OnSelectedUnitChanged(CartUnitDto oldValue, CartUnitDto newValue)
+    {
+        if (_applying) return;
+        // Ô chọn đơn vị trong danh sách được tái sử dụng khi cuộn/thêm dòng: lúc gắn lại danh sách nó đẩy null về,
+        // giữ nguyên đơn vị cũ thay vì làm hỏng giá (trước đây gây lỗi văng app).
+        if (newValue is null) { Apply(_line); return; }
+        if (newValue.Id != _line.ProductUnitId) _ = _owner.ChangeLineAsync(this, null, newValue.Id);
+    }
+
+    partial void OnQuantityChanged(double value)
+    {
+        if (_applying) return;
+        // Ô số bị xóa trắng hoặc về 0: muốn bỏ hàng thì bấm nút xóa dòng
+        if (double.IsNaN(value) || value <= 0) { Apply(_line); return; }
+        if ((decimal)value != _line.Quantity) _ = _owner.ChangeLineAsync(this, (decimal)value, null);
+    }
 }
 
-/// <summary>Hàng vừa quét, chờ nhập số lượng. Quét mã kế tiếp mà chưa nhập thì hàng này vào giỏ với số lượng 1.</summary>
-public sealed partial class ScannedItem(ProductSearchItem product, ProductUnitDto unit, long? price) : ObservableObject
+/// <summary>
+/// Hàng vừa quét: đã nằm trong giỏ với số lượng 1 (máy chủ đã ghi nhật ký), chờ sửa số lượng nếu khách mua nhiều hơn.
+/// </summary>
+/// <param name="lineId">Dòng trong giỏ chứa hàng này.</param>
+/// <param name="before">Số lượng của dòng trước khi quét, để số vừa gõ cộng thêm vào.</param>
+public sealed partial class ScannedItem(ProductSearchItem product, ProductUnitDto unit, CartLineDto line, decimal before) : ObservableObject
 {
     public ProductSearchItem Product { get; } = product;
-    public ProductUnitDto Unit { get; } = unit;
-    public string PriceText => price is { } p ? $"{Format.Money(p)} / {Unit.Name}" : "chưa có giá";
+    public Guid LineId { get; } = line.Id;
+    public decimal Before { get; } = before;
+    public string PriceText => line.Problem ?? $"{Format.Money(line.UnitPrice)} / {unit.Name}";
     public string StockText => $"Tồn {Format.Quantity(Product.OnHand)} {Product.BaseUnit}";
 
     /// <summary>Số lượng đang gõ; để trống thì tính là 1.</summary>
@@ -147,12 +124,21 @@ public sealed record CashNote(long Value)
     public string Label => Value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
 }
 
-/// <summary>Đơn đang giữ tạm (khách đi lấy thêm tiền, phục vụ nhiều khách cùng lúc).</summary>
-public sealed record HeldOrder(string Label, CustomerDto? Customer, IReadOnlyList<CartLineViewModel> Lines, double OrderDiscount);
-
-public sealed partial class PosViewModel(IUseCases useCases, PrintService printer, PrintingOptions printing, StoreOptions store) : ViewModelBase
+/// <summary>Đơn đang treo (khách đi lấy thêm tiền, phục vụ nhiều khách cùng lúc). Lưu ở máy chủ nên mất điện vẫn còn.</summary>
+public sealed record HeldOrder(CartDto Order)
 {
+    public Guid Id => Order.OrderId ?? Guid.Empty;
+    public string Label => $"{Order.HeldAt:HH:mm} · {Order.CustomerName} · {Order.Lines.Count} dòng · {Format.Money(Order.Total)}";
+}
+
+public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing) : ViewModelBase
+{
+    private readonly RetryKey _checkoutKey = new();
+    /// <summary>Các thao tác trên giỏ gửi lần lượt, đúng thứ tự thu ngân bấm.</summary>
+    private readonly SemaphoreSlim _cartGate = new(1, 1);
     private CancellationTokenSource? _productSearchCts;
+    private CartDto _cart = CartDto.Empty;
+    private bool _applyingCart;
 
     public ObservableCollection<CartLineViewModel> Lines { get; } = [];
     public ObservableCollection<ProductSearchItem> ProductSuggestions { get; } = [];
@@ -163,9 +149,19 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     public override string? UnfinishedWork =>
         IsPaying ? "Bán hàng: đang ở màn hình thanh toán"
         : Lines.Count > 0 ? $"Bán hàng: giỏ hàng đang có {Lines.Count} dòng chưa thanh toán"
-        : Scanned is not null || !string.IsNullOrWhiteSpace(ScanText) ? "Bán hàng: đang quét hàng chưa đưa vào giỏ"
+        : !string.IsNullOrWhiteSpace(ScanText) ? "Bán hàng: đang nhập mã hàng chưa đưa vào giỏ"
         : HeldOrders.Count > 0 ? $"Bán hàng: đang treo {HeldOrders.Count} đơn"
         : base.UnfinishedWork;
+
+    /// <summary>Các đơn còn dở (giỏ hàng, đơn treo) để hỏi khi tắt app. Không gọi được máy chủ thì dùng những gì đang hiện.</summary>
+    public async Task<IReadOnlyList<string>> GetOpenOrdersAsync()
+    {
+        try { await SyncAsync(); }
+        catch (Exception ex) { Serilog.Log.Warning(ex, "Chưa hỏi được máy chủ về đơn đang mở, dùng dữ liệu trên màn hình"); }
+        var open = HeldOrders.Select(h => "Đơn treo " + h.Label).ToList();
+        if (_cart.Lines.Count > 0) open.Insert(0, $"Giỏ hàng · {_cart.CustomerName} · {_cart.Lines.Count} dòng · {Format.Money(_cart.Total)}");
+        return open;
+    }
 
     [ObservableProperty] public partial string ProductSearchText { get; set; } = "";
 
@@ -189,8 +185,6 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [ObservableProperty] public partial CustomerCreditDto? Credit { get; set; }
     [ObservableProperty] public partial CustomerProjectDto? SelectedProject { get; set; }
     [ObservableProperty] public partial string ReceiverName { get; set; } = "";
-    [ObservableProperty] public partial double OrderDiscount { get; set; }
-    [ObservableProperty] public partial bool RoundDown { get; set; }
     // ---------- Thanh toán ----------
     /// <summary>Thứ tự khớp nút chọn trên màn hình: tiền mặt, chuyển khoản, MoMo, ZaloPay.</summary>
     public static readonly PaymentMethod[] Methods = [PaymentMethod.Cash, PaymentMethod.BankTransfer, PaymentMethod.MoMo, PaymentMethod.ZaloPay];
@@ -226,7 +220,8 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [ObservableProperty] public partial CheckoutResult? LastResult { get; set; }
 
     [ObservableProperty] public partial long Subtotal { get; set; }
-    [ObservableProperty] public partial long RoundingAmount { get; set; }
+    /// <summary>Phần làm tròn tổng đơn: "+500đ" hoặc "-500đ".</summary>
+    [ObservableProperty] public partial string RoundingText { get; set; } = "";
     [ObservableProperty] public partial long Total { get; set; }
     [ObservableProperty] public partial long Change { get; set; }
     [ObservableProperty] public partial long DebtAmount { get; set; }
@@ -242,8 +237,6 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     public bool HasLastResult => LastResult is not null;
 
     partial void OnLastResultChanged(CheckoutResult? value) => OnPropertyChanged(nameof(HasLastResult));
-    partial void OnOrderDiscountChanged(double value) => Recalculate();
-    partial void OnRoundDownChanged(bool value) => Recalculate();
     partial void OnCashReceivedChanged(double value) => Recalculate();
 
     partial void OnElectronicAmountChanged(double value)
@@ -258,12 +251,12 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         Recalculate();
     }
 
-    internal void Recalculate()
+    /// <summary>Tính lại phần khách trả và tiền thối; tổng đơn thì lấy nguyên của máy chủ.</summary>
+    private void Recalculate()
     {
-        Subtotal = Lines.Sum(l => l.Amount);
-        var afterDiscount = Subtotal - (long)OrderDiscount;
-        RoundingAmount = RoundDown ? afterDiscount % store.RoundingUnit : 0;
-        Total = Math.Max(0, afterDiscount - RoundingAmount);
+        Subtotal = _cart.Subtotal;
+        RoundingText = _cart.Rounding > 0 ? "+" + Format.Money(_cart.Rounding) : Format.Money(_cart.Rounding);
+        Total = _cart.Total;
 
         // Chuyển khoản/ví: tự bằng phần còn lại sau tiền mặt khách đưa (trả kết hợp), cho tới khi thu ngân sửa tay.
         var cash = Math.Max(0, (long)CashReceived);
@@ -305,7 +298,7 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         var token = _productSearchCts.Token;
         _ = Task.Delay(200, token).ContinueWith(async _ =>
         {
-            var items = await useCases.QueryAsync(new SearchProductsQuery(value, Take: 15), token);
+            var items = await api.SearchProductsAsync(value, 15, token);
             if (token.IsCancellationRequested) return;
             ProductSuggestions.Clear();
             foreach (var i in items) ProductSuggestions.Add(i);
@@ -321,53 +314,54 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         var star = text.IndexOf('*');
         if (star > 0 && decimal.TryParse(text[..star], out var q)) { qty = q; text = text[(star + 1)..]; }
 
-        var product = chosen ?? (await useCases.QueryAsync(new SearchProductsQuery(text, Take: 2))).FirstOrDefault();
+        var product = chosen ?? (await api.SearchProductsAsync(text, 1)).FirstOrDefault();
         if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
-        await AddProductAsync(product, qty);
+        await MutateCartAsync(() => api.AddCartItemAsync(product.Id, DefaultUnit(product).Id, qty));
         ProductSearchText = "";
         ProductSuggestions.Clear();
     });
 
     /// <summary>
-    /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng đang chờ (nếu có) vào giỏ, hàng mới hiện lên chờ nhập số lượng.
-    /// Ô trống mà Enter thì đưa hàng đang chờ vào giỏ.
+    /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng vào giỏ ngay với số lượng 1 và hiện lên để sửa số lượng.
+    /// Muốn xem giá mà không bán thì dùng màn hình Tra cứu giá.
     /// </summary>
     [RelayCommand]
     private Task SubmitScanAsync(string? code) => RunAsync(async () =>
     {
         var text = (code ?? ScanText).Trim();
-        if (text.Length == 0)
-        {
-            await CommitScannedAsync();
-            return;
-        }
-        var match = await useCases.QueryAsync(new FindProductByScanQuery(text));
+        await CommitScannedAsync(focusScan: text.Length == 0);
+        if (text.Length == 0) return;
+
+        var match = await api.ScanAsync(text, _cart.CustomerId);
         if (match is null)
         {
             ErrorMessage = $"Không có hàng nào mã {text}.";
             FocusRequested?.Invoke("scan");
             return;
         }
-        await CommitScannedAsync(focusScan: false);
         var product = match.Product;
         var unit = product.Units.FirstOrDefault(u => u.Id == match.UnitId) ?? DefaultUnit(product);
-        var prices = await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, new[] { unit.Id }));
-        Scanned = new ScannedItem(product, unit, prices.TryGetValue(unit.Id, out var p) ? p.Price : unit.RetailPrice);
+        var before = FindLine(product.Id, unit.Id)?.Quantity ?? 0;
+        await MutateCartAsync(() => api.AddCartItemAsync(product.Id, unit.Id, 1));
+        if (FindLine(product.Id, unit.Id) is { } line) Scanned = new ScannedItem(product, unit, line, before);
         ScanText = "";
-        ErrorMessage = null;
         FocusRequested?.Invoke("quantity");
     });
 
-    /// <summary>Đưa hàng đang chờ vào giỏ (số lượng chưa nhập = 1).</summary>
+    private CartLineDto? FindLine(Guid productId, Guid unitId) => _cart.Lines.FirstOrDefault(l => l.ProductId == productId && l.ProductUnitId == unitId);
+
+    /// <summary>Xong hàng vừa quét: số lượng đã gõ thì cập nhật vào giỏ, chưa gõ thì giữ 1.</summary>
     [RelayCommand]
-    private Task CommitScannedAsync() => CommitScannedAsync(focusScan: true);
+    private Task CommitScannedAsync() => RunAsync(() => CommitScannedAsync(focusScan: true));
 
     private async Task CommitScannedAsync(bool focusScan)
     {
         if (Scanned is { } item)
         {
             Scanned = null;
-            await AddProductAsync(item.Product, item.QuantityOrOne, item.Unit);
+            var quantity = item.Before + item.QuantityOrOne;
+            if (_cart.Lines.FirstOrDefault(l => l.Id == item.LineId) is { } line && line.Quantity != quantity)
+                await MutateCartAsync(() => api.ChangeCartLineAsync(item.LineId, quantity));
         }
         if (focusScan) FocusRequested?.Invoke("scan");
     }
@@ -402,80 +396,142 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         return CommitScannedAsync();
     }
 
+    /// <summary>Bỏ hàng vừa quét khỏi giỏ (máy chủ ghi lại như mọi lần xóa khác).</summary>
     [RelayCommand]
-    private void DiscardScanned()
+    private Task DiscardScannedAsync() => RunAsync(async () =>
     {
+        if (Scanned is not { } item) return;
+        await MutateCartAsync(() => item.Before > 0 ? api.ChangeCartLineAsync(item.LineId, item.Before) : api.RemoveCartLineAsync(item.LineId));
         Scanned = null;
         FocusRequested?.Invoke("scan");
+    });
+
+    /// <summary>Mở màn hình bán hàng: chưa có ca thì tự mở với tiền dự phòng, rồi lấy lại giỏ và đơn treo đang có ở máy chủ.</summary>
+    public Task LoadAsync() => RunAsync(async () =>
+    {
+        await api.EnsureShiftAsync();
+        await SyncAsync();
+    });
+
+    private async Task SyncAsync()
+    {
+        await MutateCartAsync(() => api.GetCartAsync());
+        await LoadHeldOrdersAsync();
     }
 
-    /// <summary>Vào bán hàng là có ca: chưa mở ca thì tự mở với tiền dự phòng (không còn màn hình mở ca).</summary>
-    public async Task EnsureShiftAsync()
+    private async Task LoadHeldOrdersAsync()
     {
-        try { await useCases.SendAsync(new HardwareHub.Application.Cash.EnsureShiftOpenCommand()); }
-        catch (Exception ex) { ErrorMessage = "Chưa mở được ca bán hàng: " + ex.Message; }
+        var held = await api.GetHeldOrdersAsync();
+        HeldOrders.Clear();
+        foreach (var h in held) HeldOrders.Add(new HeldOrder(h));
+    }
+
+    /// <summary>
+    /// Gửi một thao tác giỏ hàng rồi hiện đúng giỏ máy chủ trả về. Bị từ chối hay mất kết nối thì màn hình trở lại như trước khi bấm.
+    /// </summary>
+    private async Task MutateCartAsync(Func<Task<CartDto>> send)
+    {
+        await _cartGate.WaitAsync();
+        try
+        {
+            var cart = await send();
+            await ShowCartAsync(cart);
+        }
+        catch
+        {
+            ShowLines(_cart);
+            throw;
+        }
+        finally { _cartGate.Release(); }
+    }
+
+    private async Task ShowCartAsync(CartDto cart)
+    {
+        var customerChanged = cart.CustomerId != Customer?.Id;
+        _cart = cart;
+        ShowLines(cart);
+        if (Scanned is { } s && cart.Lines.All(l => l.Id != s.LineId)) Scanned = null;
+        if (customerChanged) await ShowCustomerAsync(cart.CustomerId);
+
+        _applyingCart = true;
+        SelectedProject = Projects.FirstOrDefault(p => p.Id == cart.CustomerProjectId);
+        ReceiverName = cart.ReceiverName ?? "";
+        _applyingCart = false;
+        Recalculate();
+    }
+
+    /// <summary>Cập nhật tại chỗ từng dòng để ô đang chọn trên màn hình không bị dựng lại.</summary>
+    private void ShowLines(CartDto cart)
+    {
+        for (var i = Lines.Count - 1; i >= 0; i--)
+            if (cart.Lines.All(l => l.Id != Lines[i].Id)) Lines.RemoveAt(i);
+        foreach (var line in cart.Lines)
+        {
+            if (Lines.FirstOrDefault(l => l.Id == line.Id) is { } shown) shown.Apply(line);
+            else Lines.Add(new CartLineViewModel(this, line));
+        }
+    }
+
+    private async Task ShowCustomerAsync(Guid? customerId)
+    {
+        Credit = null;
+        Projects.Clear();
+        Customer = customerId is { } id ? await api.GetCustomerAsync(id) : null;
+        if (customerId is not { } known) return;
+        Credit = await api.GetCustomerCreditAsync(known);
+        foreach (var p in await api.GetCustomerProjectsAsync(known)) Projects.Add(p);
     }
 
     // Mặc định bán theo đơn vị nhỏ nhất có giá, thường là đơn vị gốc hoặc "cây".
     private static ProductUnitDto DefaultUnit(ProductSearchItem product) =>
         product.Units.FirstOrDefault(u => u.RetailPrice is not null) ?? product.Units[0];
 
-    public async Task AddProductAsync(ProductSearchItem product, decimal quantity = 1, ProductUnitDto? unitOverride = null)
-    {
-        var unit = unitOverride ?? DefaultUnit(product);
-        var existing = Lines.FirstOrDefault(l => l.Product.Id == product.Id && l.SelectedUnit.Id == unit.Id);
-        if (existing is not null) { existing.Quantity += (double)quantity; return; }
-
-        var line = new CartLineViewModel(this, product, unit, quantity);
-        Lines.Add(line);
-        line.SetPrices(await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, product.Units.Select(u => u.Id).ToList())));
-        Recalculate();
-    }
+    internal Task ChangeLineAsync(CartLineViewModel line, decimal? quantity, Guid? unitId) =>
+        RunAsync(() => MutateCartAsync(() => api.ChangeCartLineAsync(line.Id, quantity, unitId)));
 
     [RelayCommand]
-    private void RemoveLine(CartLineViewModel line)
-    {
-        Lines.Remove(line);
-        Recalculate();
-    }
+    private Task RemoveLineAsync(CartLineViewModel line) => RunAsync(() => MutateCartAsync(() => api.RemoveCartLineAsync(line.Id)));
 
     // ---------- Khách hàng ----------
-
-    private Guid? CustomerIdOrNull => Customer is { IsWalkIn: false } c ? c.Id : null;
 
     [RelayCommand]
     private Task SearchCustomersAsync() => RunAsync(async () =>
     {
-        var list = await useCases.QueryAsync(new SearchCustomersQuery(CustomerSearchText, Take: 15));
+        var list = await api.SearchCustomersAsync(CustomerSearchText);
         CustomerSuggestions.Clear();
         foreach (var c in list) CustomerSuggestions.Add(c);
     });
 
+    /// <summary>Đổi khách: máy chủ tính lại giá theo nhóm/giá riêng của khách mới.</summary>
     [RelayCommand]
     private Task SelectCustomerAsync(CustomerDto? customer) => RunAsync(async () =>
     {
-        Customer = customer;
+        await MutateCartAsync(() => api.ChangeCartCustomerAsync(customer is { IsWalkIn: false } ? customer.Id : null));
         CustomerSearchText = "";
         CustomerSuggestions.Clear();
-        Projects.Clear();
-        SelectedProject = null;
-        Credit = null;
-
-        if (customer is { IsWalkIn: false })
-        {
-            Credit = await useCases.QueryAsync(new GetCustomerCreditQuery(customer.Id));
-            foreach (var p in await useCases.QueryAsync(new GetCustomerProjectsQuery(customer.Id))) Projects.Add(p);
-        }
-
-        // Đổi khách → tính lại giá theo nhóm/giá riêng của khách mới.
-        var unitIds = Lines.SelectMany(l => l.Units.Select(u => u.Id)).Distinct().ToList();
-        if (unitIds.Count > 0)
-        {
-            var prices = await useCases.QueryAsync(new GetSalePricesQuery(CustomerIdOrNull, unitIds));
-            foreach (var l in Lines) l.SetPrices(prices);
-        }
-        Recalculate();
     });
+
+    /// <summary>Khách chưa có trong danh sách: thêm nhanh bằng tên và số điện thoại rồi chọn luôn cho đơn này.</summary>
+    [RelayCommand]
+    private Task QuickAddCustomerAsync() => RunAsync(async () =>
+    {
+        if (await Dialogs.AskCustomerAsync(CustomerSearchText) is not var (name, phone)) return;
+        var customer = await api.QuickAddCustomerAsync(name, phone);
+        await MutateCartAsync(() => api.ChangeCartCustomerAsync(customer.Id));
+        CustomerSearchText = "";
+        InfoMessage = $"Đã thêm khách {customer.Name} ({customer.Code}).";
+    });
+
+    partial void OnSelectedProjectChanged(CustomerProjectDto? value) => SaveDelivery();
+    partial void OnReceiverNameChanged(string value) => SaveDelivery();
+
+    private void SaveDelivery()
+    {
+        if (_applyingCart || _cart.OrderId is null) return;
+        var (project, receiver) = (SelectedProject?.Id, string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName.Trim());
+        if (project == _cart.CustomerProjectId && receiver == _cart.ReceiverName) return;
+        _ = RunAsync(() => MutateCartAsync(() => api.SetCartDeliveryAsync(project, receiver)));
+    }
 
     // ---------- Thanh toán ----------
 
@@ -500,14 +556,18 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
 
     /// <summary>Bấm THANH TOÁN trên giỏ hàng: sang màn hình thanh toán.</summary>
     [RelayCommand]
-    private async Task OpenPaymentAsync()
+    private Task OpenPaymentAsync() => RunAsync(async () =>
     {
         await CommitScannedAsync(focusScan: false);
         if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
-        ErrorMessage = null;
+        if (_cart.Lines.FirstOrDefault(l => l.Problem is not null) is { } bad)
+        {
+            ErrorMessage = $"{bad.ProductName}: {bad.Problem}. Xóa dòng này rồi thanh toán.";
+            return;
+        }
         Recalculate();
         IsPaying = true;
-    }
+    });
 
     [RelayCommand]
     private void BackToCart() => IsPaying = false;
@@ -515,7 +575,6 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
     [RelayCommand]
     private Task CheckoutAsync() => RunWithApprovalAsync(async approval =>
     {
-        await CommitScannedAsync(focusScan: false);
         if (Lines.Count == 0) { ErrorMessage = "Đơn chưa có hàng."; return; }
 
         // Tiền thối không ghi vào thanh toán; trả kết hợp thì ghi 2 khoản (tiền mặt + chuyển khoản/ví), phần thiếu ghi nợ.
@@ -524,15 +583,26 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         if (cashPaid > 0) payments.Add(new CheckoutPayment(PaymentMethod.Cash, cashPaid));
         if (electronicPaid > 0) payments.Add(new CheckoutPayment(Method, electronicPaid));
 
-        var result = await useCases.SendAsync(new CheckoutSaleCommand(
-            CustomerIdOrNull, Lines.Select(l => l.ToCheckoutLine()).ToList(), payments,
-            (long)OrderDiscount, RoundDown, SelectedProject?.Id,
-            string.IsNullOrWhiteSpace(ReceiverName) ? null : ReceiverName, approval));
+        CheckoutResult result;
+        await _cartGate.WaitAsync();
+        try
+        {
+            result = await _checkoutKey.SendAsync(key => api.CheckoutAsync(new CheckoutRequest(Total, payments, approval), key));
+        }
+        catch (DomainException)
+        {
+            // Giá vừa đổi hoặc đơn không còn: hiện lại đúng đơn máy chủ đang giữ để thu ngân xem trước khi thu tiền
+            await ShowCartAsync(await api.GetCartAsync());
+            if (Lines.Count == 0) IsPaying = false;
+            throw;
+        }
+        finally { _cartGate.Release(); }
 
         LastResult = result;
         var change = Change;
         var method = Method;
-        ResetOrder();
+        await ShowCartAsync(CartDto.Empty);
+        ResetInputs();
         IsPaying = false;
         InfoMessage = $"Đã lưu {result.Number}: {Format.Money(result.Total)}" +
                       (cashPaid > 0 ? $", tiền mặt {Format.Money(cashPaid)}" : "") +
@@ -560,61 +630,68 @@ public sealed partial class PosViewModel(IUseCases useCases, PrintService printe
         if (LastResult is { } r) InfoMessage = "Đã lưu PDF: " + await printer.SaveInvoicePdfAsync(r.InvoiceId, PaperSize.A5);
     });
 
-    // ---------- Đơn mới / giữ đơn ----------
+    // ---------- Xóa hết / treo đơn ----------
 
-    [RelayCommand]
-    private void NewOrder() => ResetOrder();
-
-    /// <summary>Xóa hết mọi giá trị trên màn hình bán: hàng trong giỏ, khách, giảm giá, ô quét và thông báo.</summary>
-    /// <summary>Đăng xuất: bỏ đơn đang bán dở và các đơn đang giữ để người sau không thấy.</summary>
-    public void ResetForSignOut()
+    /// <summary>Đăng xuất: xóa những gì đang hiện để người sau không thấy (đơn của ai vẫn ở máy chủ, đăng nhập lại là thấy).</summary>
+    public void Reset()
     {
-        ClearAll();
-        HeldOrders.Clear();
-        LastResult = null;
-    }
-
-    [RelayCommand]
-    private void ClearAll()
-    {
-        ResetOrder();
-        ErrorMessage = null;
-        InfoMessage = null;
-    }
-
-    [RelayCommand]
-    private void HoldOrder()
-    {
-        if (Lines.Count == 0) return;
-        var label = $"{DateTime.Now:HH:mm} · {CustomerTitle} · {Format.Money(Total)}";
-        HeldOrders.Add(new HeldOrder(label, Customer, Lines.ToList(), OrderDiscount));
-        ResetOrder();
-        InfoMessage = "Đã giữ đơn tạm.";
-    }
-
-    [RelayCommand]
-    private async Task ResumeOrderAsync(HeldOrder order)
-    {
-        if (Lines.Count > 0) HoldOrder();
-        HeldOrders.Remove(order);
-        await SelectCustomerAsync(order.Customer);
-        foreach (var l in order.Lines) Lines.Add(l);
-        OrderDiscount = order.OrderDiscount;
-        Recalculate();
-    }
-
-    private void ResetOrder()
-    {
-        Scanned = null;
-        ScanText = "";
-        Lines.Clear();
+        _cart = CartDto.Empty;
+        ShowLines(_cart);
         Customer = null;
         Credit = null;
         Projects.Clear();
-        SelectedProject = null;
-        ReceiverName = "";
-        OrderDiscount = 0;
-        RoundDown = false;
+        HeldOrders.Clear();
+        LastResult = null;
+        IsPaying = false;
+        ErrorMessage = InfoMessage = null;
+        ResetInputs();
+    }
+
+    /// <summary>Bỏ cả giỏ hàng. Máy chủ ghi lại toàn bộ hàng đã bỏ.</summary>
+    [RelayCommand]
+    private Task ClearAllAsync() => RunAsync(async () =>
+    {
+        await MutateCartAsync(() => api.ClearCartAsync());
+        ResetInputs();
+    });
+
+    [RelayCommand]
+    private Task HoldOrderAsync() => RunAsync(async () =>
+    {
+        await CommitScannedAsync(focusScan: true);
+        if (Lines.Count == 0) return;
+        await MutateCartAsync(() => api.HoldCartAsync());
+        ResetInputs();
+        await LoadHeldOrdersAsync();
+        InfoMessage = "Đã treo đơn.";
+    });
+
+    /// <summary>Mở lại đơn treo. Đang có giỏ khác thì máy chủ tự treo giỏ đó.</summary>
+    [RelayCommand]
+    private Task ResumeOrderAsync(HeldOrder order) => RunAsync(async () =>
+    {
+        await CommitScannedAsync(focusScan: false);
+        await MutateCartAsync(() => api.ResumeHeldOrderAsync(order.Id));
+        ResetInputs();
+        await LoadHeldOrdersAsync();
+    });
+
+    [RelayCommand]
+    private Task DiscardOrderAsync(HeldOrder order) => RunAsync(async () =>
+    {
+        if (!await Dialogs.ConfirmAsync("Xóa đơn treo", $"Xóa đơn treo {order.Label}?", "Xóa đơn")) return;
+        await api.DiscardHeldOrderAsync(order.Id);
+        await LoadHeldOrdersAsync();
+        InfoMessage = "Đã xóa đơn treo.";
+    });
+
+    /// <summary>Xóa các ô đang nhập trên máy (ô quét, tiền khách đưa), không đụng tới giỏ ở máy chủ.</summary>
+    private void ResetInputs()
+    {
+        Scanned = null;
+        ScanText = "";
+        ProductSearchText = "";
+        CustomerSearchText = "";
         MethodIndex = 0;
         CashReceived = 0;
         _syncingElectronic = true;

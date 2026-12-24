@@ -54,7 +54,7 @@ internal sealed class BackupService(HardwareHubDbContext db, IStoreSettings sett
         foreach (var b in old)
         {
             try { File.Delete(b.Path); }
-            catch (IOException ex) { logger.LogWarning(ex, "Không xóa được bản sao lưu cũ {Path}", b.Path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { logger.LogWarning(ex, "Không xóa được bản sao lưu cũ {Path}", b.Path); }
         }
     }
 }

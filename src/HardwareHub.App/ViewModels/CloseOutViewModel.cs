@@ -6,6 +6,7 @@ using HardwareHub.App.Services;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Cash;
 using HardwareHub.Application.Documents;
+using HardwareHub.Contracts;
 
 namespace HardwareHub.App.ViewModels;
 
@@ -35,20 +36,22 @@ public sealed partial class CashCountRow(long denomination, Action changed) : Ob
 }
 
 /// <summary>
-/// Màn hình Kết toán (thay cho "Ca làm việc"): đếm số tờ từng mệnh giá, xem tiền lý thuyết và chênh lệch,
+/// Màn hình Kết toán: đếm mù, chỉ thấy số tiền mình đếm; doanh thu và chênh lệch chỉ có trên phiếu sau khi lưu.
 /// Lưu thì chốt ca và in phiếu kết toán, Hủy thì bỏ không lưu. Chế độ "Đếm dự phòng" chỉ đếm để đối chiếu
 /// với tiền dự phòng chuẩn, không lưu gì.
 /// </summary>
 public sealed partial class CloseOutViewModel : ViewModelBase
 {
-    private readonly IUseCases _useCases;
+    private readonly HardwareHubClient _api;
+    private readonly RetryKey _saveKey = new();
+    private readonly RetryKey _expenseKey = new();
     private readonly PrintService _printer;
     private readonly StoreOptions _store;
     private readonly UserSession _session;
 
-    public CloseOutViewModel(IUseCases useCases, PrintService printer, StoreOptions store, UserSession session)
+    public CloseOutViewModel(HardwareHubClient api, PrintService printer, StoreOptions store, UserSession session)
     {
-        _useCases = useCases;
+        _api = api;
         _printer = printer;
         _store = store;
         _session = session;
@@ -69,9 +72,9 @@ public sealed partial class CloseOutViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasShift))]
-    public partial CloseOutDto? Preview { get; set; }
+    public partial OpenShiftDto? Shift { get; set; }
 
-    public bool HasShift => Preview is not null;
+    public bool HasShift => Shift is not null;
 
     public override string? UnfinishedWork =>
         Rows.Any(r => r.Count > 0) ? "Kết toán: đang đếm tiền, chưa lưu hoặc hủy"
@@ -91,10 +94,6 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     // ---------- Tổng ----------
     public long CountedTotal => Rows.Sum(r => r.Amount);
     public string CountedTotalText => Format.Money(CountedTotal);
-    public long Variance => CountedTotal - (Preview?.ExpectedCash ?? 0);
-    public string VarianceText => Signed(Variance);
-    public long CashToHandIn => Math.Max(0, CountedTotal - (Preview?.Float ?? 0));
-    public string CashToHandInText => Format.Money(CashToHandIn);
 
     public long FloatTotal => FloatRows.Sum(r => r.Amount);
     public string FloatTotalText => Format.Money(FloatTotal);
@@ -112,10 +111,6 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(CountedTotal));
         OnPropertyChanged(nameof(CountedTotalText));
-        OnPropertyChanged(nameof(Variance));
-        OnPropertyChanged(nameof(VarianceText));
-        OnPropertyChanged(nameof(CashToHandIn));
-        OnPropertyChanged(nameof(CashToHandInText));
         OnPropertyChanged(nameof(FloatTotal));
         OnPropertyChanged(nameof(FloatTotalText));
         OnPropertyChanged(nameof(FloatDiffText));
@@ -123,13 +118,8 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     }
 
     partial void OnIsFloatModeChanged(bool value) => Recalculate();
-    partial void OnPreviewChanged(CloseOutDto? value) => Recalculate();
 
-    public Task LoadAsync() => RunAsync(async () =>
-    {
-        await _useCases.SendAsync(new EnsureShiftOpenCommand());
-        Preview = await _useCases.QueryAsync(new GetCloseOutQuery());
-    });
+    public Task LoadAsync() => RunAsync(async () => Shift = await _api.EnsureShiftAsync());
 
     [RelayCommand]
     private void StartFloatCount()
@@ -162,20 +152,20 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     [RelayCommand]
     private Task SaveAsync() => RunAsync(async () =>
     {
-        if (Preview is null) { ErrorMessage = "Không có ca đang mở để kết toán."; return; }
+        if (Shift is null) { ErrorMessage = "Không có ca đang mở để kết toán."; return; }
         if (!await Dialogs.ConfirmAsync("Lưu kết toán",
                 $"Tổng tiền đếm được {CountedTotalText}.\nLưu xong ca này được chốt, phiếu kết toán được xuất ra file PDF khổ A5.", "Lưu"))
             return;
 
-        var result = await _useCases.SendAsync(new CloseOutShiftCommand(Rows.Select(r => r.ToLine()).ToList()));
+        var result = await _saveKey.SendAsync(key => _api.CloseShiftAsync(Rows.Select(r => r.ToLine()).ToList(), key));
         // Chưa có máy in: xuất phiếu kết toán ra PDF khổ A5 (lưu trong Documents\HardwareHub) và mở ra xem.
         var pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A5, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}");
 
         // Lưu xong vẫn ở màn hình kết toán: xóa số đã đếm, mở ca mới với tiền dự phòng.
         foreach (var r in Rows) r.CountText = "";
-        Preview = null;
+        Shift = null;
         await LoadAsync();
-        InfoMessage = $"Đã kết toán ca, phiếu lưu tại {pdf}";
+        InfoMessage = $"Đã kết toán ca. {(result.Variance is { } v and not 0 ? "Chênh lệch " + Signed(v) : "Tiền khớp")}. Phiếu lưu tại {pdf}";
         Completed?.Invoke();
     });
 
@@ -183,8 +173,7 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     private Task RecordExpenseAsync() => RunAsync(async () =>
     {
         Format.TryParseMoney(ExpenseAmount, out var amount);
-        await _useCases.SendAsync(new RecordExpenseCommand(amount, ExpenseNote));
-        Preview = await _useCases.QueryAsync(new GetCloseOutQuery());
+        await _expenseKey.SendAsync(key => _api.RecordExpenseAsync(amount, ExpenseNote, key));
         ExpenseAmount = ExpenseNote = "";
         InfoMessage = $"Đã ghi khoản chi {Format.Money(amount)}.";
     });

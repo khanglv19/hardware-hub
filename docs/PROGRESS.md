@@ -2,6 +2,22 @@
 
 Ghi chú để tiếp tục công việc giữa các phiên làm việc. Cập nhật mỗi khi xong một mốc.
 
+## Đang làm: tách app tính tiền và web quản trị (từ 24/12/2026)
+
+Thiết kế đã duyệt: https://claude.ai/artifact/7pPGtBQYy7wocSK8AytW1v. Đây là dự án mô phỏng, chi phí 0đ.
+
+Giai đoạn 1, API và app tính tiền:
+- `HardwareHub.Api` (dịch vụ Windows, `127.0.0.1:5180`) và `HardwareHub.Contracts` (client dùng chung). Script cài: `deploy/install-api.ps1`
+- Giỏ hàng, đơn treo lưu ở máy chủ: mất điện hay tắt app đột ngột vẫn còn. Quét là hàng vào giỏ ngay (số lượng 1) và ghi nhật ký
+- Thu ngân bán đúng giá hệ thống: bỏ sửa giá, giảm dòng, giảm đơn, "Bớt lẻ". Giá và tổng đơn tự làm tròn, mức làm tròn sửa trong Cài đặt
+- Không tắt được app khi còn giỏ hàng hoặc đơn treo; hóa đơn in từ lần thứ hai có chữ "BẢN IN LẠI"; kết toán đếm mù
+- Nhật ký tại quầy và ca cần xem lại: đã có API (`/counter-actions`, `/shift-reviews`), màn hình xem làm trên web ở giai đoạn 2
+- Thêm nhanh khách ở quầy (tên, số điện thoại); hạn mức nợ do quản trị đặt. Mẫu quyền Thu ngân không còn màn hình Khách hàng
+- Cài đặt cửa hàng và sao lưu chuyển vào CSDL (tự chép từ `settings.json` cũ một lần); tự sao lưu do máy chủ làm
+- Sai mật khẩu 5 lần khóa 15 phút
+
+Chưa làm: giai đoạn 2 đến 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
+
 ## Đã xong
 
 Giai đoạn 1:
@@ -64,4 +80,5 @@ Giai đoạn 2:
 ## Cách kiểm tra
 
 - `dotnet test HardwareHub.slnx` (integration test cần SQL Server tại `Server=.`)
-- `HardwareHub.exe --smoke` (bản Debug) mở lần lượt mọi màn hình, ghi `SMOKE ok` vào log
+- `HardwareHub.exe --smoke` (bản Debug, cần API đang chạy, **chỉ dùng CSDL thử**): bán thử một đơn rồi mở lần lượt mọi màn hình,
+  ghi `SMOKE ok` vào log, chụp hình vào `%TEMP%\HardwareHub-smoke`

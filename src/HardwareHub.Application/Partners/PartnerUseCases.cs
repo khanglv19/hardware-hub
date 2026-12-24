@@ -56,7 +56,7 @@ public sealed record SaveCustomerCommand(
     Guid? Id, string? Code, string Name, string? Phone, string? Address, PriceTier Tier,
     long CreditLimit, int? MaxDebtDays, string? Note, bool IsActive = true) : ICommand<Guid>, IRequirePermission, IValidatable
 {
-    public Permission RequiredPermission => Permission.SellAtCounter;
+    public Permission RequiredPermission => Permission.ManageCustomers;
 
     public IEnumerable<string> Validate()
     {

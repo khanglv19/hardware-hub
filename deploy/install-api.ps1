@@ -1,0 +1,90 @@
+﻿#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+  Cài (hoặc cập nhật) máy chủ HardwareHub thành dịch vụ Windows tự chạy khi mở máy.
+.DESCRIPTION
+  Dịch vụ chạy bằng tài khoản ảo riêng NT SERVICE\HardwareHubApi, chỉ có quyền trên CSDL HardwareHub và thư mục sao lưu.
+  API chỉ nghe ở http://127.0.0.1:5180, không mở cổng ra mạng.
+.EXAMPLE
+  .\deploy\install-api.ps1
+  .\deploy\install-api.ps1 -LogHubApiKey <khóa>     # gửi log sang LogHub
+  .\deploy\install-api.ps1 -Uninstall                # gỡ dịch vụ, giữ nguyên dữ liệu
+#>
+param(
+    [string]$SqlServer = '.',
+    [string]$Database = 'HardwareHub',
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'HardwareHub\Api'),
+    [string]$BackupDir = 'C:\HardwareHub\Backup',
+    [string]$LogHubApiKey = '',
+    [switch]$Uninstall
+)
+
+$ErrorActionPreference = 'Stop'
+$service = 'HardwareHubApi'
+$account = "NT SERVICE\$service"
+$url = 'http://127.0.0.1:5180'
+
+$existing = Get-Service $service -ErrorAction SilentlyContinue
+if ($existing -and $existing.Status -ne 'Stopped') {
+    Stop-Service $service
+    $existing.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(40))
+}
+if ($Uninstall) {
+    if ($existing) { & sc.exe delete $service | Out-Null }
+    Write-Host "Đã gỡ dịch vụ $service. Dữ liệu và bản sao lưu vẫn còn."
+    return
+}
+
+Write-Host 'Đóng gói máy chủ...'
+$project = Join-Path $PSScriptRoot '..\src\HardwareHub.Api\HardwareHub.Api.csproj'
+& dotnet publish $project -c Release -r win-x64 --self-contained -o $InstallDir
+if ($LASTEXITCODE -ne 0) { throw 'Đóng gói thất bại.' }
+
+if (-not $existing) {
+    & sc.exe create $service binPath= "`"$InstallDir\HardwareHub.Api.exe`"" start= delayed-auto obj= $account DisplayName= 'HardwareHub API' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Không tạo được dịch vụ.' }
+    # Lỗi thì tự chạy lại sau 5 giây
+    & sc.exe failure $service reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
+}
+
+# Cấu hình riêng của máy này nằm trong biến môi trường của dịch vụ, không ghi vào repo
+$settings = @("ConnectionStrings__HardwareHub=Server=$SqlServer;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True")
+if ($LogHubApiKey) { $settings += "LogHub__ApiKey=$LogHubApiKey" }
+Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$service" -Name Environment -Type MultiString -Value $settings
+
+Write-Host 'Cấp quyền SQL Server và thư mục sao lưu...'
+$connection = New-Object System.Data.SqlClient.SqlConnection "Server=$SqlServer;Database=master;Trusted_Connection=True;TrustServerCertificate=True"
+$connection.Open()
+try {
+    $command = $connection.CreateCommand()
+    $command.CommandText = @"
+DECLARE @sql nvarchar(max);
+IF SUSER_ID(@account) IS NULL
+BEGIN SET @sql = N'CREATE LOGIN ' + QUOTENAME(@account) + N' FROM WINDOWS'; EXEC(@sql); END
+IF DB_ID(@database) IS NULL
+BEGIN SET @sql = N'CREATE DATABASE ' + QUOTENAME(@database); EXEC(@sql); END
+SET @sql = N'USE ' + QUOTENAME(@database) + N';
+IF USER_ID(' + QUOTENAME(@account, '''') + N') IS NULL CREATE USER ' + QUOTENAME(@account) + N';
+ALTER ROLE db_owner ADD MEMBER ' + QUOTENAME(@account) + N';';
+EXEC(@sql);
+"@
+    [void]$command.Parameters.AddWithValue('@account', $account)
+    [void]$command.Parameters.AddWithValue('@database', $Database)
+    [void]$command.ExecuteNonQuery()
+}
+finally { $connection.Dispose() }
+
+New-Item -ItemType Directory -Force $BackupDir | Out-Null
+& icacls.exe $BackupDir /grant "${account}:(OI)(CI)M" | Out-Null
+
+Start-Service $service
+Write-Host 'Đợi máy chủ sẵn sàng...'
+for ($i = 0; $i -lt 60; $i++) {
+    try {
+        Invoke-RestMethod "$url/health" -TimeoutSec 2 | Out-Null
+        Write-Host "Xong. Máy chủ đang chạy ở $url" -ForegroundColor Green
+        return
+    }
+    catch { Start-Sleep -Seconds 1 }
+}
+throw "Dịch vụ đã cài nhưng chưa sẵn sàng. Xem log ở $env:ProgramData\HardwareHub\logs."

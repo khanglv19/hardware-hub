@@ -6,6 +6,7 @@ using HardwareHub.App.Services;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Sales;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.App.ViewModels;
@@ -85,8 +86,10 @@ public sealed partial class FreeReturnLineViewModel : ObservableObject
     }
 }
 
-public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
+public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClient api) : ViewModelBase
 {
+    private readonly RetryKey _customerReturnKey = new();
+
     public ObservableCollection<ReturnLineViewModel> Lines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> FreeLines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> SupplierLines { get; } = [];
@@ -151,7 +154,7 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     private Task LoadAsync() => RunAsync(async () =>
     {
         Customers.Clear();
-        foreach (var c in await useCases.QueryAsync(new SearchCustomersQuery("", false, 500))) Customers.Add(c);
+        foreach (var c in await api.SearchCustomersAsync("", 500)) Customers.Add(c);
         Suppliers.Clear();
         foreach (var s in await useCases.QueryAsync(new SearchSuppliersQuery("", false, 500))) Suppliers.Add(s);
         await LoadHistoryAsync();
@@ -172,7 +175,7 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
         if (text.Length == 0) { ErrorMessage = "Nhập số hóa đơn (ví dụ 20261220.0012, hoặc 12 cho hóa đơn hôm nay)."; return; }
         // Gõ số thứ tự ngắn = hóa đơn hôm nay
         if (text.Length <= 4 && text.All(char.IsDigit)) text = $"{today:yyyyMMdd}.{int.Parse(text):0000}";
-        var found = (await useCases.QueryAsync(new SearchInvoicesQuery(today.AddYears(-2), today, null, text, 5)))
+        var found = (await api.SearchInvoicesAsync(today.AddYears(-2), today, text, take: 5))
             .FirstOrDefault(i => i.Status == SalesInvoiceStatus.Completed);
         if (found is null) { ErrorMessage = $"Không tìm thấy hóa đơn đã hoàn tất số {text}."; return; }
         await OpenInvoiceAsync(found.Id);
@@ -181,7 +184,7 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     public Task OpenInvoiceAsync(Guid invoiceId) => RunAsync(async () =>
     {
         WithoutInvoice = false;
-        Invoice = await useCases.QueryAsync(new GetReturnableInvoiceQuery(invoiceId));
+        Invoice = await api.GetReturnableInvoiceAsync(invoiceId);
         InvoiceNumber = Invoice.Number;
         Lines.Clear();
         foreach (var l in Invoice.Lines) Lines.Add(new ReturnLineViewModel(l, Recalculate));
@@ -193,13 +196,13 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     {
         ProductSuggestions.Clear();
         if (string.IsNullOrWhiteSpace(text)) return;
-        foreach (var p in await useCases.QueryAsync(new SearchProductsQuery(text, Take: 15))) ProductSuggestions.Add(p);
+        foreach (var p in await api.SearchProductsAsync(text)) ProductSuggestions.Add(p);
     }
 
     public Task AddProductAsync(ProductSearchItem? chosen, bool forSupplier) => RunAsync(async () =>
     {
         var text = forSupplier ? SupplierProductText : ProductSearchText;
-        var product = chosen ?? (await useCases.QueryAsync(new SearchProductsQuery(text, Take: 1))).FirstOrDefault();
+        var product = chosen ?? (await api.SearchProductsAsync(text, 1)).FirstOrDefault();
         if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
         var line = new FreeReturnLineViewModel(product, Recalculate);
         if (forSupplier)
@@ -230,20 +233,21 @@ public sealed partial class ReturnsViewModel(IUseCases useCases) : ViewModelBase
     private Task SaveCustomerReturnAsync() => RunWithApprovalAsync(async approval =>
     {
         var method = (RefundMethod)(RefundIndex + 1);
-        SalesReturnResult result;
+        CustomerReturnRequest request;
         if (WithoutInvoice)
         {
             if (Customer is null) { ErrorMessage = "Chọn khách trả hàng."; return; }
-            result = await useCases.SendAsync(new CreateSalesReturnCommand(null, Customer.Id, [],
+            request = new CustomerReturnRequest(null, Customer.Id, null,
                 FreeLines.Select(l => new FreeReturnLine(l.Product.Id, l.SelectedUnit.Id, (decimal)l.Quantity, (long)l.UnitPrice, l.Restock)).ToList(),
-                (long)Fee, method, Reason, approval));
+                (long)Fee, method, Reason, approval);
         }
         else
         {
             if (Invoice is null) { ErrorMessage = "Tìm hóa đơn gốc trước."; return; }
-            result = await useCases.SendAsync(new CreateSalesReturnCommand(Invoice.InvoiceId, null,
-                Lines.SelectMany(l => l.ToRequests()).ToList(), null, (long)Fee, method, Empty(Reason), approval));
+            request = new CustomerReturnRequest(Invoice.InvoiceId, null,
+                Lines.SelectMany(l => l.ToRequests()).ToList(), null, (long)Fee, method, Empty(Reason), approval);
         }
+        var result = await _customerReturnKey.SendAsync(key => api.CreateReturnAsync(request, key));
 
         InfoMessage = $"Đã lập phiếu {result.Number}: " + (result.Method == RefundMethod.DebtCredit
             ? $"trừ {Format.Money(result.Refund)} vào công nợ."

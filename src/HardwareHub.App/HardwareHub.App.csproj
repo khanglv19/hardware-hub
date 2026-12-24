@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HardwareHub.Contracts\HardwareHub.Contracts.csproj" />
     <ProjectReference Include="..\HardwareHub.Infrastructure\HardwareHub.Infrastructure.csproj" />
   </ItemGroup>
 

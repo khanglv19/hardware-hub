@@ -29,7 +29,7 @@ public sealed partial class PosPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         ScanBox.Focus(FocusState.Programmatic);
-        await ViewModel.EnsureShiftAsync();
+        await ViewModel.LoadAsync();
     }
 
     protected override async void OnNavigatedFrom(NavigationEventArgs e)
@@ -190,6 +190,13 @@ public sealed partial class PosPage : Page
     private void OnResumeHeld(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is HeldOrder order) ViewModel.ResumeOrderCommand.Execute(order);
+        HeldFlyout.Hide();
+    }
+
+    private void OnDiscardHeld(object sender, RoutedEventArgs e)
+    {
+        HeldFlyout.Hide(); // đóng danh sách để hộp thoại xác nhận hiện lên trên
+        if (sender is FrameworkElement { Tag: HeldOrder order }) ViewModel.DiscardOrderCommand.Execute(order);
     }
 
     private void OnFocusSearch(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ScanBox.Focus(FocusState.Keyboard); e.Handled = true; }
@@ -215,7 +222,7 @@ public sealed partial class PosPage : Page
     private async void OnClearAll(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Lines.Count > 0 && !await App.Services.GetRequiredService<IDialogService>()
-                .ConfirmAsync("Xóa hết", $"Xóa {ViewModel.Lines.Count} dòng hàng, khách, giảm giá và các ô đang nhập?", "Xóa hết"))
+                .ConfirmAsync("Xóa hết", $"Xóa {ViewModel.Lines.Count} dòng hàng, khách và các ô đang nhập?", "Xóa hết"))
             return;
         ViewModel.ClearAllCommand.Execute(null);
         ScanBox.Focus(FocusState.Programmatic);
