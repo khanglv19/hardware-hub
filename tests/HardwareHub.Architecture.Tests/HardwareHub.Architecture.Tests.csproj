@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HardwareHub.Infrastructure\HardwareHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\HardwareHub.Api\HardwareHub.Api.csproj" />
   </ItemGroup>
 
 </Project>

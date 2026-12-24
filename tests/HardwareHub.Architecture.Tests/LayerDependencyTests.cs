@@ -43,6 +43,25 @@ public class LayerDependencyTests
     }
 
     [Fact]
+    public void Contracts_know_only_the_application()
+    {
+        // Gói này nằm trong app ở quầy: không được kéo theo EF Core hay chuỗi kết nối
+        var result = Types.InAssembly(typeof(HardwareHub.Contracts.HardwareHubClient).Assembly).ShouldNot()
+            .HaveDependencyOnAny(Infrastructure, Presentation, "HardwareHub.Api", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore")
+            .GetResult();
+        result.IsSuccessful.ShouldBeTrue(Describe(result));
+    }
+
+    [Fact]
+    public void Api_endpoints_only_talk_to_the_application()
+    {
+        var result = Types.InAssembly(typeof(Program).Assembly).That().ResideInNamespace("HardwareHub.Api.Endpoints").ShouldNot()
+            .HaveDependencyOnAny(Infrastructure, "Microsoft.EntityFrameworkCore")
+            .GetResult();
+        result.IsSuccessful.ShouldBeTrue(Describe(result));
+    }
+
+    [Fact]
     public void Modules_in_domain_do_not_reach_into_each_other_except_through_shared_kernel()
     {
         // Bán hàng không được biết Kho hay Công nợ: chúng giao tiếp qua domain event.
