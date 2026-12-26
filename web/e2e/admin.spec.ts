@@ -76,12 +76,12 @@ test("thêm hàng, đặt giá, đổi giá hàng loạt", async ({ page }) => {
   await page.getByLabel("Tên hàng có chữ").fill("ong 21");
   await page.getByLabel("Tăng bao nhiêu %").fill("10");
   await page.getByRole("button", { name: "Xem trước giá mới" }).click();
-  await expect(page.getByRole("region", { name: "Xem trước giá mới" })).toContainText("35.000đ");
+  await expect(page.getByRole("region", { name: "Xem trước giá mới" })).toContainText("35.200đ");
   await page.getByLabel("Lý do đổi giá").fill("Nhà máy tăng giá");
   await page.getByRole("button", { name: "Áp dụng 1 mức giá" }).click();
   await expect(page.getByText("Đã đổi 1 mức giá.")).toBeVisible();
   await open(page, "Hàng và giá bán");
-  await expect(page.getByRole("row", { name: /Ống PVC 21/ })).toContainText("35.000đ/cây");
+  await expect(page.getByRole("row", { name: /Ống PVC 21/ })).toContainText("35.200đ/cây");
 });
 
 test("hủy hóa đơn phải chọn nguồn tiền hoàn, báo cáo và nhật ký cập nhật theo", async ({ page }) => {

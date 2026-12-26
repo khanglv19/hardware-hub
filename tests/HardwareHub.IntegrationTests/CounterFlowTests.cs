@@ -27,7 +27,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
     private Guid _unit;
 
     /// <summary>Chủ nhập 100 bóng đèn giá 45.480đ (bán 45.000đ sau làm tròn), rồi thu ngân Lan đăng nhập và mở ca.</summary>
-    private async Task OpenCounterAsync(long price = 45_480)
+    private async Task OpenCounterAsync(long price = 45_030)
     {
         _owner = (await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123"))).User;
         Current.SignIn(_owner);

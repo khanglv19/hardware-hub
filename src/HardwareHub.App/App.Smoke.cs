@@ -43,7 +43,7 @@ public partial class App
             Services.GetRequiredService<SettingsService>().Apply(await api.GetStoreAsync());
             if (await api.ScanAsync(SmokeCode) is null)
                 await Services.GetRequiredService<IUseCases>().SendAsync(new CreateProductCommand(SmokeCode, "Bóng đèn LED 9W", "cái", [],
-                    new PriceInput[] { new("cái", PriceTier.Retail, 45_480) }, new string[] { }));
+                    new PriceInput[] { new("cái", PriceTier.Retail, 45_030) }, new string[] { }));
 
             var window = (MainWindow)_window!;
             window.ShowLogin();

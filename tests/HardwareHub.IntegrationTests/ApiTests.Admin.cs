@@ -172,7 +172,7 @@ public sealed partial class ApiTests
         using var web = await WebAsync();
         (await GetAsync<List<ProductSearchItem>>(web, "products?search=LED9")).ShouldHaveSingleItem().Units.ShouldHaveSingleItem().CounterPrice.ShouldBe(45_000);
         var price = (await GetAsync<ProductDetailDto>(web, $"products/{_product}")).Prices.ShouldHaveSingleItem();
-        price.Price.ShouldBe(45_480);
+        price.Price.ShouldBe(45_030);
         price.CounterPrice.ShouldBe(45_000);
 
         await SellAsync(1);

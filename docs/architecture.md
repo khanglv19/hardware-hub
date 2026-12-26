@@ -113,7 +113,7 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 | Phiên trên web | Cookie `hh_session` (HttpOnly, SameSite=Strict), JavaScript không đọc được. Yêu cầu dùng cookie phải kèm header `X-HardwareHub-Web` nên trang lạ không gọi thay được; trang có CSP. |
 | Hủy hóa đơn trên web | Bắt buộc chọn nguồn tiền hoàn: két của một ca đang mở, hoặc nguồn khác. Hóa đơn đã có hàng trả lại thì không hủy được. |
 | Chống ghi trùng | Thanh toán, thu nợ, trả hàng, chi vặt, kết toán gửi kèm `Idempotency-Key`; gửi lại cùng khóa thì nhận kết quả cũ. |
-| Làm tròn | Đơn giá từ 10.000đ đến 1.000đ gần nhất, thấp hơn thì 100đ; tổng đơn đến 1.000đ gần nhất. Phần chênh lưu riêng và in dòng "Làm tròn". |
+| Làm tròn | Đơn giá từ 100.000đ đến 1.000đ gần nhất, thấp hơn thì 100đ; tổng đơn đến 1.000đ gần nhất. Phần chênh lưu riêng và in dòng "Làm tròn". |
 | Chống gian lận | Ghi mọi thao tác giỏ hàng, không tắt app khi còn đơn, "Bản in lại", kết toán đếm mù, đánh dấu ca lệch tiền/xóa nhiều/trả hàng ngay sau bán. |
 | Cài đặt | Cửa hàng và sao lưu nằm trong CSDL; máy in là cài đặt riêng của từng máy (`settings.json`). |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |

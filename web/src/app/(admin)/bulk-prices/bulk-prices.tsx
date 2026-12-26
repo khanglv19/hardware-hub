@@ -21,7 +21,7 @@ export function BulkPrices() {
   const [byPercent, setByPercent] = useState(true);
   const [percent, setPercent] = useState("");
   const [amount, setAmount] = useState<number | null>(null);
-  const [roundTo, setRoundTo] = useState("1000");
+  const [roundTo, setRoundTo] = useState("100");
   const [reason, setReason] = useState("");
 
   const preview = useMutation({
