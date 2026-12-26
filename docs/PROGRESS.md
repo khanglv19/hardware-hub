@@ -38,7 +38,13 @@ Giai đoạn 3, phần quản trị còn lại lên web, app chỉ còn việc �
 - PDF trên web in đúng tên cửa hàng đã đặt; sao kê ghi đúng "Trả hàng, trừ vào nợ"; nhật ký đăng nhập ghi tên người đăng nhập
 - Cài đặt cũ trong `settings.json` không còn tự chép vào CSDL (bản giai đoạn 1 và 2 đã làm một lần)
 
-Chưa làm: giai đoạn 4 và 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
+Giai đoạn 4, truy cập từ xa (`cloud/`, `deploy/setup-cloud.ps1`, hướng dẫn ở `docs/truy-cap-tu-xa.md`):
+- Cổng trên Cloudflare chỉ cho email được phép, chuyển yêu cầu về API qua tunnel; việc của quầy không làm được từ xa
+- Máy cửa hàng gửi bản sao báo cáo mỗi 15 phút và sau kết toán; máy tắt thì chủ xem ở trang `/copy/`
+- Trang Sao lưu hiện giờ gửi bản sao lần cuối, lỗi nếu có và nút "Gửi ngay"
+- Đã thử trọn đường đi trên máy lập trình bằng bản chạy thử của Cloudflare (cổng, D1, tắt máy, bật lại). Chưa thử trên Cloudflare thật
+
+Chưa làm: giai đoạn 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
 
 ## Đã xong
 

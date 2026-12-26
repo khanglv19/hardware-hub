@@ -60,7 +60,11 @@ if (-not $existing) {
 # Cấu hình riêng của máy này nằm trong biến môi trường của dịch vụ, không ghi vào repo
 $settings = @("ConnectionStrings__HardwareHub=Server=$SqlServer;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True")
 if ($LogHubApiKey) { $settings += "LogHub__ApiKey=$LogHubApiKey" }
-Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$service" -Name Environment -Type MultiString -Value $settings
+# Cài lại thì giữ các mục đã đặt trước đó (khóa LogHub, bản sao báo cáo do setup-cloud.ps1 đặt)
+$serviceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$service"
+$names = $settings | ForEach-Object { $_.Split('=')[0] }
+$previous = @((Get-ItemProperty $serviceKey -Name Environment -ErrorAction SilentlyContinue).Environment | Where-Object { $_ -and $_.Split('=')[0] -notin $names })
+Set-ItemProperty $serviceKey -Name Environment -Type MultiString -Value ([string[]]($settings + $previous))
 
 Write-Host 'Cấp quyền SQL Server và thư mục sao lưu...'
 $connection = New-Object System.Data.SqlClient.SqlConnection "Server=$SqlServer;Database=master;Trusted_Connection=True;TrustServerCertificate=True"

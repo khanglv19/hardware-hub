@@ -35,6 +35,8 @@ Dùng hằng ngày thì cài máy chủ thành dịch vụ Windows, tự chạy 
 .\deploy\install-api.ps1 -Uninstall    # gỡ, dữ liệu giữ nguyên
 ```
 
+Mở web ra ngoài cửa hàng (miễn phí, qua Cloudflare): [docs/truy-cap-tu-xa.md](docs/truy-cap-tu-xa.md).
+
 Lần chạy đầu, máy chủ tự tạo CSDL `HardwareHub` (migration) và hỏi tạo tài khoản chủ cửa hàng.
 
 Muốn dùng thử: trên web vào **Nhập/xuất Excel → Nạp dữ liệu mẫu** để thêm 81 mặt hàng (11 nhóm, kèm bảng giá 4 nhóm khách và tồn đầu kỳ) và 11 nhà cung cấp.

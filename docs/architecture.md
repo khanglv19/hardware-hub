@@ -4,7 +4,7 @@
 
 Phần mềm quản lý cửa hàng sắt thép & điện nước, tách từ một app desktop thành **Client–Server 3 tầng**:
 app tính tiền (WinUI 3) ở quầy → **máy chủ API** (ASP.NET Core, dịch vụ Windows) → SQL Server. Cả ba nằm trên máy cửa hàng nên
-bán được khi mất mạng. Phần quản trị là web, do chính API phục vụ; mở từ xa làm ở giai đoạn 4.
+bán được khi mất mạng. Phần quản trị là web, do chính API phục vụ; mở từ xa qua Cloudflare, xem mục 8.
 
 Bản thiết kế đã duyệt: https://claude.ai/artifact/7pPGtBQYy7wocSK8AytW1v
 
@@ -37,6 +37,7 @@ src/
   HardwareHub.Printing        Vẽ hóa đơn, phiếu trả hàng, phiếu thu, phiếu kết toán ra PDF (QuestPDF); API và app dùng chung.
   HardwareHub.App             App ở quầy: WinUI 3 (MVVM, CommunityToolkit.Mvvm). Chỉ tham chiếu Contracts và Printing.
 web/                          Web quản trị: Next.js 16 + TypeScript, xuất trang tĩnh; build API thì chép `web/out` vào `wwwroot`.
+cloud/                        Hai Cloudflare Worker (TypeScript): cổng truy cập từ xa và nơi nhận bản sao báo cáo; bảng D1.
 tests/
   HardwareHub.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
   HardwareHub.Architecture.Tests  Test kiến trúc (NetArchTest): build đỏ nếu lớp phụ thuộc sai chiều.
@@ -137,5 +138,24 @@ Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-l
 1. API và app tính tiền gọi qua API (xong).
 2. Web: đăng nhập, báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp, nhật ký quầy và ca cần xem lại (xong, xem [PROGRESS.md](PROGRESS.md)).
 3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app (xong).
-4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt.
+4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt (xong phần mã, xem mục 8; đưa lên thật cần tài khoản Cloudflare).
 5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word.
+
+## 8. Truy cập từ xa và bản sao báo cáo
+
+```
+Trình duyệt ──https──► Cloudflare Access (mã gửi qua email)
+                          └─► Worker gateway ─┬─ trang tĩnh (web/out)
+                                              ├─ /api/v1/*  ──VPC + Tunnel──► API ở cửa hàng (127.0.0.1:5180)
+                                              └─ /api/copy/* ──► D1 (bản sao, chỉ email chủ)
+API ở cửa hàng ──PUT kèm khóa──► Worker ingest ──► D1
+```
+
+| Vấn đề | Quyết định |
+|---|---|
+| Máy cửa hàng tắt | Cổng trả lỗi `shop_offline`, web chỉ đường sang trang `/copy/`. Trang này không cần đăng nhập HardwareHub vì lúc đó không có máy chủ để kiểm tra; Access đã xác nhận email. |
+| Tin ai | Cổng tự kiểm chữ ký, ứng dụng và hạn của danh tính Access. Lỡ tắt Access thì cổng vẫn từ chối mọi yêu cầu. |
+| Việc của quầy | Cổng luôn gắn `X-HardwareHub-Remote` và bỏ các đầu mục `X-` do người gọi đặt. Endpoint `.AtShopOnly()` từ chối yêu cầu có đầu mục đó. |
+| Khi nào gửi bản sao | Mỗi 15 phút và ngay sau kết toán. `rowversion` của SQL Server cho biết có gì đổi; chỉ tính lại những tháng có hóa đơn hoặc phiếu trả vừa ghi. |
+| Gửi lại, gửi thiếu | Mỗi phần là một dòng JSON, bản mới thay bản cũ. Danh sách phần gửi sau cùng; cloud thấy thiếu thì trả 409 và cửa hàng gửi lại toàn bộ. |
+| Hai Worker | Cổng bị chặn theo email còn máy cửa hàng không có email, nên nơi nhận tách riêng và dùng khóa ngẫu nhiên 256 bit. |

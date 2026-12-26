@@ -12,6 +12,8 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API tự áp dụng khi mở; app không chạm CSDL)
 - Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho API và mở ở cổng khác (`--urls http://127.0.0.1:5181`); app đặt `Api__BaseUrl` trỏ tới cổng đó. Xong thì xóa CSDL tạm. `HardwareHub.exe --smoke` từ chối chạy với cổng 5180.
 
+- Cloudflare: `cd cloud && npm run check && npm test`; mở web như từ xa: `npm run local` (đọc đầu tệp `cloud/test/run-local.mts`); kịch bản từ xa: `cd web && npm run e2e:remote`; đưa lên thật: `deploy/setup-cloud.ps1` (xem `docs/truy-cap-tu-xa.md`)
+
 ## Quy ước
 
 - Clean architecture: Domain không phụ thuộc gì; Application không biết EF Core/WinUI (test kiến trúc sẽ đỏ nếu sai).
@@ -26,6 +28,9 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Yêu cầu ghi tiền phải có `Idempotency-Key`; ở app dùng `RetryKey`.
 - Phản ứng giữa module (kho, công nợ, quỹ) bằng domain event handler, không gọi chéo module.
 - Hóa đơn, phiếu in vẽ trong `HardwareHub.Printing` (API và app dùng chung), nhận `StoreOptions` làm tham số.
+- Yêu cầu từ xa có đầu mục `X-HardwareHub-Remote` do cổng gắn. Việc của quầy phải khai báo `.AtShopOnly()`.
+- Bản sao báo cáo (`ReportCopyBuilder`): không đưa số điện thoại, tài khoản, mật khẩu lên cloud. Mỗi phần thay trọn phần cũ.
+- `cloud/` có hai Worker: `gateway` (sau Cloudflare Access) và `ingest` (nhận bản sao bằng khóa). Mã thật nằm trong `*.deploy.jsonc`, `setup.local.json`, không commit.
 - Không xóa chứng từ, chỉ hủy kèm lý do. Sổ kho chỉ ghi thêm.
 - Enum lưu theo số: chỉ thêm giá trị mới ở cuối, không đánh số lại. `Permission` bit 18 và 20 đã bỏ, không dùng lại.
 - `TreatWarningsAsErrors` đang bật. Với `IReadOnlyList` trong code WinUI dùng `new T[] { }` thay cho collection expression (lỗi CsWinRT1032).
