@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Màu lấy từ chính cửa hàng: xanh thép, đỏ sơn chống rỉ, vàng thước cuộn. */
+/* Màn hình thấp như 1366x768: thu gọn menu để thấy hết các mục */
+@custom-variant short (@media (max-height: 800px));
+
+@theme {
+  --color-ink: #1b262d;
+  --color-muted: #56656f;
+  --color-zinc: #edf0f2;
+  --color-line: #d2d9dd;
+  --color-steel: #1f4c68;
+  --color-steel-deep: #16323f;
+  --color-steel-wash: #e4edf2;
+  --color-bar: #1e78b4;
+  --color-oxide: #a3341f;
+  --color-oxide-wash: #f9ebe7;
+  --color-tape: #f0b71a;
+  --color-tape-wash: #fdf3d3;
+  --color-good: #1c6a47;
+  --color-good-wash: #e3f1e9;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-zinc);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-tape);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px var(--color-ink);
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Chữ hẹp cho số to và tiêu đề, như chữ dập trên nhãn thép */
+  .narrow {
+    font-stretch: 78%;
+  }
+
+  /* Vạch thước cuộn: vạch dài mỗi 40px, vạch ngắn mỗi 8px */
+  .ruler {
+    background:
+      repeating-linear-gradient(90deg, var(--color-ink) 0 1.5px, transparent 1.5px 40px) 0 0 / 100% 100%,
+      repeating-linear-gradient(90deg, var(--color-ink) 0 1px, transparent 1px 8px) 0 0 / 100% 45% no-repeat,
+      var(--color-tape);
+  }
+
+  .sheet {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: none;
+    width: min(100vw, 40rem);
+    max-width: none;
+  }
+
+  dialog::backdrop {
+    background: rgb(22 50 63 / 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: sheet 160ms ease-out;
+  }
+
+  @keyframes sheet {
+    from {
+      transform: translateX(2rem);
+      opacity: 0.4;
+    }
+  }
+}

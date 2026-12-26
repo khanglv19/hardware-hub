@@ -6,10 +6,11 @@ namespace HardwareHub.Domain.Tests.Pricing;
 public class PriceRoundingTests
 {
     [Theory]
-    [InlineData(97_350, 97_000)] // từ 10.000đ: đến 1.000đ gần nhất
-    [InlineData(97_500, 98_000)]
-    [InlineData(10_000, 10_000)]
-    [InlineData(9_960, 10_000)]  // dưới 10.000đ: đến 100đ gần nhất
+    [InlineData(127_350, 127_000)] // từ 100.000đ: đến 1.000đ gần nhất
+    [InlineData(127_500, 128_000)]
+    [InlineData(100_000, 100_000)]
+    [InlineData(99_960, 100_000)]  // dưới 100.000đ: đến 100đ gần nhất
+    [InlineData(15_430, 15_400)]   // giá theo kg của các nhóm khách không bị dồn về một mức
     [InlineData(1_275, 1_300)]
     [InlineData(1_249, 1_200)]
     [InlineData(40, 40)]         // không bao giờ thành 0đ

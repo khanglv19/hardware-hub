@@ -4,24 +4,28 @@
 *Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
 App tính tiền **WinUI 3** → máy chủ **ASP.NET Core (.NET 10)** → **SQL Server**, chạy offline trên máy tại quầy: bán hàng, kho, công nợ, quỹ ca, báo cáo.
-Phần quản trị đang được tách dần sang web.
+Phần quản trị là web **Next.js + TypeScript** (báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp, nhật ký quầy); các phần còn lại đang được chuyển dần khỏi app.
 
 Kiến trúc: **Client–Server 3 tầng, Modular Monolith + Layered + Event-Driven (trong tiến trình) + CQRS nhẹ**. Chi tiết: [docs/architecture.md](docs/architecture.md).
 
 ## Yêu cầu
 
 - Windows 10 1809+ hoặc Windows 11, .NET SDK 10+
+- Node.js 22.18+ để build web quản trị
 - SQL Server (Express/Developer) chạy ở máy cục bộ (`Server=.`); đổi trong `appsettings.json` của cả `HardwareHub.Api` và `HardwareHub.App` nếu khác
 
 ## Chạy
 
 ```powershell
 dotnet tool restore
+cd web; npm install; npm run build; cd ..   # web quản trị, build trước máy chủ
 dotnet build HardwareHub.slnx
 dotnet test HardwareHub.slnx
 dotnet run --project src/HardwareHub.Api     # cửa sổ 1: máy chủ
 dotnet run --project src/HardwareHub.App     # cửa sổ 2: app tính tiền
 ```
+
+Web quản trị mở ở http://127.0.0.1:5180, đăng nhập bằng cùng tài khoản với app. Sửa web thì chạy `npm run dev` trong thư mục `web` (cần máy chủ đang chạy).
 
 Dùng hằng ngày thì cài máy chủ thành dịch vụ Windows, tự chạy khi mở máy (PowerShell mở bằng quyền quản trị):
 

@@ -7,7 +7,7 @@ namespace HardwareHub.Domain.Pricing;
 /// </summary>
 /// <param name="Threshold">Đơn giá từ mức này trở lên làm tròn theo <paramref name="UnitAbove"/>, thấp hơn thì theo <paramref name="UnitBelow"/>.</param>
 /// <param name="TotalUnit">Bội số làm tròn tổng hóa đơn; hóa đơn nhỏ hơn mức này giữ nguyên để không thành 0đ.</param>
-public sealed record PriceRounding(long Threshold = 10_000, long UnitAbove = 1_000, long UnitBelow = 100, long TotalUnit = 1_000)
+public sealed record PriceRounding(long Threshold = 100_000, long UnitAbove = 1_000, long UnitBelow = 100, long TotalUnit = 1_000)
 {
     public static readonly PriceRounding Default = new();
 

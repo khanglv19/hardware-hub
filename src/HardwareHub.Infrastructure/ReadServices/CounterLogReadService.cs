@@ -11,6 +11,10 @@ internal sealed class CounterLogReadService(HardwareHubDbContext db) : ICounterL
     private static readonly CounterActionKind[] RemovalKinds =
         [CounterActionKind.RemoveLine, CounterActionKind.ClearOrder, CounterActionKind.DiscardHeldOrder];
 
+    public async Task<IReadOnlyList<OpenShiftItem>> GetOpenShiftsAsync(CancellationToken ct) =>
+        await db.Shifts.AsNoTracking().Where(s => s.Status == ShiftStatus.Open).OrderBy(s => s.OpenedAt)
+            .Join(db.Users, s => s.CashierId, u => u.Id, (s, u) => new OpenShiftItem(s.Id, u.DisplayName, s.OpenedAt)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<CounterActionDto>> SearchAsync(DateTime from, DateTime to, Guid? shiftId, CounterActionKind? kind,
         string? text, int take, CancellationToken ct)
     {

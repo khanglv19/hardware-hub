@@ -1,9 +1,14 @@
 using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Common;
 
 namespace HardwareHub.Application.Catalog;
 
-public sealed record ProductUnitDto(Guid Id, string Name, decimal Factor, bool IsBase, long? RetailPrice);
+public sealed record ProductUnitDto(Guid Id, string Name, decimal Factor, bool IsBase, long? RetailPrice)
+{
+    /// <summary>Giá lẻ quầy thật sự bán sau khi làm tròn, chưa tính khuyến mãi. Chỉ có ở kết quả tìm hàng.</summary>
+    public long? CounterPrice { get; init; }
+}
 
 public sealed record ProductSearchItem(
     Guid Id,
@@ -46,11 +51,16 @@ internal sealed class GetProductItemsHandler(IProductReadService reader) : IQuer
     public Task<IReadOnlyList<ProductSearchItem>> HandleAsync(GetProductItemsQuery query, CancellationToken ct) => reader.GetByIdsAsync(query.Ids, ct);
 }
 
-internal sealed class SearchProductsHandler(IProductReadService reader) : IQueryHandler<SearchProductsQuery, IReadOnlyList<ProductSearchItem>>
+internal sealed class SearchProductsHandler(IProductReadService reader, IStoreSettings settings) : IQueryHandler<SearchProductsQuery, IReadOnlyList<ProductSearchItem>>
 {
-    public Task<IReadOnlyList<ProductSearchItem>> HandleAsync(SearchProductsQuery query, CancellationToken ct)
+    public async Task<IReadOnlyList<ProductSearchItem>> HandleAsync(SearchProductsQuery query, CancellationToken ct)
     {
         var terms = TextNormalizer.ToSearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return reader.SearchAsync(terms, query.Text.Trim(), Math.Clamp(query.Take, 1, 200), query.IncludeDiscontinued, ct);
+        var products = await reader.SearchAsync(terms, query.Text.Trim(), Math.Clamp(query.Take, 1, 200), query.IncludeDiscontinued, ct);
+        var rounding = (await settings.GetStoreAsync(ct)).Rounding();
+        return products.Select(p => p with
+        {
+            Units = p.Units.Select(u => u with { CounterPrice = u.RetailPrice is { } price ? rounding.UnitPrice(new Money(price)).Amount : null }).ToList(),
+        }).ToList();
     }
 }

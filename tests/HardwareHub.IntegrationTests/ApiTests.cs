@@ -23,7 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HardwareHub.IntegrationTests;
 
 /// <summary>API chạy thật trong bộ nhớ trên SQL Server thật, gọi bằng đúng <see cref="HardwareHubClient"/> mà app dùng.</summary>
-public sealed class ApiTests : IAsyncLifetime
+public sealed partial class ApiTests : IAsyncLifetime
 {
     private const string OwnerPassword = "matkhau123";
     private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -56,7 +56,7 @@ public sealed class ApiTests : IAsyncLifetime
         (await _owner.IsSetupRequiredAsync()).ShouldBeFalse();
 
         var admin = new Admin(owner);
-        _product = await SendAs(admin, new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_480)], []));
+        _product = await SendAs(admin, new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_030)], []));
         await SendAs(admin, new OpenShiftCommand(0));
         var supplier = await SendAs(admin, new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null));
         await SendAs(admin, new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 0, true, "thungan1"));

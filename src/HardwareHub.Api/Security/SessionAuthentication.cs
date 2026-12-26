@@ -12,7 +12,10 @@ using Microsoft.Extensions.Options;
 
 namespace HardwareHub.Api.Security;
 
-/// <summary>Đọc token ở đầu mục <c>Authorization: Bearer</c>, tìm phiên và người dùng trong CSDL ở mỗi yêu cầu.</summary>
+/// <summary>
+/// Đọc token ở đầu mục <c>Authorization: Bearer</c> (app) hoặc cookie (web), tìm phiên và người dùng trong CSDL ở mỗi yêu cầu.
+/// Yêu cầu ghi dùng cookie phải kèm <see cref="ApiProtocol.WebHeader"/>, để trang web khác không mượn được phiên đăng nhập.
+/// </summary>
 internal sealed class SessionAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IDispatcher dispatcher)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
@@ -22,8 +25,11 @@ internal sealed class SessionAuthentication(IOptionsMonitor<AuthenticationScheme
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var header = Request.Headers.Authorization.ToString();
-        if (!header.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return AuthenticateResult.NoResult();
-        var session = await dispatcher.QueryAsync(new GetSessionQuery(header[Prefix.Length..].Trim()), Context.RequestAborted);
+        string? token = null;
+        if (header.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) token = header[Prefix.Length..].Trim();
+        else if (HttpMethods.IsGet(Request.Method) || Request.Headers.ContainsKey(ApiProtocol.WebHeader)) token = SessionCookie.Read(Request);
+        if (string.IsNullOrEmpty(token)) return AuthenticateResult.NoResult();
+        var session = await dispatcher.QueryAsync(new GetSessionQuery(token), Context.RequestAborted);
         if (session is null) return AuthenticateResult.Fail("Phiên không còn hiệu lực.");
 
         Context.Features.Set(session);
@@ -33,6 +39,25 @@ internal sealed class SessionAuthentication(IOptionsMonitor<AuthenticationScheme
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties) =>
         Problems.Create(StatusCodes.Status401Unauthorized, ApiErrorCodes.Unauthenticated, "Phiên đăng nhập đã hết. Hãy đăng nhập lại.").ExecuteAsync(Context);
+}
+
+/// <summary>Cookie phiên của web: JavaScript không đọc được, và chỉ gửi kèm yêu cầu từ chính trang này.</summary>
+internal static class SessionCookie
+{
+    private const string Name = "hh_session";
+
+    public static string? Read(HttpRequest request) => request.Cookies[Name];
+    public static void Write(HttpContext context, string token, DateTime expiresAt) => context.Response.Cookies.Append(Name, token, Options(context, expiresAt));
+    public static void Clear(HttpContext context) => context.Response.Cookies.Delete(Name, Options(context, null));
+
+    private static CookieOptions Options(HttpContext context, DateTime? expiresAt) => new()
+    {
+        HttpOnly = true,
+        SameSite = SameSiteMode.Strict,
+        Secure = context.Request.IsHttps,
+        Path = ApiProtocol.BasePath,
+        Expires = expiresAt,
+    };
 }
 
 /// <summary>Người dùng của yêu cầu HTTP hiện tại, lấy từ phiên đã xác thực.</summary>

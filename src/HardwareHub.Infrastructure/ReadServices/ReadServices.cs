@@ -33,7 +33,7 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
 
         // Quét mã vạch: khớp tuyệt đối thì trả ngay.
         var byBarcode = rawText.Length > 0
-            ? await query.Where(p => p.Barcodes.Any(b => b.Code == rawText)).Take(take).ToListAsync(ct)
+            ? await query.Where(p => p.Barcodes.Any(b => b.Code == rawText)).OrderBy(p => p.Code).Take(take).ToListAsync(ct)
             : [];
 
         var products = byBarcode;

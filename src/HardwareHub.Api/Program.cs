@@ -33,6 +33,7 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.UseWebPages();
 app.UseMiddleware<ReadinessMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -49,5 +50,8 @@ api.MapReturns();
 api.MapDebts();
 api.MapShifts();
 api.MapReviews();
+api.MapReports();
+api.MapPromotions();
+api.MapSuppliers();
 
 app.Run();

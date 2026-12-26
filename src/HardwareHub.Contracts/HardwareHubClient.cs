@@ -97,7 +97,7 @@ public sealed class HardwareHubClient(HttpClient http)
         GetAsync<IReadOnlyList<CustomerProjectDto>>($"customers/{id}/projects", ct);
 
     public Task<CustomerDto> QuickAddCustomerAsync(string name, string phone, CancellationToken ct = default) =>
-        SendAsync<CustomerDto>(HttpMethod.Post, "customers", new QuickAddCustomerRequest(name, phone), ct: ct);
+        SendAsync<CustomerDto>(HttpMethod.Post, "customers/quick", new QuickAddCustomerRequest(name, phone), ct: ct);
 
     // ---------- Hóa đơn, trả hàng ----------
     public Task<IReadOnlyList<InvoiceListItem>> SearchInvoicesAsync(DateOnly from, DateOnly to, string? number = null, Guid? customerId = null, int take = 50, CancellationToken ct = default) =>

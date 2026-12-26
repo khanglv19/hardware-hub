@@ -14,13 +14,15 @@ namespace HardwareHub.Application.Sales;
 /// Hủy hóa đơn đã chốt: hoàn kho, hủy khoản nợ, hoàn tiền ra khỏi quỹ ca.
 /// Thu ngân chỉ hủy được hóa đơn của mình khi ca còn mở; sau khi chốt ca cần quyền chủ (hoặc chủ duyệt).
 /// </summary>
-public sealed record CancelInvoiceCommand(Guid InvoiceId, string Reason, ApprovalCredentials? Approval = null)
-    : ICommand<Unit>, IRequirePermission, IValidatable
+/// <param name="RefundFrom">Tiền hoàn lấy từ đâu. App tại quầy bỏ trống: lấy từ két của ca.</param>
+/// <param name="RefundShiftId">Ca có két trả tiền hoàn, bắt buộc khi web chọn lấy từ két.</param>
+public sealed record CancelInvoiceCommand(Guid InvoiceId, string Reason, ApprovalCredentials? Approval = null,
+    RefundSource? RefundFrom = null, Guid? RefundShiftId = null, string? IdempotencyKey = null)
+    : ICommand<Unit>, IValidatable, IIdempotentCommand
 {
-    public Permission RequiredPermission => Permission.SellAtCounter;
-
     public IEnumerable<string> Validate()
     {
+        if (RefundFrom == RefundSource.Drawer && RefundShiftId is null) yield return "Chọn ca có két để trả tiền hoàn.";
         if (string.IsNullOrWhiteSpace(Reason)) yield return "Cần ghi lý do hủy hóa đơn.";
     }
 }
@@ -28,6 +30,7 @@ public sealed record CancelInvoiceCommand(Guid InvoiceId, string Reason, Approva
 internal sealed class CancelInvoiceHandler(
     IRepository<SalesInvoice> invoices,
     IShiftRepository shifts,
+    IReturnReadService returns,
     IApprovalService approvals,
     ICurrentUser user,
     IClock clock) : ICommandHandler<CancelInvoiceCommand, Unit>
@@ -37,7 +40,7 @@ internal sealed class CancelInvoiceHandler(
         var invoice = await invoices.FindAsync(cmd.InvoiceId, ct) ?? throw new NotFoundException("hóa đơn", cmd.InvoiceId);
 
         var shift = invoice.ShiftId is { } sid ? await shifts.FindAsync(sid, ct) : null;
-        var ownOpenShift = shift is { Status: ShiftStatus.Open } && invoice.CashierId == user.UserId;
+        var ownOpenShift = shift is { Status: ShiftStatus.Open } && invoice.CashierId == user.UserId && user.Can(Permission.SellAtCounter);
 
         var by = user.UserId;
         if (!ownOpenShift && !user.Can(Permission.CancelCompletedInvoice))
@@ -48,7 +51,11 @@ internal sealed class CancelInvoiceHandler(
             by = approver.Id;
         }
 
-        invoice.Cancel(by, cmd.Reason, clock.Now);
+        // Hủy cả hóa đơn sẽ hoàn tiền và nhập kho lần nữa cho phần hàng đã trả
+        if ((await returns.GetReturnedByInvoiceLineAsync(invoice.Id, ct)).Count > 0)
+            throw new DomainException("Hóa đơn này đã có hàng trả lại nên không hủy được. Hãy lập phiếu trả hàng cho phần còn lại.");
+
+        invoice.Cancel(by, cmd.Reason, clock.Now, cmd.RefundFrom, cmd.RefundShiftId);
         return Unit.Value;
     }
 }

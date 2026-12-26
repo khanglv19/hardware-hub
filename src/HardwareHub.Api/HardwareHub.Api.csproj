@@ -9,6 +9,11 @@
     <ProjectReference Include="..\HardwareHub.Infrastructure\HardwareHub.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- Web quản trị: chạy "npm run build" trong thư mục web trước. Chưa build web thì API vẫn chạy, chỉ thiếu trang web. -->
+  <ItemGroup>
+    <None Include="..\..\web\out\**\*" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
     <PackageReference Include="Serilog.Extensions.Hosting" />

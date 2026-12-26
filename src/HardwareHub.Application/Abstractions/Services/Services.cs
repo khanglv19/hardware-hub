@@ -51,7 +51,7 @@ public sealed class StoreOptions
     /// <summary>Tổng hóa đơn làm tròn đến bội số này (đồng).</summary>
     public long RoundingUnit { get; set; } = 1000;
     /// <summary>Đơn giá từ mức này trở lên làm tròn theo <see cref="PriceUnitAbove"/>, thấp hơn thì theo <see cref="PriceUnitBelow"/>.</summary>
-    public long PriceRoundingThreshold { get; set; } = 10_000;
+    public long PriceRoundingThreshold { get; set; } = 100_000;
     public long PriceUnitAbove { get; set; } = 1_000;
     public long PriceUnitBelow { get; set; } = 100;
     public int DefaultCustomerDebtDays { get; set; } = 30;

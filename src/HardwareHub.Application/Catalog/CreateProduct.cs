@@ -1,3 +1,4 @@
+using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
@@ -51,6 +52,7 @@ internal sealed class CreateProductHandler(
 {
     public async Task<Guid> HandleAsync(CreateProductCommand cmd, CancellationToken ct)
     {
+        if (cmd.Prices.Count > 0 && !user.Can(Permission.ChangePrices)) throw new ForbiddenException("Bạn không có quyền đặt giá bán.");
         var code = cmd.Code?.Trim().ToUpperInvariant() ?? "";
         if (code.Length == 0)
         {

@@ -50,6 +50,8 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
         var costByInvoice = movements.GroupBy(m => m.SourceDocumentId!.Value).ToDictionary(g => g.Key, g => -g.Sum(m => m.CostAmount.Amount));
         var costByProduct = movements.GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => -g.Sum(m => m.CostAmount.Amount));
 
+        var missingCost = movements.Where(m => m.CostAmount.IsZero).Select(m => m.ProductId).ToHashSet();
+
         // Hàng khách trả trong kỳ: giảm doanh thu theo tiền hoàn, giảm giá vốn theo phần nhập lại kho
         var returns = await db.SalesReturns.AsNoTracking().Where(r => r.ReturnedAt >= start && r.ReturnedAt < end).ToListAsync(ct);
         var returnIds = returns.Select(r => r.Id).ToList();
@@ -88,7 +90,7 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
             var cost = costByProduct.GetValueOrDefault(id) - restockByProduct.GetValueOrDefault(id);
             return new ProductSalesRow(id, p?.Code ?? "", p?.Name ?? sold.Concat([]).Select(l => l.ProductName).FirstOrDefault() ?? back.First().l.ProductName,
                 p?.Units.Single(u => u.IsBase).Name ?? "",
-                sold.Sum(l => l.BaseQuantity.Value) - back.Sum(x => x.l.BaseQuantity.Value), revenue, cost, revenue - cost);
+                sold.Sum(l => l.BaseQuantity.Value) - back.Sum(x => x.l.BaseQuantity.Value), revenue, cost, revenue - cost) { MissingCost = missingCost.Contains(id) };
         }).OrderByDescending(r => r.Revenue).ToList();
 
         var expenses = await db.Shifts.AsNoTracking()
