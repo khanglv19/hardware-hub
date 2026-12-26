@@ -38,9 +38,9 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (range:
         })}
       </div>
       <div className="flex items-center gap-2 text-sm">
-        <input type="date" aria-label="Từ ngày" className={`${inputClass} w-auto`} value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to: e.target.value > value.to ? e.target.value : value.to })} />
+        <input type="date" aria-label="Từ ngày" className={`${inputClass} w-auto min-w-0 flex-1 px-2`} value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to: e.target.value > value.to ? e.target.value : value.to })} />
         đến
-        <input type="date" aria-label="Đến ngày" className={`${inputClass} w-auto`} value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ from: e.target.value < value.from ? e.target.value : value.from, to: e.target.value })} />
+        <input type="date" aria-label="Đến ngày" className={`${inputClass} w-auto min-w-0 flex-1 px-2`} value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ from: e.target.value < value.from ? e.target.value : value.from, to: e.target.value })} />
       </div>
     </div>
   );

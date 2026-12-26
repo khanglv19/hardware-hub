@@ -95,7 +95,7 @@ function Count({ count }: { count: StockCount }) {
       wrap: true,
       cell: (l) => (
         <>
-          <span className="font-medium">{l.name}</span>
+          <span className="block min-w-32 font-medium">{l.name}</span>
           <span className="block text-muted">{l.code}</span>
         </>
       ),
@@ -110,8 +110,8 @@ function Count({ count }: { count: StockCount }) {
         const bad = value.trim() !== "" && (parseDecimal(value) ?? -1) < 0;
         return (
           <span className="inline-flex items-center gap-2">
-            <input aria-label={`Số đếm được của ${l.name}`} aria-invalid={bad} inputMode="decimal" className={`${inputClass} w-24! text-right ${bad ? "border-oxide" : ""}`} value={value} onChange={(e) => edit(l, { counted: e.target.value })} />
-            <span className="w-10 text-left text-muted">{l.baseUnit}</span>
+            <input aria-label={`Số đếm được của ${l.name}`} aria-invalid={bad} inputMode="decimal" className={`${inputClass} w-20! text-right sm:w-24! ${bad ? "border-oxide" : ""}`} value={value} onChange={(e) => edit(l, { counted: e.target.value })} />
+            <span className="w-8 text-left text-muted">{l.baseUnit}</span>
           </span>
         );
       },

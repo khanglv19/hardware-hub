@@ -60,7 +60,7 @@ test("thêm hàng, đặt giá, đổi giá hàng loạt", async ({ page }) => {
   await open(page, "Hàng và giá bán");
   await page.getByRole("link", { name: "Thêm mặt hàng" }).click();
   await page.getByLabel("Tên hàng").fill("Ống PVC 21 Bình Minh");
-  await page.getByLabel("Mã hàng").fill("ONG21");
+  await page.getByLabel("Mã hàng").fill("ong21");
   await page.getByLabel("Đơn vị gốc").fill("cây");
   await page.getByRole("button", { name: "Thêm đơn vị quy đổi" }).click();
   await page.getByLabel("Tên đơn vị").fill("bó");
@@ -157,7 +157,7 @@ test("nhập hàng, trả hàng và trả nợ nhà cung cấp, chọn tiền c�
   await expect(page.getByRole("heading", { name: "Lập phiếu nhập" })).toBeVisible();
   await page.getByLabel("Nhà cung cấp", { exact: true }).selectOption({ label: "Nhựa Bình Minh" });
   // Quét mã hoặc gõ đúng mã rồi Enter là thêm dòng, không gửi phiếu
-  await page.getByLabel("Tìm hàng để thêm").fill("ONG21");
+  await page.getByLabel("Tìm hàng để thêm").fill("ong21");
   await page.getByLabel("Tìm hàng để thêm").press("Enter");
   const line = page.getByRole("group", { name: "Ống PVC 21 Bình Minh" });
   await line.getByLabel("Đơn vị").selectOption({ label: "bó" });

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Identity;
 using HardwareHub.Domain.Common;
 using HardwareHub.Infrastructure.Persistence;
 
@@ -8,11 +9,11 @@ namespace HardwareHub.Infrastructure.Services;
 
 internal sealed class AuditTrail(HardwareHubDbContext db, ICurrentUser user, IClock clock) : IAuditTrail
 {
-    public void Record(string action, string? details) => db.AuditLog.Add(new AuditEntry
+    public void Record(string action, string? details, SignedInUser? actor = null) => db.AuditLog.Add(new AuditEntry
     {
         At = clock.Now,
-        UserId = user.UserId,
-        UserName = user.IsAuthenticated ? user.DisplayName : "(chưa đăng nhập)",
+        UserId = actor?.Id ?? user.UserId,
+        UserName = actor?.DisplayName ?? (user.IsAuthenticated ? user.DisplayName : "(chưa đăng nhập)"),
         Action = action,
         Details = details,
     });

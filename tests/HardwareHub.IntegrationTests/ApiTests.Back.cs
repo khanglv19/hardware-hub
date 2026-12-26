@@ -92,6 +92,7 @@ public sealed partial class ApiTests
         var debt = 3_000_000 + 280_000 + 300_000 - 100_000 - 70_000 - 200_000 - 64_000;
         (await GetAsync<List<DebtorDto>>(web, "supplier-debts")).ShouldHaveSingleItem().Outstanding.ShouldBe(debt);
         (await GetAsync<DebtStatementDto>(web, $"supplier-debts/{supplier}/statement?{Period}")).ClosingBalance.ShouldBe(debt);
+        (await GetAsync<DebtStatementDto>(web, $"supplier-debts/{supplier}/statement?{Period}")).Lines.ShouldContain(l => l.Description == "Trả hàng, trừ vào nợ" && l.Decrease == 64_000);
         (await FileAsync(await web.GetAsync($"/api/v1/supplier-debts/{supplier}/statement/pdf?{Period}"), "application/pdf")).Length.ShouldBeGreaterThan(1000);
 
         // Kết toán chỉ tính tiền đi qua két
@@ -196,8 +197,10 @@ public sealed partial class ApiTests
         (await manager.GetAsync("/api/v1/users")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         var audit = await GetAsync<List<AuditEntryDto>>(web, $"audit-log?{Period}&action=SaveUser&search=hai");
-        audit.Count.ShouldBe(3);
+        audit.Count.ShouldBe(4); // ba lần sửa anh Hai, một lần anh Hai sửa chị Lan
         audit.ShouldAllBe(a => !a.Details!.Contains("quanly123"));
+
+        (await GetAsync<List<AuditEntryDto>>(web, $"audit-log?{Period}&action=SignIn")).ShouldContain(a => a.UserName == "Anh Hai");
 
         var settings = await GetAsync<StoreSettingsDto>(web, "settings");
         settings.Store.Name = "Vật tư Dì Hoa";

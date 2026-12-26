@@ -14,7 +14,13 @@ export function ProductFinder({ onPick }: { onPick: (product: ProductItem) => vo
     setSearch("");
   };
   // Máy quét gõ mã rồi gửi Enter ngay, chưa kịp hiện danh sách; tìm ra đúng một mặt hàng thì chọn luôn
-  const scan = useMutation({ mutationFn: (code: string) => api.get<ProductItem[]>("products", { search: code, take: 2 }), onSuccess: (items) => items.length === 1 && pick(items[0]) });
+  const scan = useMutation({
+    mutationFn: (code: string) => api.get<ProductItem[]>("products", { search: code, take: 8 }),
+    onSuccess: (items, code) => {
+      const match = items.length === 1 ? items[0] : items.find((p) => p.code.toLowerCase() === code.toLowerCase());
+      if (match) pick(match);
+    },
+  });
   const found = useQuery({ queryKey: ["products", { search: text, take: 8 }], queryFn: () => api.get<ProductItem[]>("products", { search: text, take: 8 }), enabled: text !== "" });
   return (
     <div

@@ -2,13 +2,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Identity;
 
 namespace HardwareHub.Application.Behaviors;
 
 /// <summary>Sổ nhật ký thao tác (ai, lúc nào, làm gì) lưu trong CSDL, cùng transaction với thao tác.</summary>
 public interface IAuditTrail
 {
-    void Record(string action, string? details);
+    /// <param name="actor">Người vừa đăng nhập, khi thao tác bắt đầu lúc chưa có phiên.</param>
+    void Record(string action, string? details, SignedInUser? actor = null);
 }
 
 public sealed record AuditEntryDto(DateTime At, string UserName, string Action, string? Details);
@@ -33,7 +35,7 @@ internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
     {
         var result = await next();
         if (command is ISkipAudit) return result;
-        audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command));
+        audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command), (result as SignInResult)?.User);
         return result;
     }
 
