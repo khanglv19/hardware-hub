@@ -35,6 +35,16 @@ if ($Uninstall) {
     return
 }
 
+Write-Host 'Đóng gói web quản trị...'
+Push-Location (Join-Path $PSScriptRoot '..\web')
+try {
+    & npm.cmd ci
+    if ($LASTEXITCODE -ne 0) { throw 'Không tải được thư viện cho web. Máy cần Node.js 22 trở lên và có mạng.' }
+    & npm.cmd run build
+    if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại.' }
+}
+finally { Pop-Location }
+
 Write-Host 'Đóng gói máy chủ...'
 $project = Join-Path $PSScriptRoot '..\src\HardwareHub.Api\HardwareHub.Api.csproj'
 & dotnet publish $project -c Release -r win-x64 --self-contained -o $InstallDir

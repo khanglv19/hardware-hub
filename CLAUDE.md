@@ -6,6 +6,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 ## Lệnh
 
 - Chạy: `dotnet run --project src/HardwareHub.Api` rồi `dotnet run --project src/HardwareHub.App` (app cần API ở `127.0.0.1:5180`)
+- Web quản trị: `cd web && npm install && npm run build` trước khi build API (API chép `web/out` vào `wwwroot`, mở ở `127.0.0.1:5180`); sửa web thì `npm run dev`; kiểm tra: `npm run lint`; kịch bản trình duyệt: `npm run e2e` với API mở trên CSDL thử trống (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
 - Build: `dotnet build HardwareHub.slnx -p:Platform=x64`
 - Test: `dotnet test HardwareHub.slnx -p:Platform=x64` (integration test cần SQL Server tại `Server=.`)
 - Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API và app tự áp dụng khi mở)
@@ -17,6 +18,9 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Ghi dữ liệu qua command (pipeline log → quyền → kiểm tra → transaction → nhật ký); đọc qua query + read service.
 - Màn hình ở quầy (đăng nhập, bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá) chỉ gọi `HardwareHubClient`, không gọi `IUseCases`.
   Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
+- Web chỉ gọi API qua `web/src/lib/api.ts`: phiên nằm trong cookie HttpOnly, yêu cầu phải kèm header `X-HardwareHub-Web`. Web là trang tĩnh, không dùng tính năng cần máy chủ Next.js.
+- Web chỉ viết TypeScript. Form trên web báo sửa dở qua `web/src/lib/unsaved.ts`.
+- Tiền chi hoặc hoàn trên web phải chọn nguồn (`RefundSource`): chỉ tiền lấy từ két của ca đang mở mới tính vào kết toán.
 - App không bao giờ gửi giá hay giảm giá; máy chủ tính giá (`OrderPricer`). Mọi thao tác giỏ hàng phải để lại `CounterAction`.
 - Trước khi kết toán xong, API không trả tiền lý thuyết hay doanh thu cho thu ngân (đếm mù).
 - Yêu cầu ghi tiền phải có `Idempotency-Key`; ở app dùng `RetryKey`.

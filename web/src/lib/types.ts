@@ -1,0 +1,319 @@
+/** Dữ liệu API trả về. Tên trường giống các DTO trong lớp Application, viết camelCase; thời gian là giờ của cửa hàng. */
+
+export type Permission =
+  | "SellAtCounter"
+  | "CancelCompletedInvoice"
+  | "ManageProducts"
+  | "ChangePrices"
+  | "ViewCostAndProfit"
+  | "ApproveOverCreditLimit"
+  | "ReceiveGoods"
+  | "ViewReports"
+  | "ViewInvoices"
+  | "ProcessReturns"
+  | "ManageCustomers"
+  | "ManageSuppliers"
+  | "ViewAuditLog";
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  permissions: string[];
+}
+
+export interface Dashboard {
+  todayRevenue: number;
+  todayInvoices: number;
+  todayGrossProfit: number;
+  monthRevenue: number;
+  monthGrossProfit: number;
+  receivables: number;
+  overdueReceivables: number;
+  payables: number;
+  lowStockCount: number;
+  negativeStockCount: number;
+  stockValue: number;
+  includesCost: boolean;
+}
+
+export interface SalesDay {
+  date: string;
+  invoices: number;
+  revenue: number;
+  discounts: number;
+  cost: number;
+  grossProfit: number;
+  cash: number;
+  transfer: number;
+  debt: number;
+  returns: number;
+}
+
+export interface ProductSales {
+  productId: string;
+  code: string;
+  name: string;
+  baseUnit: string;
+  baseQuantity: number;
+  revenue: number;
+  grossProfit: number;
+}
+
+export interface SalesReport {
+  days: SalesDay[];
+  products: ProductSales[];
+  cancelledInvoices: number;
+  cashExpenses: number;
+  includesCost: boolean;
+  revenue: number;
+  cost: number;
+  grossProfit: number;
+  margin: number;
+}
+
+export interface StockRow {
+  productId: string;
+  code: string;
+  name: string;
+  category: string | null;
+  baseUnit: string;
+  onHand: number;
+  minStock: number;
+  averageCost: number;
+  value: number;
+  isLow: boolean;
+  isNegative: boolean;
+}
+
+export interface DebtAging {
+  partyId: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  total: number;
+  current: number;
+  days31To60: number;
+  days61To90: number;
+  over90: number;
+  overdue: number;
+}
+
+export type InvoiceStatus = "Draft" | "OnHold" | "Completed" | "Cancelled";
+export type RefundSource = "Drawer" | "Other";
+
+export interface InvoiceListItem {
+  id: string;
+  number: string;
+  completedAt: string;
+  customerName: string;
+  total: number;
+  paid: number;
+  debt: number;
+  status: InvoiceStatus;
+  cashierName: string;
+}
+
+export interface InvoiceDetail {
+  id: string;
+  number: string;
+  completedAt: string;
+  status: InvoiceStatus;
+  customerName: string;
+  customerPhone: string | null;
+  projectName: string | null;
+  receiverName: string | null;
+  cashierName: string;
+  lines: { productName: string; unitName: string; quantity: number; unitPrice: number; discount: number; amount: number }[];
+  payments: { method: string; amount: number }[];
+  subtotal: number;
+  lineDiscounts: number;
+  orderDiscount: number;
+  roundingDiscount: number;
+  total: number;
+  paid: number;
+  debt: number;
+  cancelReason: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  refundedFrom: RefundSource | null;
+  printCount: number;
+}
+
+export interface OpenShift {
+  shiftId: string;
+  cashierName: string;
+  openedAt: string;
+}
+
+export interface ReturnItem {
+  id: string;
+  number: string;
+  returnedAt: string;
+  partyName: string;
+  sourceNumber: string | null;
+  goodsAmount: number;
+  fee: number;
+  refund: number;
+  method: string;
+  reason: string | null;
+}
+
+export type PriceTier = "Retail" | "Worker" | "Contractor" | "Dealer";
+
+export interface ProductUnit {
+  id: string;
+  name: string;
+  factor: number;
+  isBase: boolean;
+}
+
+export interface ProductItem {
+  id: string;
+  code: string;
+  name: string;
+  baseUnit: string;
+  onHand: number;
+  isDiscontinued: boolean;
+  units: (ProductUnit & { retailPrice: number | null })[];
+}
+
+export interface TierPrice {
+  productUnitId: string;
+  tier: PriceTier;
+  price: number;
+}
+
+export interface ProductDetail {
+  id: string;
+  code: string;
+  name: string;
+  aliases: string | null;
+  specification: string | null;
+  categoryId: string | null;
+  brandId: string | null;
+  minStock: number;
+  location: string | null;
+  soldByWeight: boolean;
+  allowCutting: boolean;
+  isDiscontinued: boolean;
+  units: ProductUnit[];
+  barcodes: string[];
+  prices: TierPrice[];
+  onHand: number;
+  averageCost: number;
+}
+
+export interface PriceHistory {
+  effectiveFrom: string;
+  unitName: string;
+  tier: PriceTier;
+  customerName: string | null;
+  price: number;
+  reason: string | null;
+  changedBy: string;
+}
+
+export interface NamedItem {
+  id: string;
+  name: string;
+}
+
+export interface Catalog {
+  categories: NamedItem[];
+  brands: NamedItem[];
+}
+
+export interface PriceChangePreview {
+  productId: string;
+  productCode: string;
+  productName: string;
+  productUnitId: string;
+  unitName: string;
+  factor: number;
+  tier: PriceTier;
+  oldPrice: number;
+  newPrice: number;
+}
+
+export type PromotionKind = "Percent" | "AmountPerBaseUnit";
+
+export interface PromotionProduct {
+  productId: string;
+  code: string;
+  name: string;
+}
+
+export interface Promotion {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  kind: PromotionKind;
+  value: number;
+  isActive: boolean;
+  products: PromotionProduct[];
+  discountText: string;
+  statusText: string;
+}
+
+export interface Customer {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  tier: PriceTier;
+  creditLimit: number;
+  maxDebtDays: number | null;
+  isActive: boolean;
+  isWalkIn: boolean;
+  note: string | null;
+  currentDebt: number;
+}
+
+export interface CustomerProject {
+  id: string;
+  name: string;
+  address: string | null;
+  isClosed: boolean;
+}
+
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  isActive: boolean;
+  payable: number;
+}
+
+export interface ShiftReview {
+  shiftId: string;
+  cashierName: string;
+  openedAt: string;
+  closedAt: string | null;
+  expectedCash: number | null;
+  countedCash: number | null;
+  variance: number | null;
+  removals: number;
+  reprints: number;
+  quickReturns: number;
+  /** Các dấu hiệu, cách nhau bằng dấu phẩy, hoặc "None". */
+  flags: string;
+}
+
+export interface CounterAction {
+  at: string;
+  cashierName: string;
+  shiftId: string | null;
+  documentNumber: string;
+  kind: string;
+  productName: string | null;
+  unitName: string | null;
+  quantityBefore: number | null;
+  quantityAfter: number | null;
+  details: string | null;
+}
