@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+.dev.vars
+# Cấu hình thật (mã CSDL, mã dịch vụ) do deploy/setup-cloud.ps1 sinh ra
+wrangler.*.deploy.jsonc
+src/*.env.d.ts

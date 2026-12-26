@@ -467,6 +467,30 @@ export interface Backup {
   sizeBytes: number;
 }
 
+/** Tình trạng gửi bản sao báo cáo lên cloud, xem từ máy cửa hàng. */
+export interface ReportCopyStatus {
+  enabled: boolean;
+  lastSentAt: string | null;
+  error: string | null;
+}
+
+/** Bản sao báo cáo đọc từ cloud khi máy cửa hàng tắt. */
+export interface CopyManifest {
+  asOf: string;
+  storeName: string;
+  sections: string[];
+}
+
+export interface CopyOverview {
+  date: string;
+  figures: Dashboard;
+}
+
+export interface CopySalesMonth {
+  days: SalesDay[];
+  topProducts: ProductSales[];
+}
+
 export interface Settings {
   store: {
     name: string;

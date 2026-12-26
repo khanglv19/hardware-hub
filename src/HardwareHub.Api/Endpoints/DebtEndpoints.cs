@@ -19,7 +19,7 @@ internal static class DebtEndpoints
         customers.MapPost("/{id:guid}/write-offs", async (Guid id, WriteOffRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
             new { number = await app.SendAsync(new WriteOffCustomerDebtCommand(id, r.Amount, r.Reason, key.Value), ct) });
 
-        var receipts = api.MapGroup("/debt-receipts").Require(Permission.CollectDebt);
+        var receipts = api.MapGroup("/debt-receipts").Require(Permission.CollectDebt).AtShopOnly(); // tiền vào két
         receipts.MapPost("/", (CollectDebtRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
             app.SendAsync(new CollectCustomerDebtCommand(r.CustomerId, r.Amount, r.Method, null, r.Note, key.Value), ct));
         receipts.MapGet("/{id:guid}", (Guid id, IDispatcher app, CancellationToken ct) => GetPaymentAsync(id, PartyType.Customer, app, ct));

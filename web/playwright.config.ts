@@ -7,6 +7,11 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  // "remote" cần thêm thư mục cloud đã cài thư viện và API bật gửi bản sao (xem đầu tệp remote.spec.ts)
+  projects: [
+    { name: "admin", testMatch: "admin.spec.ts" },
+    { name: "remote", testMatch: "remote.spec.ts" },
+  ],
   timeout: 60_000,
   reporter: "list",
   use: {

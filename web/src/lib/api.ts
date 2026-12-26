@@ -1,4 +1,6 @@
 const BASE = "/api/v1/";
+/** Chỉ có khi web mở qua Cloudflare. */
+const COPY = "/api/copy";
 
 /** Lỗi API trả về dạng ProblemDetails: `code` để xử lý, `message` là câu tiếng Việt hiện cho người dùng. */
 export class ApiError extends Error {
@@ -24,7 +26,8 @@ export function url(path: string, query?: Query): string {
 
 async function send(method: string, address: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
   // Máy chủ chỉ nhận yêu cầu ghi có đầu mục này, trang web khác không gửi được
-  const headers: Record<string, string> = { "X-HardwareHub-Web": "1" };
+  // X-Requested-With: hết hạn xác nhận email thì Cloudflare trả 401 thay vì chuyển sang trang khác
+  const headers: Record<string, string> = { "X-HardwareHub-Web": "1", "X-Requested-With": "XMLHttpRequest" };
   if (body !== undefined) headers["Content-Type"] = body instanceof Blob ? "application/octet-stream" : "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
 
@@ -39,6 +42,7 @@ async function send(method: string, address: string, body?: unknown, idempotency
   if (response.ok) return response;
 
   const problem = (await response.json().catch(() => null)) as { code?: string; detail?: string } | null;
+  if (response.status === 401 && !problem?.code) throw new ApiError(401, "access_required", "Lần xác nhận email đã hết hạn. Hãy tải lại trang để xác nhận lại.");
   throw new ApiError(response.status, problem?.code ?? "unexpected", problem?.detail ?? "Máy chủ gặp lỗi. Hãy thử lại sau.");
 }
 
@@ -48,6 +52,8 @@ async function read<T>(response: Response): Promise<T> {
 
 export const api = {
   get: async <T>(path: string, query?: Query) => read<T>(await send("GET", url(path, query))),
+  /** Một phần của bản sao báo cáo trên cloud; để trống là danh sách phần và mốc thời gian. */
+  copy: async <T>(section = "") => read<T>(await send("GET", COPY + (section && `/${section}`))),
   post: async <T = void>(path: string, body?: unknown, idempotencyKey?: string) =>
     read<T>(await send("POST", url(path), body, idempotencyKey)),
   put: async <T = void>(path: string, body: unknown) => read<T>(await send("PUT", url(path), body)),

@@ -14,7 +14,7 @@ import type { ReturnItem } from "@/lib/types";
 
 export function SupplierReturns() {
   const saved = useSearchParams().get("saved");
-  const [range, setRange] = useState(() => ({ from: addDays(todayIso(), -30), to: todayIso() }));
+  const [range, setRange] = useState(() => ({ from: addDays(todayIso(), -29), to: todayIso() }));
   const returns = useQuery({ queryKey: ["supplier-returns", range], queryFn: () => api.get<ReturnItem[]>("supplier-returns", range), placeholderData: keepPreviousData });
 
   return (

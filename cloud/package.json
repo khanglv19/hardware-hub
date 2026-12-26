@@ -1,0 +1,23 @@
+{
+  "name": "hardwarehub-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "types": "wrangler types -c wrangler.gateway.jsonc src/gateway.env.d.ts --env-interface GatewayEnv --strict-vars=false --include-main-module=false && wrangler types -c wrangler.ingest.jsonc src/ingest.env.d.ts --env-interface IngestEnv --include-runtime=false --include-main-module=false",
+    "check": "npm run types && tsc && tsc -p test",
+    "test": "node --test test/cloud.test.mts",
+    "local": "node test/run-local.mts"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
+  }
+}

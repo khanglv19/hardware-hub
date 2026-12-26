@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IProductReadService, ProductReadService>();
         services.AddScoped<IProductAdminReadService, ProductAdminReadService>();
         services.AddScoped<Application.Reports.IReportReadService, ReportReadService>();
+        services.AddScoped<Application.Reports.IReportCopySource, ReportCopySource>();
         services.AddScoped<IPricingReadService, PricingReadService>();
         services.AddScoped<ICreditReadService, CreditReadService>();
         services.AddScoped<IPartnerReadService, PartnerReadService>();

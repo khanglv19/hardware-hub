@@ -35,6 +35,20 @@ public sealed record DashboardDto(long TodayRevenue, int TodayInvoices, long Tod
 {
     /// <summary>Số mặt hàng đã bán trong tháng khi chưa có giá vốn.</summary>
     public int MonthMissingCost { get; init; }
+
+    /// <param name="month">Báo cáo từ đầu tháng đến hôm nay.</param>
+    internal static DashboardDto From(DateOnly today, SalesReport month, IReadOnlyList<DebtAgingRow> receivables, IReadOnlyList<DebtAgingRow> payables,
+        IReadOnlyList<StockRow> stock, bool cost)
+    {
+        var day = month.Days.FirstOrDefault(d => d.Date == today);
+        return new DashboardDto(day?.Revenue ?? 0, day?.Invoices ?? 0, cost ? day?.GrossProfit ?? 0 : 0,
+            month.Revenue, cost ? month.GrossProfit : 0,
+            receivables.Sum(r => r.Total), receivables.Sum(r => r.Overdue), payables.Sum(r => r.Total),
+            stock.Count(s => s.IsLow), stock.Count(s => s.IsNegative), cost ? stock.Sum(s => s.Value) : 0, cost)
+        {
+            MonthMissingCost = cost ? month.Products.Count(p => p.MissingCost) : 0,
+        };
+    }
 }
 
 public interface IReportReadService
@@ -104,18 +118,11 @@ internal sealed class DashboardHandler(IReportReadService reader, ICurrentUser u
     {
         ReportAccess.Ensure(user);
         var today = clock.Today;
-        var month = await reader.GetSalesAsync(new DateOnly(today.Year, today.Month, 1), today, ct);
-        var day = month.Days.FirstOrDefault(d => d.Date == today);
-        var receivables = await reader.GetDebtAgingAsync(PartyType.Customer, today, ct);
-        var payables = await reader.GetDebtAgingAsync(PartyType.Supplier, today, ct);
-        var stock = await reader.GetStockAsync([], null, false, ct);
-        var cost = ReportAccess.SeesCost(user);
-        return new DashboardDto(day?.Revenue ?? 0, day?.Invoices ?? 0, cost ? day?.GrossProfit ?? 0 : 0,
-            month.Revenue, cost ? month.GrossProfit : 0,
-            receivables.Sum(r => r.Total), receivables.Sum(r => r.Overdue), payables.Sum(r => r.Total),
-            stock.Count(s => s.IsLow), stock.Count(s => s.IsNegative), cost ? stock.Sum(s => s.Value) : 0, cost)
-        {
-            MonthMissingCost = cost ? month.Products.Count(p => p.MissingCost) : 0,
-        };
+        return DashboardDto.From(today,
+            await reader.GetSalesAsync(new DateOnly(today.Year, today.Month, 1), today, ct),
+            await reader.GetDebtAgingAsync(PartyType.Customer, today, ct),
+            await reader.GetDebtAgingAsync(PartyType.Supplier, today, ct),
+            await reader.GetStockAsync([], null, false, ct),
+            ReportAccess.SeesCost(user));
     }
 }

@@ -24,7 +24,7 @@ internal static class CustomerEndpoints
         {
             var id = await app.SendAsync(new QuickAddCustomerCommand(r.Name, r.Phone), ct);
             return Results.Created($"{ApiProtocol.BasePath}/customers/{id}", await app.QueryAsync(new GetCustomerQuery(id), ct));
-        });
+        }).AtShopOnly();
 
         customers.MapPost("/", (CustomerRequest r, IDispatcher app, CancellationToken ct) => SaveAsync(null, r, app, ct)).Require(Permission.ManageCustomers);
         customers.MapPut("/{id:guid}", (Guid id, CustomerRequest r, IDispatcher app, CancellationToken ct) => SaveAsync(id, r, app, ct)).Require(Permission.ManageCustomers);

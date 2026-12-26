@@ -16,7 +16,7 @@ const LIMIT = 500;
 
 export function Purchases() {
   const saved = useSearchParams().get("saved");
-  const [range, setRange] = useState(() => ({ from: addDays(todayIso(), -30), to: todayIso() }));
+  const [range, setRange] = useState(() => ({ from: addDays(todayIso(), -29), to: todayIso() }));
   const [supplierId, setSupplierId] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const suppliers = useQuery({ queryKey: ["suppliers", "all"], queryFn: () => api.get<Supplier[]>("suppliers", { includeInactive: true, take: 500 }) });

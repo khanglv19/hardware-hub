@@ -1,3 +1,4 @@
+using HardwareHub.Api.Hosting;
 using HardwareHub.Api.Security;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Cash;
@@ -11,7 +12,7 @@ internal static class ShiftEndpoints
 {
     public static void MapShifts(this IEndpointRouteBuilder api)
     {
-        var shift = api.MapGroup("/shifts/current").Require(Permission.ManageShift);
+        var shift = api.MapGroup("/shifts/current").Require(Permission.ManageShift).AtShopOnly();
         // Đăng nhập là có ca: đang mở thì trả ca đó, chưa có thì mở với tiền dự phòng
         shift.MapPut("/", async (IDispatcher app, CancellationToken ct) =>
         {
@@ -23,7 +24,11 @@ internal static class ShiftEndpoints
             await app.SendAsync(new RecordExpenseCommand(r.Amount, r.Note, IdempotencyKey: key.Value), ct);
             return Results.NoContent();
         });
-        shift.MapPost("/close", (CloseShiftRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new CloseOutShiftCommand(r.Count, IdempotencyKey: key.Value), ct));
+        shift.MapPost("/close", async (CloseShiftRequest r, IdempotencyKey key, IDispatcher app, ReportCopyMonitor copy, CancellationToken ct) =>
+        {
+            var result = await app.SendAsync(new CloseOutShiftCommand(r.Count, IdempotencyKey: key.Value), ct);
+            copy.SendSoon(); // cuối ngày máy có thể tắt ngay sau khi kết toán
+            return result;
+        });
     }
 }

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { CopyHint } from "@/components/copy-hint";
 import { Button, ErrorNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { SESSION_KEY } from "@/lib/session";
@@ -41,6 +42,7 @@ export function LoginForm() {
       <TextField label="Tên đăng nhập" value={username} onChange={setUsername} autoComplete="username" autoCapitalize="none" autoFocus required />
       <TextField label="Mật khẩu" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
       <ErrorNote error={signIn.error ?? setup.error} />
+      <CopyHint error={signIn.error ?? setup.error} />
       <Button type="submit" className="w-full" disabled={signIn.isPending}>
         {signIn.isPending ? "Đang đăng nhập…" : "Đăng nhập"}
       </Button>

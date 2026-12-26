@@ -24,6 +24,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<DatabaseReadiness>();
 builder.Services.AddHostedService<DatabaseStartup>();
 builder.Services.AddHostedService<AutoBackup>();
+builder.AddReportCopy();
 
 builder.Services.ConfigureHttpJsonOptions(o => ApiProtocol.Configure(o.SerializerOptions));
 builder.Services.AddProblemDetails();

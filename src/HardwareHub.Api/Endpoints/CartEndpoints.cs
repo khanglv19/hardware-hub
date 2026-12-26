@@ -11,7 +11,7 @@ internal static class CartEndpoints
 {
     public static void MapCart(this IEndpointRouteBuilder api)
     {
-        var cart = api.MapGroup("/cart").Require(Permission.SellAtCounter);
+        var cart = api.MapGroup("/cart").Require(Permission.SellAtCounter).AtShopOnly();
         cart.MapGet("/", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetCartQuery(), ct));
         cart.MapDelete("/", (IDispatcher app, CancellationToken ct) => app.SendAsync(new ClearCartCommand(), ct));
         cart.MapPost("/items", (AddCartItemRequest r, IDispatcher app, CancellationToken ct) =>
@@ -27,7 +27,7 @@ internal static class CartEndpoints
         cart.MapPost("/checkout", (CheckoutRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
             app.SendAsync(new CheckoutOrderCommand(r.ExpectedTotal, r.Payments, r.Approval, key.Value), ct));
 
-        var held = api.MapGroup("/held-orders").Require(Permission.SellAtCounter);
+        var held = api.MapGroup("/held-orders").Require(Permission.SellAtCounter).AtShopOnly();
         held.MapGet("/", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetHeldOrdersQuery(), ct));
         held.MapPost("/{orderId:guid}/resume", (Guid orderId, IDispatcher app, CancellationToken ct) => app.SendAsync(new ResumeHeldOrderCommand(orderId), ct));
         held.MapDelete("/{orderId:guid}", async (Guid orderId, IDispatcher app, CancellationToken ct) =>

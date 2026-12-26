@@ -15,6 +15,9 @@ public static class ApiProtocol
     /// </summary>
     public const string WebHeader = "X-HardwareHub-Web";
 
+    /// <summary>Cổng truy cập trên Cloudflare gắn đầu mục này vào mọi yêu cầu từ xa, và bỏ giá trị do người gọi tự đặt.</summary>
+    public const string RemoteHeader = "X-HardwareHub-Remote";
+
     /// <summary>Tên trường camelCase, enum viết bằng chữ để log và web dễ đọc.</summary>
     public static void Configure(JsonSerializerOptions options)
     {

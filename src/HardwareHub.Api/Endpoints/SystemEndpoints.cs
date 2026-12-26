@@ -1,3 +1,4 @@
+using HardwareHub.Api.Hosting;
 using HardwareHub.Api.Security;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
@@ -25,6 +26,10 @@ internal static class SystemEndpoints
         var backups = api.MapGroup("/backups").Require(Permission.ManageBackup);
         backups.MapGet("/", async (IBackupService backup, CancellationToken ct) => (await backup.ListAsync(ct)).Take(30));
         backups.MapPost("/", (IBackupService backup, CancellationToken ct) => backup.BackupAsync(ct));
+
+        var copy = api.MapGroup("/report-copy").Require(Permission.ManageBackup);
+        copy.MapGet("/", (ReportCopyMonitor monitor) => monitor.Status);
+        copy.MapPost("/", (ReportCopyMonitor monitor) => { monitor.SendSoon(); return Results.Accepted(); });
 
         var settings = api.MapGroup("/settings").Require(Permission.ManageSettings);
         settings.MapGet("/", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetStoreSettingsQuery(), ct));

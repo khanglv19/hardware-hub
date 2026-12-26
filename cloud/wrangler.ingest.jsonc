@@ -1,0 +1,12 @@
+{
+  // Nơi máy cửa hàng gửi bản sao báo cáo lên. Tách khỏi cổng truy cập vì cổng bị chặn theo email, còn máy thì không có email.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hardwarehub-ingest",
+  "main": "src/ingest.ts",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [{ "binding": "COPY", "database_name": "hardwarehub-reports", "database_id": "__D1_ID__", "migrations_dir": "migrations" }],
+  "secrets": { "required": ["INGEST_KEY"] },
+  "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 }, "traces": { "enabled": true, "head_sampling_rate": 0.05 } }
+}
