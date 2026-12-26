@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.DataExchange;
 using HardwareHub.Domain.Common;
@@ -6,11 +7,11 @@ using HardwareHub.Domain.Common;
 namespace HardwareHub.Infrastructure.DataExchange;
 
 /// <summary>Đọc/ghi .xlsx bằng ClosedXML.</summary>
-internal sealed class SpreadsheetService(StoreOptions store) : ISpreadsheetService
+internal sealed class SpreadsheetService : ISpreadsheetService
 {
     public SheetData Read(Stream file, IReadOnlyList<SheetColumn> columns, string? sheetName = null)
     {
-        using var wb = new XLWorkbook(file);
+        using var wb = Open(file);
         var ws = sheetName is not null && wb.TryGetWorksheet(sheetName, out var named) ? named : wb.Worksheets.First();
         var used = ws.RangeUsed();
         if (used is null) return new SheetData([], columns.Where(c => c.Required).Select(c => c.Header).ToList(), []);
@@ -63,6 +64,16 @@ internal sealed class SpreadsheetService(StoreOptions store) : ISpreadsheetServi
         return new SheetData(rows, missing, unknown);
     }
 
+    private static XLWorkbook Open(Stream file)
+    {
+        try { return new XLWorkbook(file); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // ClosedXML báo đủ loại lỗi khi file hỏng, có mật khẩu hoặc là .xls đổi đuôi
+            throw new ValidationException(["Không đọc được file. Hãy chọn file Excel dạng .xlsx, không đặt mật khẩu."]);
+        }
+    }
+
     public byte[] WriteTemplate(string sheetName, IReadOnlyList<SheetColumn> columns, IReadOnlyList<string?[]> examples,
         IReadOnlyDictionary<string, IReadOnlyList<string>>? choices = null)
     {
@@ -111,7 +122,7 @@ internal sealed class SpreadsheetService(StoreOptions store) : ISpreadsheetServi
         return Save(wb);
     }
 
-    public byte[] Write(params ExportTable[] tables)
+    public byte[] Write(StoreOptions store, params ExportTable[] tables)
     {
         using var wb = new XLWorkbook();
         foreach (var t in tables)

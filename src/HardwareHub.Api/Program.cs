@@ -3,8 +3,10 @@ using HardwareHub.Api.Hosting;
 using HardwareHub.Api.Security;
 using HardwareHub.Application;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Documents;
 using HardwareHub.Contracts;
 using HardwareHub.Infrastructure;
+using HardwareHub.Printing;
 using Microsoft.AspNetCore.Authentication;
 
 // Windows Service khởi động ở thư mục System32: lấy file cấu hình cạnh file chạy.
@@ -15,6 +17,7 @@ builder.AddLogging();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("HardwareHub")
                                    ?? throw new InvalidOperationException("Thiếu chuỗi kết nối 'HardwareHub' trong appsettings.json."));
+builder.Services.AddSingleton<IDocumentRenderer, DocumentRenderer>();
 builder.Services.AddScoped<ICurrentUser, RequestUser>();
 builder.Services.AddHttpContextAccessor();
 
@@ -53,5 +56,9 @@ api.MapReviews();
 api.MapReports();
 api.MapPromotions();
 api.MapSuppliers();
+api.MapPurchases();
+api.MapStockCounts();
+api.MapData();
+api.MapSystem();
 
 app.Run();

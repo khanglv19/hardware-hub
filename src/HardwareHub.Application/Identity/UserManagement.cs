@@ -8,7 +8,7 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Identity;
 
-public sealed record UserDto(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, long? GrantedPermissions = null)
+public sealed record UserDto(Guid Id, string Username, string DisplayName, Role Roles, bool IsActive, long? GrantedPermissions = null)
 {
     public bool IsAdmin => Roles.HasFlag(Role.Owner);
     public IReadOnlyList<Permission> Permissions =>
@@ -33,7 +33,7 @@ internal sealed class ListUsersHandler(IUserReadService reader, ICurrentUser use
 
 /// <param name="Password">Bắt buộc khi tạo mới; khi sửa, bỏ trống = giữ mật khẩu cũ.</param>
 /// <param name="Permissions">Tính năng admin cho phép dùng; null = theo vai trò mẫu. Admin luôn có mọi quyền.</param>
-public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent, bool IsActive, string? Password,
+public sealed record SaveUserCommand(Guid? Id, string Username, string DisplayName, Role Roles, bool IsActive, string? Password,
     IReadOnlyList<Permission>? Permissions = null)
     : ICommand<Guid>, IRequirePermission, IValidatable
 {
@@ -63,11 +63,15 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
             if (cmd.Roles.HasFlag(Role.Owner)) throw new DomainException("Chỉ admin được tạo hoặc cấp quyền admin.");
             if (cmd.Id is { } editId && (await users.FindAsync(editId, ct))?.Roles.HasFlag(Role.Owner) == true)
                 throw new DomainException("Chỉ admin được sửa tài khoản admin.");
+            // Không tự cấp thêm quyền cho mình hay cho người khác vượt quá quyền mình có
+            var before = cmd.Id is { } id ? (await users.FindAsync(id, ct))?.Permissions ?? [] : [];
+            var after = cmd.Permissions ?? RolePermissions.Of(cmd.Roles);
+            if (after.Except(before).Any(p => !current.Can(p))) throw new DomainException("Chỉ cấp được những quyền mà chính bạn đang có.");
         }
         if (cmd.Id is null)
         {
             if (existing is not null) throw new DomainException($"Tên đăng nhập {cmd.Username} đã có.");
-            var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password!), cmd.Roles, cmd.MaxDiscountPercent);
+            var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password!), cmd.Roles);
             if (!cmd.IsActive) user.Deactivate();
             if (cmd.Permissions is { } granted) user.GrantPermissions(granted);
             users.Add(user);
@@ -81,7 +85,6 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
         u.Rename(cmd.DisplayName);
         u.ChangeRoles(cmd.Roles);
         if (cmd.Permissions is { } perms) u.GrantPermissions(perms);
-        u.SetMaxDiscount(cmd.MaxDiscountPercent);
         if (cmd.IsActive) u.Activate(); else u.Deactivate();
         if (!string.IsNullOrEmpty(cmd.Password)) u.ChangePassword(hasher.Hash(cmd.Password));
         // Khóa tài khoản hoặc đặt lại mật khẩu: các máy đang đăng nhập bằng tài khoản này phải đăng nhập lại

@@ -29,7 +29,7 @@ public sealed class SalesInvoice : AggregateRoot
     public Guid? CancelledBy { get; private set; }
     public string? CancelReason { get; private set; }
     /// <summary>Tiền hoàn khi hủy lấy từ đâu; null nếu hóa đơn chưa thu đồng nào.</summary>
-    public RefundSource? RefundedFrom { get; private set; }
+    public MoneySource? RefundedFrom { get; private set; }
     /// <summary>Số lần đã in. Từ lần thứ hai, bản in có chữ "Bản in lại".</summary>
     public int PrintCount { get; private set; }
 
@@ -147,7 +147,7 @@ public sealed class SalesInvoice : AggregateRoot
     /// <summary>Hủy hóa đơn đã chốt: hoàn kho, hoàn công nợ, ghi lý do. Cần quyền chủ cửa hàng sau khi chốt ca.</summary>
     /// <param name="refundFrom">Bỏ trống = lấy từ két của ca (hủy tại quầy).</param>
     /// <param name="refundShiftId">Ca có két bị rút tiền; bỏ trống = ca của hóa đơn hoặc ca của người hủy.</param>
-    public void Cancel(Guid cancelledBy, string reason, DateTime now, RefundSource? refundFrom = null, Guid? refundShiftId = null)
+    public void Cancel(Guid cancelledBy, string reason, DateTime now, MoneySource? refundFrom = null, Guid? refundShiftId = null)
     {
         if (Status == SalesInvoiceStatus.Cancelled) throw new DomainException("Hóa đơn đã hủy trước đó.");
         var wasCompleted = Status == SalesInvoiceStatus.Completed;
@@ -156,7 +156,7 @@ public sealed class SalesInvoice : AggregateRoot
         CancelReason = Guard.NotBlank(reason, "Lý do hủy");
         CancelledBy = cancelledBy;
         CancelledAt = now;
-        if (wasCompleted && _payments.Count > 0) RefundedFrom = refundFrom ?? RefundSource.Drawer;
+        if (wasCompleted && _payments.Count > 0) RefundedFrom = refundFrom ?? MoneySource.Drawer;
 
         if (wasCompleted)
             Raise(new SaleCancelled(Id, Number!, CustomerId, ShiftId, now, DebtAmount,
@@ -190,13 +190,6 @@ public sealed record SaleCompleted(
     IReadOnlyList<PaymentInput> Payments,
     IReadOnlyList<SoldItem> Items) : IDomainEvent;
 
-/// <summary>Tiền hoàn cho khách lấy từ đâu. Chỉ tiền lấy từ két mới tính vào kết toán của thu ngân.</summary>
-public enum RefundSource
-{
-    Drawer = 1, // Két của một ca đang mở
-    Other = 2,  // Nguồn khác, không qua két
-}
-
 public sealed record SaleCancelled(
     Guid InvoiceId,
     string InvoiceNumber,
@@ -206,5 +199,5 @@ public sealed record SaleCancelled(
     Money DebtAmount,
     IReadOnlyList<PaymentInput> Payments,
     IReadOnlyList<SoldItem> Items,
-    RefundSource? RefundFrom = null,
+    MoneySource? RefundFrom = null,
     Guid? RefundShiftId = null) : IDomainEvent;

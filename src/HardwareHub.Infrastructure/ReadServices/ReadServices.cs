@@ -186,5 +186,5 @@ internal sealed class UserReadService(HardwareHubDbContext db) : Application.Ide
 {
     public async Task<IReadOnlyList<Application.Identity.UserDto>> ListAsync(CancellationToken ct) =>
         await db.Users.AsNoTracking().OrderBy(u => u.Username)
-            .Select(u => new Application.Identity.UserDto(u.Id, u.Username, u.DisplayName, u.Roles, u.MaxDiscountPercent, u.IsActive, u.GrantedPermissions)).ToListAsync(ct);
+            .Select(u => new Application.Identity.UserDto(u.Id, u.Username, u.DisplayName, u.Roles, u.IsActive, u.GrantedPermissions)).ToListAsync(ct);
 }

@@ -5,30 +5,34 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace HardwareHub.Infrastructure.Documents;
+namespace HardwareHub.Printing;
 
-/// <summary>Dựng chứng từ bằng QuestPDF (giấy phép Community, miễn phí cho doanh nghiệp nhỏ).</summary>
-internal sealed partial class DocumentRenderer : IDocumentRenderer
+/// <summary>
+/// Dựng chứng từ bằng QuestPDF (giấy phép Community, miễn phí cho doanh nghiệp nhỏ).
+/// Nằm riêng để app ở quầy in được mà không phải mang theo phần truy cập CSDL.
+/// </summary>
+public sealed class DocumentRenderer : IDocumentRenderer
 {
-    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
-    /// <summary>Arial có sẵn trên Windows; máy Linux (chạy test) dùng Liberation Sans cùng kích thước chữ.</summary>
-    private static readonly string Font = OperatingSystem.IsWindows() ? "Arial" : "Liberation Sans";
-    private readonly StoreOptions _store;
-
     static DocumentRenderer()
     {
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.UseSystemFonts = true; // Arial có sẵn trên Windows, đủ dấu tiếng Việt
     }
 
-    public DocumentRenderer(StoreOptions store) => _store = store;
+    public byte[] RenderPdf(StoreOptions store, PrintableDocument document, PaperSize size) => new DocumentLayouts(store).Build(document, size).GeneratePdf();
 
-    public byte[] RenderPdf(PrintableDocument document, PaperSize size) => Build(document, size).GeneratePdf();
+    public IReadOnlyList<byte[]> RenderImages(StoreOptions store, PrintableDocument document, PaperSize size, int dpi) =>
+        new DocumentLayouts(store).Build(document, size).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png }).ToList();
+}
 
-    public IReadOnlyList<byte[]> RenderImages(PrintableDocument document, PaperSize size, int dpi) =>
-        Build(document, size).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png }).ToList();
+/// <summary>Bố cục từng loại chứng từ, đầu trang là thông tin cửa hàng.</summary>
+internal sealed partial class DocumentLayouts(StoreOptions store)
+{
+    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
+    /// <summary>Arial có sẵn trên Windows; máy Linux (chạy test) dùng Liberation Sans cùng kích thước chữ.</summary>
+    private static readonly string Font = OperatingSystem.IsWindows() ? "Arial" : "Liberation Sans";
 
-    private IDocument Build(PrintableDocument document, PaperSize size) => document switch
+    public IDocument Build(PrintableDocument document, PaperSize size) => document switch
     {
         InvoicePrint p => Create(size, c => Invoice(c, p.Invoice, p.Copy, size)),
         DebtStatementPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => Statement(c, p.Statement)),
@@ -73,9 +77,9 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
 
     private void StoreHeader(ColumnDescriptor col, bool compact)
     {
-        col.Item().AlignCenter().Text(_store.Name).Bold().FontSize(compact ? 11 : 14);
-        if (!string.IsNullOrWhiteSpace(_store.Address)) col.Item().AlignCenter().Text(_store.Address);
-        if (!string.IsNullOrWhiteSpace(_store.Phone)) col.Item().AlignCenter().Text("ĐT: " + _store.Phone);
+        col.Item().AlignCenter().Text(store.Name).Bold().FontSize(compact ? 11 : 14);
+        if (!string.IsNullOrWhiteSpace(store.Address)) col.Item().AlignCenter().Text(store.Address);
+        if (!string.IsNullOrWhiteSpace(store.Phone)) col.Item().AlignCenter().Text("ĐT: " + store.Phone);
     }
 
     private static void Row(ColumnDescriptor col, string label, string value, bool bold = false) =>

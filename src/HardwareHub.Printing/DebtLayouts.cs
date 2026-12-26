@@ -7,9 +7,9 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace HardwareHub.Infrastructure.Documents;
+namespace HardwareHub.Printing;
 
-internal sealed partial class DocumentRenderer
+internal sealed partial class DocumentLayouts
 {
     private static IContainer Cell(IContainer c) => c.BorderBottom(0.3f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(2);
 
@@ -62,7 +62,7 @@ internal sealed partial class DocumentRenderer
             Row(col, "Tổng phát sinh trong kỳ", M(s.Lines.Sum(l => l.Increase)));
             Row(col, "Tổng đã trả trong kỳ", M(s.Lines.Sum(l => l.Decrease)));
             Row(col, "NỢ CUỐI KỲ", M(s.ClosingBalance), bold: true);
-            if (!string.IsNullOrWhiteSpace(_store.BankInfo)) col.Item().PaddingTop(4).Text("Chuyển khoản: " + _store.BankInfo);
+            if (!string.IsNullOrWhiteSpace(store.BankInfo)) col.Item().PaddingTop(4).Text("Chuyển khoản: " + store.BankInfo);
 
             col.Item().PaddingTop(16).Row(r =>
             {

@@ -3,9 +3,9 @@ using HardwareHub.Domain.Inventory;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 
-namespace HardwareHub.Infrastructure.Documents;
+namespace HardwareHub.Printing;
 
-internal sealed partial class DocumentRenderer
+internal sealed partial class DocumentLayouts
 {
     private void StockCountSheet(IContainer container, StockCountDto c, bool showResult)
     {

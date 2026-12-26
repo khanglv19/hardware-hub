@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HardwareHub.Contracts\HardwareHub.Contracts.csproj" />
     <ProjectReference Include="..\HardwareHub.Infrastructure\HardwareHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\HardwareHub.Printing\HardwareHub.Printing.csproj" />
   </ItemGroup>
 
   <!-- Web quản trị: chạy "npm run build" trong thư mục web trước. Chưa build web thì API vẫn chạy, chỉ thiếu trang web. -->

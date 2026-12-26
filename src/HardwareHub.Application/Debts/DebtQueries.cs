@@ -3,6 +3,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Cash;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Identity;
@@ -73,13 +74,17 @@ public sealed record PaySupplierCommand(
     long Amount,
     PaymentMethod Method,
     IReadOnlyList<Guid>? ChosenDebtItemIds = null,
-    string? Note = null) : ICommand<CollectDebtResult>, IRequirePermission, IValidatable
+    string? Note = null,
+    MoneySource? PaidFrom = null,
+    Guid? PaidShiftId = null,
+    string? IdempotencyKey = null) : ICommand<CollectDebtResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ReceiveGoods;
 
     public IEnumerable<string> Validate()
     {
         if (Amount <= 0) yield return "Số tiền trả phải lớn hơn 0.";
+        foreach (var error in DrawerCash.Validate(Method == PaymentMethod.Cash, PaidFrom, PaidShiftId)) yield return error;
     }
 }
 
@@ -100,11 +105,11 @@ internal sealed class PaySupplierHandler(
         if (new Money(cmd.Amount) > outstanding)
             throw new DomainException($"Số tiền trả lớn hơn số đang nợ nhà cung cấp ({outstanding.Amount:N0}đ).");
 
-        // Chi tiền mặt từ két thì ghi vào ca đang mở (nếu có); chuyển khoản thì không cần ca
-        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
+        // Chỉ tiền mặt lấy từ két mới ghi vào ca
+        var drawer = await shifts.FindShiftAsync(cmd.PaidFrom, cmd.PaidShiftId, ct);
         var number = await numbers.NextAsync(DocumentType.SupplierPayment, now, ct);
         var payment = DebtPayment.Record(number, PartyType.Supplier, supplier.Id, new Money(cmd.Amount), cmd.Method,
-            open, user.UserId, now, shift?.Id, cmd.ChosenDebtItemIds, cmd.Note);
+            open, user.UserId, now, drawer, cmd.ChosenDebtItemIds, cmd.Note);
         debts.AddPayment(payment);
 
         return new CollectDebtResult(payment.Id, number,
@@ -114,7 +119,8 @@ internal sealed class PaySupplierHandler(
 }
 
 /// <summary>Xóa nợ lẻ cho khách ("bỏ 35.000đ"), chỉ chủ/quản lý.</summary>
-public sealed record WriteOffCustomerDebtCommand(Guid CustomerId, long Amount, string Reason) : ICommand<string>, IRequirePermission, IValidatable
+public sealed record WriteOffCustomerDebtCommand(Guid CustomerId, long Amount, string Reason, string? IdempotencyKey = null)
+    : ICommand<string>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.WriteOffDebt;
 

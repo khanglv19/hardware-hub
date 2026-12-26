@@ -15,7 +15,7 @@ public sealed record AuditEntryDto(DateTime At, string UserName, string Action, 
 
 public interface IAuditReadService
 {
-    Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? text, int take, CancellationToken ct);
+    Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? action, string? text, int take, CancellationToken ct);
 }
 
 /// <summary>Command đã có nhật ký riêng chi tiết hơn, không ghi thêm vào nhật ký thao tác chung.</summary>
@@ -70,13 +70,15 @@ internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
     }
 }
 
-public sealed record SearchAuditQuery(DateOnly From, DateOnly To, string? Text = null) : IQuery<IReadOnlyList<AuditEntryDto>>;
+public sealed record SearchAuditQuery(DateOnly From, DateOnly To, string? Text = null, string? Action = null) : IQuery<IReadOnlyList<AuditEntryDto>>;
 
 internal sealed class SearchAuditHandler(IAuditReadService reader, ICurrentUser user) : IQueryHandler<SearchAuditQuery, IReadOnlyList<AuditEntryDto>>
 {
+    private const int MaxRows = 1000;
+
     public Task<IReadOnlyList<AuditEntryDto>> HandleAsync(SearchAuditQuery q, CancellationToken ct)
     {
         if (!user.Can(Domain.Identity.Permission.ViewAuditLog)) throw new Abstractions.ForbiddenException("Chưa được admin cấp quyền xem nhật ký thao tác.");
-        return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Text, 1000, ct);
+        return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Action, q.Text, MaxRows, ct);
     }
 }

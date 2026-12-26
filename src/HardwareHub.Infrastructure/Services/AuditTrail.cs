@@ -20,9 +20,10 @@ internal sealed class AuditTrail(HardwareHubDbContext db, ICurrentUser user, ICl
 
 internal sealed class AuditReadService(HardwareHubDbContext db) : IAuditReadService
 {
-    public async Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? text, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? action, string? text, int take, CancellationToken ct)
     {
         var q = db.AuditLog.AsNoTracking().Where(a => a.At >= from && a.At < to);
+        if (!string.IsNullOrWhiteSpace(action)) q = q.Where(a => a.Action == action);
         if (!string.IsNullOrWhiteSpace(text)) q = q.Where(a => a.Action.Contains(text) || a.UserName.Contains(text) || (a.Details != null && a.Details.Contains(text)));
         return await q.OrderByDescending(a => a.Id).Take(take).Select(a => new AuditEntryDto(a.At, a.UserName, a.Action, a.Details)).ToListAsync(ct);
     }

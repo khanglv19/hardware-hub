@@ -1,3 +1,5 @@
+using HardwareHub.Application.Abstractions.Services;
+
 namespace HardwareHub.Application.DataExchange;
 
 /// <summary>Cột của file mẫu: tiêu đề chuẩn, các tên khác hay gặp trong file Excel cũ, có bắt buộc không.</summary>
@@ -37,5 +39,6 @@ public interface ISpreadsheetService
     byte[] WriteTemplate(string sheetName, IReadOnlyList<SheetColumn> columns, IReadOnlyList<string?[]> examples,
         IReadOnlyDictionary<string, IReadOnlyList<string>>? choices = null);
 
-    byte[] Write(params ExportTable[] tables);
+    /// <param name="store">Tên, địa chỉ cửa hàng in ở đầu bảng.</param>
+    byte[] Write(StoreOptions store, params ExportTable[] tables);
 }

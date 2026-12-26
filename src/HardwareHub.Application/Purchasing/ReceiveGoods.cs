@@ -3,6 +3,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Cash;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Purchasing;
@@ -19,7 +20,10 @@ public sealed record ReceiveGoodsCommand(
     long PaidAmount = 0,
     PaymentMethod? PaymentMethod = null,
     string? SupplierReference = null,
-    DateTime? ReceivedAt = null) : ICommand<ReceiveGoodsResult>, IRequirePermission, IValidatable
+    DateTime? ReceivedAt = null,
+    MoneySource? PaidFrom = null,
+    Guid? PaidShiftId = null,
+    string? IdempotencyKey = null) : ICommand<ReceiveGoodsResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ReceiveGoods;
 
@@ -29,6 +33,8 @@ public sealed record ReceiveGoodsCommand(
         if (Lines.Any(l => l.Quantity <= 0)) yield return "Số lượng nhập phải lớn hơn 0.";
         if (Lines.Any(l => l.UnitCost < 0)) yield return "Giá nhập không được âm.";
         if (FreightCost < 0 || PaidAmount < 0) yield return "Số tiền không được âm.";
+        if (PaidAmount > 0)
+            foreach (var error in DrawerCash.Validate(PaymentMethod == Domain.Common.PaymentMethod.Cash, PaidFrom, PaidShiftId)) yield return error;
     }
 }
 
@@ -38,6 +44,7 @@ internal sealed class ReceiveGoodsHandler(
     ISupplierRepository suppliers,
     IProductRepository products,
     IRepository<PurchaseReceipt> receipts,
+    IShiftRepository shifts,
     IDocumentNumberGenerator numbers,
     ICurrentUser user,
     IClock clock) : ICommandHandler<ReceiveGoodsCommand, ReceiveGoodsResult>
@@ -59,7 +66,8 @@ internal sealed class ReceiveGoodsHandler(
         receipt.SetFreightCost(new Money(cmd.FreightCost));
 
         var number = await numbers.NextAsync(DocumentType.PurchaseReceipt, now, ct);
-        receipt.Complete(number, new Money(cmd.PaidAmount), cmd.PaymentMethod);
+        var drawer = cmd.PaidAmount > 0 ? await shifts.FindShiftAsync(cmd.PaidFrom, cmd.PaidShiftId, ct) : null;
+        receipt.Complete(number, new Money(cmd.PaidAmount), cmd.PaymentMethod, drawer);
         receipts.Add(receipt);
 
         return new ReceiveGoodsResult(receipt.Id, number, receipt.Total.Amount, receipt.PayableAmount.Amount);

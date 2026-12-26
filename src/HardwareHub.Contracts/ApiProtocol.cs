@@ -7,7 +7,7 @@ namespace HardwareHub.Contracts;
 public static class ApiProtocol
 {
     public const string BasePath = "/api/v1";
-    /// <summary>Khóa chống ghi trùng cho thanh toán, thu nợ, trả hàng, chi vặt, kết toán.</summary>
+    /// <summary>Khóa chống ghi trùng cho thanh toán, thu nợ, trả hàng, chi vặt, kết toán, nhập hàng, trả nợ nhà cung cấp, xóa nợ.</summary>
     public const string IdempotencyHeader = "Idempotency-Key";
 
     /// <summary>

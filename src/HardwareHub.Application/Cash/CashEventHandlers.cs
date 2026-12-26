@@ -2,6 +2,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Domain.Cash;
+using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Purchasing;
 using HardwareHub.Domain.Sales;
@@ -35,14 +36,14 @@ internal sealed class RecordDebtPaymentInShift(IShiftRepository shifts) : IDomai
     }
 }
 
-/// <summary>Trả tiền NCC ngay khi nhập: nếu người nhập đang mở ca thì ghi khoản chi vào ca.</summary>
-internal sealed class RecordPurchasePaymentInShift(IShiftRepository shifts, ICurrentUser user) : IDomainEventHandler<GoodsReceived>
+/// <summary>Trả tiền NCC ngay khi nhập bằng tiền trong két: ghi khoản chi vào ca được chọn.</summary>
+internal sealed class RecordPurchasePaymentInShift(IShiftRepository shifts) : IDomainEventHandler<GoodsReceived>
 {
     public async Task HandleAsync(GoodsReceived e, CancellationToken ct)
     {
-        if (!e.PaidAmount.IsPositive || e.PaymentMethod is not { } method) return;
-        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
-        shift?.Record(CashDirection.Out, CashCategory.SupplierPayment, method, e.PaidAmount, e.OccurredAt, null, e.ReceiptNumber);
+        if (e.DrawerShiftId is not { } shiftId || !e.PaidAmount.IsPositive || e.PaymentMethod is not { } method) return;
+        var shift = await shifts.GetOpenDrawerAsync(shiftId, ct);
+        shift.Record(CashDirection.Out, CashCategory.SupplierPayment, method, e.PaidAmount, e.OccurredAt, null, e.ReceiptNumber);
     }
 }
 
@@ -54,12 +55,11 @@ internal sealed class RefundPaymentsOnSaleCancelled(IShiftRepository shifts, ICu
 {
     public async Task HandleAsync(SaleCancelled e, CancellationToken ct)
     {
-        if (e.Payments.Count == 0 || e.RefundFrom == RefundSource.Other) return;
-        var shift = (e.RefundShiftId ?? e.ShiftId) is { } id ? await shifts.FindAsync(id, ct) : null;
-        if (e.RefundShiftId is not null && shift is not { Status: ShiftStatus.Open })
-            throw new Domain.Common.DomainException("Ca vừa chọn đã kết toán. Hãy chọn ca khác hoặc nguồn tiền khác.");
+        if (e.Payments.Count == 0 || e.RefundFrom == MoneySource.Other) return;
+        var shift = e.RefundShiftId is { } chosen ? await shifts.GetOpenDrawerAsync(chosen, ct)
+            : e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
         if (shift is not { Status: ShiftStatus.Open }) shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
-        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản hoàn tiền khi hủy hóa đơn.");
+        if (shift is null) throw new DomainException("Cần mở ca để ghi khoản hoàn tiền khi hủy hóa đơn.");
 
         foreach (var p in e.Payments)
             shift.Record(CashDirection.Out, CashCategory.SaleRefund, p.Method, p.Amount, e.OccurredAt, "Hoàn tiền hủy hóa đơn", e.InvoiceNumber);
@@ -73,22 +73,21 @@ internal sealed class RefundOnCustomerReturn(IShiftRepository shifts) : IDomainE
     {
         if (e.RefundMethod == RefundMethod.DebtCredit || !e.RefundAmount.IsPositive) return;
         var shift = e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
-        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản hoàn tiền trả hàng.");
+        if (shift is null) throw new DomainException("Cần mở ca để ghi khoản hoàn tiền trả hàng.");
         shift.Record(CashDirection.Out, CashCategory.SaleRefund, Method(e.RefundMethod), e.RefundAmount, e.OccurredAt, "Hoàn tiền khách trả hàng", e.ReturnNumber);
     }
 
-    internal static Domain.Common.PaymentMethod Method(RefundMethod m) =>
-        m == RefundMethod.BankTransfer ? Domain.Common.PaymentMethod.BankTransfer : Domain.Common.PaymentMethod.Cash;
+    internal static PaymentMethod Method(RefundMethod m) =>
+        m == RefundMethod.BankTransfer ? PaymentMethod.BankTransfer : PaymentMethod.Cash;
 }
 
-/// <summary>NCC hoàn tiền khi cửa hàng trả hàng: ghi thu vào ca.</summary>
+/// <summary>NCC hoàn tiền mặt bỏ vào két khi cửa hàng trả hàng: ghi thu vào ca được chọn.</summary>
 internal sealed class ReceiveRefundOnSupplierReturn(IShiftRepository shifts) : IDomainEventHandler<GoodsReturnedToSupplier>
 {
     public async Task HandleAsync(GoodsReturnedToSupplier e, CancellationToken ct)
     {
-        if (e.RefundMethod == RefundMethod.DebtCredit || !e.Total.IsPositive) return;
-        var shift = e.ShiftId is { } id ? await shifts.FindAsync(id, ct) : null;
-        if (shift is null) throw new Domain.Common.DomainException("Cần mở ca để ghi khoản nhà cung cấp hoàn tiền.");
+        if (e.ShiftId is not { } shiftId || e.RefundMethod == RefundMethod.DebtCredit || !e.Total.IsPositive) return;
+        var shift = await shifts.GetOpenDrawerAsync(shiftId, ct);
         shift.Record(CashDirection.In, CashCategory.SupplierRefund, RefundOnCustomerReturn.Method(e.RefundMethod), e.Total, e.OccurredAt, "NCC hoàn tiền trả hàng", e.ReturnNumber);
     }
 }

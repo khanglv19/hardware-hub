@@ -52,7 +52,7 @@ internal static class ProductEndpoints
         bulk.MapPost("/", async (ApplyBulkPriceChangeCommand command, IDispatcher app, CancellationToken ct) =>
             new { changed = await app.SendAsync(command with { Rows = command.Rows ?? [] }, ct) });
 
-        var catalog = api.MapGroup("").Require(Permission.ManageProducts, Permission.ChangePrices, Permission.ViewReports);
+        var catalog = api.MapGroup("").Require(Permission.ManageProducts, Permission.ChangePrices, Permission.ViewReports, Permission.AdjustStock);
         catalog.MapGet("/catalog", async (IDispatcher app, CancellationToken ct) =>
         {
             var (categories, brands) = await app.QueryAsync(new GetCatalogListsQuery(), ct);

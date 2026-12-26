@@ -86,7 +86,7 @@ public sealed partial class ApiTests
         foreach (var path in reads) (await web.GetAsync("/api/v1/" + path)).StatusCode.ShouldBe(HttpStatusCode.Forbidden, path);
 
         var sale = await SellAsync(1);
-        (await CancelAsync(web, sale.InvoiceId, new CancelInvoiceRequest("Thử", RefundSource.Other))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await CancelAsync(web, sale.InvoiceId, new CancelInvoiceRequest("Thử", MoneySource.Other))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await PutAsync(web, $"products/{_product}/prices", new ProductPricesRequest([new PriceChange(_unit, PriceTier.Retail, 1)]))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await PostAsync(web, "customers", new CustomerRequest(null, "Tự thêm", null, null, PriceTier.Dealer, 9_000_000, 30, null))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -101,20 +101,20 @@ public sealed partial class ApiTests
 
         // Đã thu tiền thì phải nói rõ tiền hoàn lấy từ đâu; lấy từ két thì phải chọn ca
         (await CancelAsync(web, fromDrawer.InvoiceId, new CancelInvoiceRequest("Nhập nhầm"))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await CancelAsync(web, fromDrawer.InvoiceId, new CancelInvoiceRequest("Nhập nhầm", RefundSource.Drawer))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CancelAsync(web, fromDrawer.InvoiceId, new CancelInvoiceRequest("Nhập nhầm", MoneySource.Drawer))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         var shifts = await GetAsync<List<OpenShiftItem>>(web, "shifts/open");
         var shift = shifts.Single(s => s.CashierName == "Chị Lan");
-        var cancelled = await ReadAsync<InvoiceDetailDto>(await CancelAsync(web, fromDrawer.InvoiceId, new CancelInvoiceRequest("Nhập nhầm", RefundSource.Drawer, shift.ShiftId)));
+        var cancelled = await ReadAsync<InvoiceDetailDto>(await CancelAsync(web, fromDrawer.InvoiceId, new CancelInvoiceRequest("Nhập nhầm", MoneySource.Drawer, shift.ShiftId)));
         cancelled.Status.ShouldBe(SalesInvoiceStatus.Cancelled);
-        cancelled.RefundedFrom.ShouldBe(RefundSource.Drawer);
+        cancelled.RefundedFrom.ShouldBe(MoneySource.Drawer);
         cancelled.CancelledBy.ShouldBe("Chủ");
-        (await ReadAsync<InvoiceDetailDto>(await CancelAsync(web, fromElsewhere.InvoiceId, new CancelInvoiceRequest("Khách trả", RefundSource.Other)))).RefundedFrom.ShouldBe(RefundSource.Other);
+        (await ReadAsync<InvoiceDetailDto>(await CancelAsync(web, fromElsewhere.InvoiceId, new CancelInvoiceRequest("Khách trả", MoneySource.Other)))).RefundedFrom.ShouldBe(MoneySource.Other);
 
         // Đã trả một phần hàng thì không hủy cả hóa đơn, tránh hoàn tiền hai lần
         var line = (await _cashier.GetReturnableInvoiceAsync(partlyReturned.InvoiceId)).Lines.Single();
         await _cashier.CreateReturnAsync(new CustomerReturnRequest(partlyReturned.InvoiceId, null, [new ReturnLineRequest(line.InvoiceLineId, 1)], null, 0, RefundMethod.Cash, "Lỗi"), NewKey());
-        (await CancelAsync(web, partlyReturned.InvoiceId, new CancelInvoiceRequest("Hủy", RefundSource.Other))).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await CancelAsync(web, partlyReturned.InvoiceId, new CancelInvoiceRequest("Hủy", MoneySource.Other))).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await GetAsync<List<ReturnListItem>>(web, $"returns?{Period}")).ShouldHaveSingleItem().Refund.ShouldBe(45_000);
 
         // Két chỉ giảm phần lấy từ két: bán 45 + 90 + 135, hoàn 45 từ két, trả hàng 45; phần 90 hoàn từ nguồn khác không tính

@@ -3,9 +3,9 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace HardwareHub.Infrastructure.Documents;
+namespace HardwareHub.Printing;
 
-internal sealed partial class DocumentRenderer
+internal sealed partial class DocumentLayouts
 {
     /// <summary>Phiếu kết toán ca, giấy 80mm: số tờ từng mệnh giá, tiền lý thuyết, dự phòng, chênh lệch, tiền cần nộp, doanh thu theo phương thức.</summary>
     private void CloseOutSlip(IContainer container, CloseOutDto k, string cashier)

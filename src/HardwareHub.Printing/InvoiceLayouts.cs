@@ -6,9 +6,9 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace HardwareHub.Infrastructure.Documents;
+namespace HardwareHub.Printing;
 
-internal sealed partial class DocumentRenderer
+internal sealed partial class DocumentLayouts
 {
     private void Invoice(IContainer container, InvoiceDetailDto inv, int copy, PaperSize size)
     {
@@ -48,7 +48,7 @@ internal sealed partial class DocumentRenderer
                 Row(col, "Tổng nợ", M(inv.TotalDebtAfter), bold: true);
             }
 
-            if (!string.IsNullOrWhiteSpace(_store.BankInfo)) col.Item().PaddingTop(4).Text("Chuyển khoản: " + _store.BankInfo);
+            if (!string.IsNullOrWhiteSpace(store.BankInfo)) col.Item().PaddingTop(4).Text("Chuyển khoản: " + store.BankInfo);
 
             if (!inv.IsWalkIn && inv.Debt > 0)
                 col.Item().PaddingTop(compact ? 8 : 12).Row(r =>
@@ -57,7 +57,7 @@ internal sealed partial class DocumentRenderer
                     r.RelativeItem().AlignCenter().Text("Người bán ký").Italic();
                 });
 
-            col.Item().PaddingTop(compact ? 24 : 36).AlignCenter().Text(_store.InvoiceFooter).Italic();
+            col.Item().PaddingTop(compact ? 24 : 36).AlignCenter().Text(store.InvoiceFooter).Italic();
         });
     }
 
