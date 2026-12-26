@@ -5,13 +5,17 @@ using HardwareHub.App.Helpers;
 using HardwareHub.App.Services;
 using HardwareHub.Application.Debts;
 using HardwareHub.Application.Documents;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
 
 namespace HardwareHub.App.ViewModels;
 
-public sealed partial class DebtsViewModel(IUseCases useCases, PrintService printer) : ViewModelBase
+/// <summary>Thu nợ khách đi qua máy chủ; trả nhà cung cấp, đối chiếu và xóa nợ là việc quản trị, sẽ chuyển lên web.</summary>
+public sealed partial class DebtsViewModel(IUseCases useCases, HardwareHubClient api, PrintService printer) : ViewModelBase
 {
+    private readonly RetryKey _receiptKey = new();
+
     public ObservableCollection<DebtorDto> Debtors { get; } = [];
     public ObservableCollection<OpenDebtItemDto> OpenItems { get; } = [];
     public ObservableCollection<StatementLineDto> StatementLines { get; } = [];
@@ -55,7 +59,9 @@ public sealed partial class DebtsViewModel(IUseCases useCases, PrintService prin
     private Task LoadAsync() => RunAsync(async () =>
     {
         var keep = Selected?.PartyId;
-        var list = await useCases.QueryAsync(new GetDebtorsQuery(Type, SearchText, OnlyWithDebt));
+        var list = SupplierMode
+            ? await useCases.QueryAsync(new GetDebtorsQuery(Type, SearchText, OnlyWithDebt))
+            : await api.GetDebtorsAsync(SearchText, OnlyWithDebt);
         Debtors.Clear();
         foreach (var d in list) Debtors.Add(d);
         TotalText = $"{list.Count} đối tượng · tổng {(SupplierMode ? "phải trả" : "phải thu")} {Format.Money(list.Sum(d => d.Outstanding))}"
@@ -69,7 +75,10 @@ public sealed partial class DebtsViewModel(IUseCases useCases, PrintService prin
         StatementLines.Clear();
         StatementSummary = "";
         if (Selected is not { } d) return;
-        foreach (var i in await useCases.QueryAsync(new GetOpenDebtItemsQuery(Type, d.PartyId))) OpenItems.Add(i);
+        var items = SupplierMode
+            ? await useCases.QueryAsync(new GetOpenDebtItemsQuery(Type, d.PartyId))
+            : await api.GetOpenDebtItemsAsync(d.PartyId);
+        foreach (var i in items) OpenItems.Add(i);
         Amount = 0;
         await LoadStatementAsync();
     }
@@ -96,14 +105,14 @@ public sealed partial class DebtsViewModel(IUseCases useCases, PrintService prin
         var note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim();
         var result = SupplierMode
             ? await useCases.SendAsync(new PaySupplierCommand(d.PartyId, (long)Amount, method, null, note))
-            : await useCases.SendAsync(new CollectCustomerDebtCommand(d.PartyId, (long)Amount, method, null, note));
+            : await _receiptKey.SendAsync(key => api.CollectDebtAsync(new CollectDebtRequest(d.PartyId, (long)Amount, method, note), key));
 
         InfoMessage = $"Đã lập phiếu {result.Number}: " + string.Join(", ", result.Allocations.Select(a => $"{a.DocumentNumber} {Format.Money(a.Amount)}"))
                     + (result.Unallocated > 0 ? $"; trả dư {Format.Money(result.Unallocated)} giữ làm tiền trả trước" : "");
         Note = "";
         if (PrintSlip)
         {
-            var slip = await useCases.QueryAsync(new GetDebtPaymentQuery(result.PaymentId));
+            var slip = SupplierMode ? await useCases.QueryAsync(new GetDebtPaymentQuery(result.PaymentId)) : await api.GetDebtReceiptAsync(result.PaymentId);
             if (slip is not null) await printer.PrintAsync(new DebtPaymentPrint(slip), PaperSize.K80, slip.Number);
         }
         var info = InfoMessage;

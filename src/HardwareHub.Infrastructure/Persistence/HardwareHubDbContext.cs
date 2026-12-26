@@ -33,8 +33,20 @@ public sealed class HardwareHubDbContext(DbContextOptions<HardwareHubDbContext> 
     public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<LoginSession> LoginSessions => Set<LoginSession>();
+    public DbSet<CounterOrder> CounterOrders => Set<CounterOrder>();
+    public DbSet<CounterAction> CounterActions => Set<CounterAction>();
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+    public DbSet<SettingEntry> Settings => Set<SettingEntry>();
+    public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
+
+    /// <summary>Khóa theo tên, tự nhả khi transaction hiện tại kết thúc.</summary>
+    internal Task LockAsync(string resource, CancellationToken ct) => Database.ExecuteSqlAsync($"""
+        DECLARE @result int;
+        EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+        IF @result < 0 THROW 50001, N'Thao tác trước chưa xong, hãy thử lại.', 1;
+        """, ct);
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -76,6 +88,24 @@ public sealed class DocumentSequence
     public string Prefix { get; set; } = null!;
     public int Year { get; set; }
     public int LastValue { get; set; }
+}
+
+/// <summary>Cài đặt lưu trong CSDL, mỗi nhóm một dòng JSON.</summary>
+public sealed class SettingEntry
+{
+    public string Name { get; set; } = null!;
+    public string Value { get; set; } = null!;
+}
+
+/// <summary>Kết quả của một thao tác đã lưu, để trả lại khi app gửi trùng.</summary>
+public sealed class IdempotencyRecord
+{
+    public Guid UserId { get; set; }
+    public string Key { get; set; } = null!;
+    public string Command { get; set; } = null!;
+    public string RequestHash { get; set; } = null!;
+    public string ResultJson { get; set; } = null!;
+    public DateTime CreatedAt { get; set; }
 }
 
 /// <summary>Một dòng nhật ký thao tác. Chỉ ghi thêm.</summary>

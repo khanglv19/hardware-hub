@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IShiftRepository, ShiftRepository>();
+        services.AddScoped<ICounterOrderRepository, CounterOrderRepository>();
+        services.AddScoped<ILoginSessionRepository, LoginSessionRepository>();
         services.AddScoped<IDebtRepository, DebtRepository>();
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IRepository<SalesInvoice>, Repository<SalesInvoice>>();
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ICreditReadService, CreditReadService>();
         services.AddScoped<IPartnerReadService, PartnerReadService>();
         services.AddScoped<ISalesReadService, SalesReadService>();
+        services.AddScoped<ICounterLogReadService, CounterLogReadService>();
         services.AddScoped<Application.Debts.IDebtReadService, DebtReadService>();
         services.AddScoped<Application.Purchasing.IPurchaseReadService, PurchaseReadService>();
 
@@ -67,7 +70,11 @@ public static class DependencyInjection
         services.AddScoped<Application.Behaviors.IAuditReadService, AuditReadService>();
         services.AddScoped<Application.Identity.IUserReadService, UserReadService>();
         services.AddScoped<IBackupService, BackupService>();
+        services.AddScoped<Application.Settings.IStoreSettings, StoreSettings>();
+        services.AddScoped<Application.Behaviors.IIdempotencyStore, IdempotencyStore>();
+        services.AddScoped<Application.Identity.IFailedSignInRecorder, FailedSignInRecorder>();
         services.TryAddSingleton(new BackupOptions());
+        services.TryAddSingleton(new StoreOptions());
         return services;
     }
 }

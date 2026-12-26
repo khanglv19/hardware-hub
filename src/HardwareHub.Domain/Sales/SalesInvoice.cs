@@ -1,4 +1,5 @@
 using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Pricing;
 
 namespace HardwareHub.Domain.Sales;
 
@@ -22,11 +23,13 @@ public sealed class SalesInvoice : AggregateRoot
     public Guid? ShiftId { get; private set; }
     public SalesInvoiceStatus Status { get; private set; }
     public Money OrderDiscount { get; private set; }
-    /// <summary>Phần "bớt lẻ" khi làm tròn tổng, ghi nhận như giảm giá.</summary>
+    /// <summary>Phần làm tròn tổng: số dương là làm tròn xuống (khách trả ít hơn), số âm là làm tròn lên.</summary>
     public Money RoundingDiscount { get; private set; }
     public DateTime? CancelledAt { get; private set; }
     public Guid? CancelledBy { get; private set; }
     public string? CancelReason { get; private set; }
+    /// <summary>Số lần đã in. Từ lần thứ hai, bản in có chữ "Bản in lại".</summary>
+    public int PrintCount { get; private set; }
 
     public IReadOnlyList<SalesInvoiceLine> Lines => _lines;
     public IReadOnlyList<SalesPayment> Payments => _payments;
@@ -85,21 +88,20 @@ public sealed class SalesInvoice : AggregateRoot
         ResetRounding();
     }
 
-    /// <summary>Tỷ lệ giảm giá tổng cộng so với tiền hàng trước giảm, để kiểm tra ngưỡng của thu ngân.</summary>
-    public decimal TotalDiscountPercent()
-    {
-        var gross = _lines.Aggregate(Money.Zero, (s, l) => s + l.GrossAmount);
-        if (gross.IsZero) return 0;
-        var discount = gross - Total;
-        return discount.Amount * 100m / gross.Amount;
-    }
-
-    /// <summary>Làm tròn tổng xuống bội số (mặc định 1.000đ).</summary>
-    public void RoundTotalDown(long unit = 1000)
+    /// <summary>Làm tròn tổng hóa đơn theo quy tắc của cửa hàng, lưu riêng phần chênh lệch.</summary>
+    public void RoundTotal(PriceRounding rounding)
     {
         EnsureEditable();
         var beforeRounding = Subtotal - OrderDiscount;
-        RoundingDiscount = beforeRounding - beforeRounding.RoundDownTo(unit);
+        RoundingDiscount = beforeRounding - rounding.Total(beforeRounding);
+    }
+
+    /// <summary>Ghi nhận một lần in, trả về đây là lần in thứ mấy.</summary>
+    public int RecordPrint()
+    {
+        if (Status is not (SalesInvoiceStatus.Completed or SalesInvoiceStatus.Cancelled))
+            throw new DomainException("Chỉ in được hóa đơn đã chốt.");
+        return ++PrintCount;
     }
 
     public void Hold()

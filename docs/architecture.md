@@ -2,8 +2,11 @@
 
 *Plumbing, Electrical & Hardware Supply Management System · Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
-Phần mềm quản lý cửa hàng sắt thép & điện nước: **một ứng dụng desktop duy nhất** (WinUI 3) chạy trên máy tính tại quầy,
-vừa là máy bán hàng (POS) vừa xem báo cáo, dữ liệu nằm trên SQL Server cài cùng máy (chạy được khi mất mạng).
+Phần mềm quản lý cửa hàng sắt thép & điện nước, đang tách từ một app desktop thành **Client–Server 3 tầng**:
+app tính tiền (WinUI 3) ở quầy → **máy chủ API** (ASP.NET Core, dịch vụ Windows) → SQL Server. Cả ba nằm trên máy cửa hàng nên
+bán được khi mất mạng. Phần quản trị sẽ là web, mở được từ xa (giai đoạn 2 đến 4).
+
+Bản thiết kế đã duyệt: https://claude.ai/artifact/7pPGtBQYy7wocSK8AytW1v
 
 ## 1. Kiểu kiến trúc
 
@@ -14,7 +17,9 @@ vừa là máy bán hàng (POS) vừa xem báo cáo, dữ liệu nằm trên SQL
 | **Event-Driven (trong tiến trình)** | Module phát **domain event** (`SaleCompleted`, `GoodsReceived`, `DebtPaymentRecorded`...). Module khác đăng ký xử lý: Kho trừ tồn, Công nợ ghi nợ, Quỹ ghi tiền vào ca. Tất cả chạy trong **cùng một transaction**. | Bán hàng không cần biết Kho hay Công nợ tồn tại. Thêm phản ứng mới (ví dụ gửi Zalo) chỉ cần thêm handler. |
 | **CQRS (nhẹ)** | Ghi qua **command** (đi qua pipeline: log → phân quyền → kiểm tra dữ liệu → transaction). Đọc qua **query** dùng truy vấn tối ưu riêng, trả DTO. | Màn hình tìm hàng/báo cáo cần nhanh; thao tác ghi cần an toàn và có nhật ký. |
 
-Không dùng: Client–Server/Web API, Microservices, SOA (không cần ở quy mô một máy). Phần gửi log sang hệ thống log tập trung
+| **Client–Server (3 tầng)** | App ở quầy chỉ gửi món hàng và số lượng; API kiểm tra quyền, tính giá, ghi dữ liệu. API chỉ nghe ở `127.0.0.1`, không mở cổng SQL hay API ra mạng. | Thu ngân không sửa được giá hay nhật ký; web quản trị dùng chung API và nghiệp vụ. |
+
+Không dùng: Microservices, SOA (không cần ở quy mô một máy). Phần gửi log sang hệ thống log tập trung
 (C# + MongoDB) sẽ là một **sink Serilog**, không thay đổi kiến trúc.
 
 ## 2. Các lớp và project
@@ -26,6 +31,9 @@ src/
                        handler cho domain event (phản ứng giữa các module).
   HardwareHub.Infrastructure  EF Core + SQL Server, repository, unit of work, cấp số chứng từ, đọc dữ liệu (read service),
                        băm mật khẩu, giờ Việt Nam.
+  HardwareHub.Contracts       Quy ước API: nội dung yêu cầu, mã lỗi và HardwareHubClient mà app dùng để gọi API.
+  HardwareHub.Api             ASP.NET Core minimal API, chạy như dịch vụ Windows: phiên đăng nhập, phân quyền từng yêu cầu,
+                       cập nhật CSDL khi khởi động, tự sao lưu.
   HardwareHub.App             WinUI 3 (MVVM, CommunityToolkit.Mvvm), Generic Host + DI, Serilog. Composition root.
 tests/
   HardwareHub.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
@@ -34,11 +42,16 @@ tests/
 
 ```
  ┌──────────────── HardwareHub.App (WinUI 3) ────────────────┐
- │  View (XAML) ── x:Bind ──► ViewModel ──► IUseCases  │
- └──────────────────────────────┬─────────────────────┘
+ │  View (XAML) ── x:Bind ──► ViewModel ──► HardwareHubClient │
+ └──────────────────────────────┬────────────────────────────┘
+                                ▼ HTTP, http://127.0.0.1:5180/api/v1
+ ┌──────────────── HardwareHub.Api ──────────────────────────┐
+ │  Phiên đăng nhập → quyền → endpoint → ProblemDetails       │
+ └──────────────────────────────┬────────────────────────────┘
                                 ▼ command / query
  ┌──────────────── HardwareHub.Application ──────────────────┐
  │  Pipeline: Log → Phân quyền → Kiểm tra → Transaction│
+ │            → Chống ghi trùng → Nhật ký               │
  │  Handler use case  ·  Domain event handler          │
  │  Interface: IRepository, IUnitOfWork, IReadService  │
  └───────────────┬───────────────────────▲────────────┘
@@ -49,6 +62,9 @@ tests/
  └────────────────────────────┘  └───────────────────────────────┘
 ```
 
+Trong lúc chuyển đổi (tới hết giai đoạn 3), các màn hình quản trị còn nằm trong app vẫn gọi thẳng Application qua `IUseCases`.
+Các màn hình ở quầy (đăng nhập, bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá, đổi mật khẩu) chỉ đi qua API.
+
 ## 3. Mô hình nghiệp vụ (Domain)
 
 - **Value object**: `Money` (VND, số nguyên đồng), `Quantity` (3 chữ số thập phân).
@@ -56,6 +72,7 @@ tests/
   - `Product`: đơn vị gốc + đơn vị quy đổi (1 cây phi 10 = 7,21 kg), nhiều mã vạch, khóa tìm kiếm không dấu.
   - `PriceEntry`: giá theo nhóm (Lẻ/Thợ/Nhà thầu/Đại lý) hoặc giá riêng của khách, có ngày hiệu lực. Không sửa, chỉ thêm → chính là lịch sử giá.
   - `SalesInvoice`: Nháp ⇄ Giữ tạm → Hoàn tất → Hủy. Dòng hóa đơn lưu bản chụp tên, đơn vị, hệ số, giá. Không sửa sau khi chốt.
+  - `CounterOrder`: giỏ hàng và đơn treo lưu ở máy chủ. Mỗi thao tác phát sự kiện, `CounterAction` ghi lại (chỉ thêm, không sửa, không xóa).
   - `PurchaseReceipt`: phân bổ phí vận chuyển theo giá trị, cân thực tế vs barem.
   - `StockItem` + `StockMovement`: tồn kho theo đơn vị gốc, giá vốn **bình quân gia quyền**; sổ kho chỉ ghi thêm.
   - `DebtItem` + `DebtPayment`: khoản nợ mở theo chứng từ, thu nợ phân bổ **FIFO** (hoặc chọn tay), xóa nợ lẻ có lý do.
@@ -68,12 +85,13 @@ tests/
 ## 4. Luồng một lần bán hàng
 
 ```
-ViewModel ──CheckoutSaleCommand──► Dispatcher
-  └─ LoggingBehavior → AuthorizationBehavior → ValidationBehavior → TransactionBehavior (BEGIN TRAN)
-       └─ CheckoutSaleHandler
-            ├─ lấy khách, ca đang mở, giá hiệu lực (read service)
-            ├─ SalesInvoice.AddLine / ApplyDiscount / RoundTotalDown
-            ├─ kiểm tra ngưỡng giảm giá, hạn mức nợ (chủ duyệt bằng tài khoản nếu vượt)
+ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──CheckoutOrderCommand──► Dispatcher
+  └─ LoggingBehavior → AuthorizationBehavior → ValidationBehavior → TransactionBehavior (BEGIN TRAN) → IdempotencyBehavior → AuditBehavior
+       └─ CheckoutOrderHandler
+            ├─ lấy giỏ hàng đang mở, ca đang mở
+            ├─ OrderPricer: giá riêng/nhóm/lẻ, khuyến mãi, làm tròn đơn giá và tổng đơn
+            ├─ tổng khác với tổng thu ngân đang thấy thì từ chối để xem lại
+            ├─ kiểm tra hạn mức nợ (chủ duyệt bằng tài khoản nếu vượt; hạn mức 0 thì không bán nợ)
             └─ SalesInvoice.Complete() ──► SaleCompleted
        UnitOfWork phát event:
             ├─ Kho:     IssueStockOnSaleCompleted      → StockItem.Issue + StockMovement
@@ -90,6 +108,11 @@ ViewModel ──CheckoutSaleCommand──► Dispatcher
 | Đồng thời | `rowversion` trên mọi aggregate (khóa lạc quan). |
 | Số chứng từ | `HD-2026-0001`, cấp bằng `UPDATE ... OUTPUT` trong transaction: không trùng, không nhảy số khi rollback. |
 | DbContext | Mỗi thao tác một DI scope → một DbContext ngắn hạn. |
+| Phiên đăng nhập | Token ngẫu nhiên, CSDL chỉ lưu mã băm, hết hạn sau 24 giờ; đổi mật khẩu hay khóa tài khoản thì các phiên khác mất hiệu lực. Sai mật khẩu 5 lần khóa 15 phút. |
+| Chống ghi trùng | Thanh toán, thu nợ, trả hàng, chi vặt, kết toán gửi kèm `Idempotency-Key`; gửi lại cùng khóa thì nhận kết quả cũ. |
+| Làm tròn | Đơn giá từ 10.000đ đến 1.000đ gần nhất, thấp hơn thì 100đ; tổng đơn đến 1.000đ gần nhất. Phần chênh lưu riêng và in dòng "Làm tròn". |
+| Chống gian lận | Ghi mọi thao tác giỏ hàng, không tắt app khi còn đơn, "Bản in lại", kết toán đếm mù, đánh dấu ca lệch tiền/xóa nhiều/trả hàng ngay sau bán. |
+| Cài đặt | Cửa hàng và sao lưu nằm trong CSDL; máy in là cài đặt riêng của từng máy (`settings.json`). |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |
 | Log | Serilog, file theo ngày tại `%LOCALAPPDATA%\HardwareHub\logs`; sau này thêm sink sang hệ thống log tập trung. |
 | In hóa đơn | Hóa đơn A5/K80, phiếu kết toán, sao kê xuất PDF (QuestPDF) rồi in. |
@@ -100,12 +123,15 @@ ViewModel ──CheckoutSaleCommand──► Dispatcher
 - `HardwareHub.Domain.Tests`: quy đổi đơn vị, làm tròn, chọn giá, giá vốn bình quân, bán âm kho, FIFO công nợ, hạn mức nợ, chốt ca.
 - `HardwareHub.Architecture.Tests`: Domain không phụ thuộc lớp nào; Application không phụ thuộc EF Core/Infrastructure/UI;
   module Bán hàng không tham chiếu Kho/Công nợ/Quỹ; entity không có setter public.
-- `HardwareHub.IntegrationTests`: chạy use case thật trên SQL Server.
+- `HardwareHub.IntegrationTests`: chạy use case thật và API thật (qua HTTP) trên SQL Server.
+  Máy khác `Server=.` thì đặt `HARDWAREHUB_TEST_SERVER` và `HARDWAREHUB_TEST_BACKUP`.
 
 Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-lieu-du-an.docx](HardwareHub-tai-lieu-du-an.docx).
 
-## 7. Lộ trình
+## 7. Lộ trình tách POS và web
 
-- **P1** (đang làm): hàng hóa, bảng giá, bán lẻ/bán nợ, in hóa đơn, nhập hàng, kho, khách/NCC, công nợ, ca, phân quyền, nhập Excel, sao lưu.
-- **P2**: kiểm kho, trả hàng, khuyến mãi, báo cáo lãi gộp/tuổi nợ (đã xong; báo giá và giao hàng đã bỏ theo yêu cầu).
-- **P3**: Zalo, VietQR, hóa đơn điện tử, cân điện tử, gửi log tập trung.
+1. API và app tính tiền gọi qua API (xong phần code, xem [PROGRESS.md](PROGRESS.md)).
+2. Web: đăng nhập, báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp.
+3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app.
+4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt.
+5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word.

@@ -16,7 +16,10 @@ public sealed partial class LoginPage : Page
         ViewModel.SignedIn += (_, _) => Frame.Navigate(typeof(ShellPage));
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadAsync();
+    private readonly CancellationTokenSource _leaving = new();
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.ConnectAsync(_leaving.Token);
+    protected override void OnNavigatedFrom(NavigationEventArgs e) => _leaving.Cancel();
 
     private void OnPasswordChanged(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => ViewModel.Password = PasswordInput.Password;
 

@@ -11,6 +11,8 @@ namespace HardwareHub.Infrastructure.Documents;
 internal sealed partial class DocumentRenderer : IDocumentRenderer
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
+    /// <summary>Arial có sẵn trên Windows; máy Linux (chạy test) dùng Liberation Sans cùng kích thước chữ.</summary>
+    private static readonly string Font = OperatingSystem.IsWindows() ? "Arial" : "Liberation Sans";
     private readonly StoreOptions _store;
 
     static DocumentRenderer()
@@ -28,7 +30,7 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
 
     private IDocument Build(PrintableDocument document, PaperSize size) => document switch
     {
-        InvoicePrint p => Create(size, c => Invoice(c, p.Invoice, size)),
+        InvoicePrint p => Create(size, c => Invoice(c, p.Invoice, p.Copy, size)),
         DebtStatementPrint p => Create(size == PaperSize.K80 ? PaperSize.A4 : size, c => Statement(c, p.Statement)),
         DebtPaymentPrint p => Create(size, c => PaymentSlip(c, p.Payment, size)),
         PurchasePrint p => Create(size == PaperSize.K80 ? PaperSize.A5 : size, c => Purchase(c, p.Receipt)),
@@ -44,22 +46,22 @@ internal sealed partial class DocumentRenderer : IDocumentRenderer
             case PaperSize.K80:
                 page.ContinuousSize(80, Unit.Millimetre);
                 page.Margin(3, Unit.Millimetre);
-                page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(8.5f));
+                page.DefaultTextStyle(t => t.FontFamily(Font).FontSize(8.5f));
                 break;
             case PaperSize.A6:
                 page.Size(PageSizes.A6);
                 page.Margin(6, Unit.Millimetre);
-                page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(8));
+                page.DefaultTextStyle(t => t.FontFamily(Font).FontSize(8));
                 break;
             case PaperSize.A5:
                 page.Size(PageSizes.A5);
                 page.Margin(10, Unit.Millimetre);
-                page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(9.5f));
+                page.DefaultTextStyle(t => t.FontFamily(Font).FontSize(9.5f));
                 break;
             default:
                 page.Size(PageSizes.A4);
                 page.Margin(14, Unit.Millimetre);
-                page.DefaultTextStyle(t => t.FontFamily("Arial").FontSize(10));
+                page.DefaultTextStyle(t => t.FontFamily(Font).FontSize(10));
                 break;
         }
         page.Content().Element(content);

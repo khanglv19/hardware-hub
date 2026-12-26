@@ -5,15 +5,21 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 
 ## Lệnh
 
+- Chạy: `dotnet run --project src/HardwareHub.Api` rồi `dotnet run --project src/HardwareHub.App` (app cần API ở `127.0.0.1:5180`)
 - Build: `dotnet build HardwareHub.slnx -p:Platform=x64`
 - Test: `dotnet test HardwareHub.slnx -p:Platform=x64` (integration test cần SQL Server tại `Server=.`)
-- Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (app tự áp dụng khi mở)
-- Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`), xong thì xóa CSDL đó.
+- Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API và app tự áp dụng khi mở)
+- Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho cả API lẫn app, xong thì xóa CSDL đó.
 
 ## Quy ước
 
 - Clean architecture: Domain không phụ thuộc gì; Application không biết EF Core/WinUI (test kiến trúc sẽ đỏ nếu sai).
 - Ghi dữ liệu qua command (pipeline log → quyền → kiểm tra → transaction → nhật ký); đọc qua query + read service.
+- Màn hình ở quầy (đăng nhập, bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá) chỉ gọi `HardwareHubClient`, không gọi `IUseCases`.
+  Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
+- App không bao giờ gửi giá hay giảm giá; máy chủ tính giá (`OrderPricer`). Mọi thao tác giỏ hàng phải để lại `CounterAction`.
+- Trước khi kết toán xong, API không trả tiền lý thuyết hay doanh thu cho thu ngân (đếm mù).
+- Yêu cầu ghi tiền phải có `Idempotency-Key`; ở app dùng `RetryKey`.
 - Phản ứng giữa module (kho, công nợ, quỹ) bằng domain event handler, không gọi chéo module.
 - Không xóa chứng từ, chỉ hủy kèm lý do. Sổ kho chỉ ghi thêm.
 - Enum lưu theo số: chỉ thêm giá trị mới ở cuối, không đánh số lại. `Permission` bit 18 và 20 đã bỏ, không dùng lại.

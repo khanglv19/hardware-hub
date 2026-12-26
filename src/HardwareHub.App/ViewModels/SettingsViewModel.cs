@@ -6,6 +6,8 @@ using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
 using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
+using HardwareHub.Application.Settings;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,7 +33,7 @@ public sealed partial class UserRow(UserDto user) : ObservableObject
     public string StatusText => User.IsActive ? "" : "Đã khóa";
 }
 
-public sealed partial class SettingsViewModel(IUseCases useCases, SettingsService settings, UserSession session, IServiceScopeFactory scopes) : ViewModelBase
+public sealed partial class SettingsViewModel(IUseCases useCases, HardwareHubClient api, SettingsService settings, UserSession session, IServiceScopeFactory scopes) : ViewModelBase
 {
     public static readonly RoleOption[] RoleOptions =
     [
@@ -101,23 +103,25 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     public bool CanViewAudit => session.Can(Permission.ViewAuditLog);
 
     // Cửa hàng
-    [ObservableProperty] public partial string StoreName { get; set; } = settings.Store.Name;
-    [ObservableProperty] public partial string StoreAddress { get; set; } = settings.Store.Address ?? "";
-    [ObservableProperty] public partial string StorePhone { get; set; } = settings.Store.Phone ?? "";
-    [ObservableProperty] public partial string BankInfo { get; set; } = settings.Store.BankInfo ?? "";
-    [ObservableProperty] public partial string InvoiceFooter { get; set; } = settings.Store.InvoiceFooter;
-    [ObservableProperty] public partial bool AllowNegativeStock { get; set; } = settings.Store.AllowNegativeStock;
-    [ObservableProperty] public partial double RoundingUnit { get; set; } = settings.Store.RoundingUnit;
-    [ObservableProperty] public partial double DefaultDebtDays { get; set; } = settings.Store.DefaultCustomerDebtDays;
-    [ObservableProperty] public partial double CashFloat { get; set; } = settings.Store.CashFloat;
+    [ObservableProperty] public partial string StoreName { get; set; } = "";
+    [ObservableProperty] public partial string StoreAddress { get; set; } = "";
+    [ObservableProperty] public partial string StorePhone { get; set; } = "";
+    [ObservableProperty] public partial string BankInfo { get; set; } = "";
+    [ObservableProperty] public partial string InvoiceFooter { get; set; } = "";
+    [ObservableProperty] public partial bool AllowNegativeStock { get; set; }
+    [ObservableProperty] public partial double RoundingUnit { get; set; }
+    [ObservableProperty] public partial double PriceUnitAbove { get; set; }
+    [ObservableProperty] public partial double PriceUnitBelow { get; set; }
+    [ObservableProperty] public partial double DefaultDebtDays { get; set; }
+    [ObservableProperty] public partial double CashFloat { get; set; }
     [ObservableProperty] public partial string ReceiptPrinter { get; set; } = settings.Printing.ReceiptPrinter ?? "(máy in mặc định)";
     [ObservableProperty] public partial string DocumentPrinter { get; set; } = settings.Printing.DocumentPrinter ?? "(máy in mặc định)";
     [ObservableProperty] public partial bool DefaultA5 { get; set; } = settings.Printing.DefaultInvoicePaper == PaperSize.A5;
 
     // Sao lưu
-    [ObservableProperty] public partial string BackupFolder { get; set; } = settings.Backup.Folder;
-    [ObservableProperty] public partial double BackupKeepDays { get; set; } = settings.Backup.KeepDays;
-    [ObservableProperty] public partial double BackupIntervalHours { get; set; } = settings.Backup.IntervalHours;
+    [ObservableProperty] public partial string BackupFolder { get; set; } = "";
+    [ObservableProperty] public partial double BackupKeepDays { get; set; }
+    [ObservableProperty] public partial double BackupIntervalHours { get; set; }
 
     // Người dùng đang sửa
     [ObservableProperty]
@@ -162,7 +166,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
 
     protected override string ScreenName => "Cài đặt";
     protected override string? FormState => State(
-        StoreName, StoreAddress, StorePhone, BankInfo, InvoiceFooter, AllowNegativeStock, RoundingUnit, DefaultDebtDays, CashFloat,
+        StoreName, StoreAddress, StorePhone, BankInfo, InvoiceFooter, AllowNegativeStock, RoundingUnit, PriceUnitAbove, PriceUnitBelow, DefaultDebtDays, CashFloat,
         ReceiptPrinter, DocumentPrinter, DefaultA5, BackupFolder, BackupKeepDays, BackupIntervalHours,
         Username, DisplayName, Password, UserActive, RoleOwner, AllPermissionItems.Where(i => i.IsChecked).Select(i => i.Permission),
         CurrentPassword, NewPassword);
@@ -170,7 +174,8 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task LoadAsync() => RunAsync(async () =>
     {
-        if (CanBackup) LoadBackups();
+        if (IsOwner) await LoadStoreAsync();
+        if (CanBackup) await LoadBackupsAsync();
         if (CanManageUsers) await LoadUsersAsync();
         if (CanViewAudit) await SearchAuditAsync();
     });
@@ -186,18 +191,43 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         if (SelectedUser is null) OnSelectedUserChanged(null);
     }
 
-    private void LoadBackups()
+    /// <summary>Cài đặt đang lưu trong CSDL; phần không hiện trên màn hình này được giữ nguyên khi lưu.</summary>
+    private StoreSettingsDto? _saved;
+
+    private async Task LoadStoreAsync()
     {
-        using var scope = scopes.CreateScope();
+        _saved = await useCases.QueryAsync(new GetStoreSettingsQuery());
+        var (s, b) = _saved;
+        StoreName = s.Name;
+        StoreAddress = s.Address ?? "";
+        StorePhone = s.Phone ?? "";
+        BankInfo = s.BankInfo ?? "";
+        InvoiceFooter = s.InvoiceFooter;
+        AllowNegativeStock = s.AllowNegativeStock;
+        RoundingUnit = s.RoundingUnit;
+        PriceUnitAbove = s.PriceUnitAbove;
+        PriceUnitBelow = s.PriceUnitBelow;
+        DefaultDebtDays = s.DefaultCustomerDebtDays;
+        CashFloat = s.CashFloat;
+        BackupFolder = b.Folder;
+        BackupKeepDays = b.KeepDays;
+        BackupIntervalHours = b.IntervalHours;
+        MarkClean();
+    }
+
+    private async Task LoadBackupsAsync()
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var list = await scope.ServiceProvider.GetRequiredService<IBackupService>().ListAsync(default);
         Backups.Clear();
-        foreach (var b in scope.ServiceProvider.GetRequiredService<IBackupService>().List().Take(30)) Backups.Add(b);
+        foreach (var b in list.Take(30)) Backups.Add(b);
     }
 
     [RelayCommand]
-    private Task SaveStoreAsync() => RunAsync(() =>
+    private Task SaveStoreAsync() => RunAsync(async () =>
     {
-        if (!IsOwner) { ErrorMessage = "Chưa được admin cấp quyền sửa cài đặt."; return Task.CompletedTask; }
-        var s = settings.Store;
+        if (!IsOwner) { ErrorMessage = "Chưa được admin cấp quyền sửa cài đặt."; return; }
+        if (_saved is not var (s, b)) { ErrorMessage = "Chưa tải được cài đặt. Mở lại màn hình này rồi thử lại."; return; }
         s.Name = string.IsNullOrWhiteSpace(StoreName) ? "Cửa hàng" : StoreName.Trim();
         s.Address = Empty(StoreAddress);
         s.Phone = Empty(StorePhone);
@@ -205,20 +235,22 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         s.InvoiceFooter = InvoiceFooter.Trim();
         s.AllowNegativeStock = AllowNegativeStock;
         s.RoundingUnit = Math.Max(1, (long)RoundingUnit);
+        s.PriceUnitAbove = Math.Max(1, (long)PriceUnitAbove);
+        s.PriceUnitBelow = Math.Max(1, (long)PriceUnitBelow);
         s.DefaultCustomerDebtDays = Math.Max(0, (int)DefaultDebtDays);
         s.CashFloat = double.IsNaN(CashFloat) ? 0 : Math.Max(0, (long)CashFloat);
         var p = settings.Printing;
         p.ReceiptPrinter = ReceiptPrinter.StartsWith('(') ? null : ReceiptPrinter;
         p.DocumentPrinter = DocumentPrinter.StartsWith('(') ? null : DocumentPrinter;
         p.DefaultInvoicePaper = DefaultA5 ? PaperSize.A5 : PaperSize.K80;
-        var b = settings.Backup;
         b.Folder = string.IsNullOrWhiteSpace(BackupFolder) ? @"C:\HardwareHub\Backup" : BackupFolder.Trim();
         b.KeepDays = Math.Max(1, (int)BackupKeepDays);
         b.IntervalHours = Math.Max(1, (int)BackupIntervalHours);
-        settings.Save();
+        await useCases.SendAsync(new SaveStoreSettingsCommand(s, b));
+        settings.SavePrinting();
+        settings.Apply(await api.GetStoreAsync());
         MarkClean();
         InfoMessage = "Đã lưu cài đặt.";
-        return Task.CompletedTask;
     });
 
     [RelayCommand]
@@ -227,16 +259,17 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
         if (!CanBackup) { ErrorMessage = "Chưa được admin cấp quyền sao lưu."; return; }
         await using var scope = scopes.CreateAsyncScope();
         var info = await scope.ServiceProvider.GetRequiredService<IBackupService>().BackupAsync(default);
-        LoadBackups();
+        await LoadBackupsAsync();
         InfoMessage = $"Đã sao lưu: {info.Path} ({info.SizeBytes / 1024:N0} KB).";
     });
 
     [RelayCommand]
-    private void OpenBackupFolder()
+    private Task OpenBackupFolderAsync() => RunAsync(async () =>
     {
-        Directory.CreateDirectory(settings.Backup.Folder);
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(settings.Backup.Folder) { UseShellExecute = true });
-    }
+        var folder = (await useCases.QueryAsync(new GetStoreSettingsQuery())).Backup.Folder;
+        Directory.CreateDirectory(folder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+    });
 
     [RelayCommand]
     private void NewUser()
@@ -271,7 +304,7 @@ public sealed partial class SettingsViewModel(IUseCases useCases, SettingsServic
     [RelayCommand]
     private Task ChangePasswordAsync() => RunAsync(async () =>
     {
-        await useCases.SendAsync(new ChangeOwnPasswordCommand(CurrentPassword, NewPassword));
+        await api.ChangePasswordAsync(CurrentPassword, NewPassword);
         CurrentPassword = NewPassword = "";
         InfoMessage = "Đã đổi mật khẩu.";
     });

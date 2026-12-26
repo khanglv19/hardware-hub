@@ -12,13 +12,17 @@ public static class DependencyInjection
         services.AddScoped<IDispatcher, Dispatcher>();
         services.AddScoped<IApprovalService, ApprovalService>();
         services.AddScoped<DataExchange.ImportPlanner>();
-        services.AddScoped<Sales.SaleLineResolver>();
+        services.AddScoped<Sales.OrderPricer>();
+        services.AddScoped<Sales.CartSession>();
+        services.AddScoped<Identity.CredentialVerifier>();
+        services.AddScoped<Identity.SessionIssuer>();
 
         // Thứ tự = thứ tự bọc: log ngoài cùng, rồi phân quyền, kiểm tra dữ liệu, cuối cùng là transaction.
         services.AddScoped<ICommandBehavior, LoggingBehavior>();
         services.AddScoped<ICommandBehavior, AuthorizationBehavior>();
         services.AddScoped<ICommandBehavior, ValidationBehavior>();
         services.AddScoped<ICommandBehavior, TransactionBehavior>();
+        services.AddScoped<ICommandBehavior, IdempotencyBehavior>(); // gửi trùng thì trả kết quả cũ
         services.AddScoped<ICommandBehavior, AuditBehavior>(); // trong transaction: ghi nhật ký cùng lúc với dữ liệu
 
         RegisterHandlers(services);

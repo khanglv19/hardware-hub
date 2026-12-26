@@ -20,15 +20,18 @@ internal sealed class DocumentNumberGenerator(HardwareHubDbContext db) : IDocume
         [DocumentType.StockAdjustment] = "DC",
         [DocumentType.StockCount] = "KK",
         [DocumentType.PurchaseReturn] = "TN",
+        [DocumentType.CounterOrder] = "DQ",
     };
 
     public async Task<string> NextAsync(DocumentType type, DateTime at, CancellationToken ct)
     {
         // Hóa đơn bán: chỉ có số, dạng nămthángngày.số thứ tự trong ngày (20261220.0001).
-        if (type == DocumentType.SalesInvoice)
+        // Đơn tại quầy cũng đánh số theo ngày, có đầu DQ (DQ20261220.0001).
+        if (type is DocumentType.SalesInvoice or DocumentType.CounterOrder)
         {
             var day = at.Year * 10000 + at.Month * 100 + at.Day;
-            return $"{day}.{await NextValueAsync(Prefixes[type], day, ct):0000}";
+            var label = type == DocumentType.SalesInvoice ? "" : Prefixes[type];
+            return $"{label}{day}.{await NextValueAsync(Prefixes[type], day, ct):0000}";
         }
         var value = await NextValueAsync(Prefixes[type], at.Year, ct);
         return $"{Prefixes[type]}-{at.Year}-{value:0000}";

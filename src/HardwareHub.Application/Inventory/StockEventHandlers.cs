@@ -1,6 +1,6 @@
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
-using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Inventory;
 using HardwareHub.Domain.Purchasing;
@@ -9,15 +9,16 @@ using HardwareHub.Domain.Sales;
 namespace HardwareHub.Application.Inventory;
 
 /// <summary>Module Kho phản ứng khi bán hàng: trừ tồn theo đơn vị gốc, ghi sổ kho theo giá vốn bình quân.</summary>
-internal sealed class IssueStockOnSaleCompleted(IStockRepository stock, StoreOptions options) : IDomainEventHandler<SaleCompleted>
+internal sealed class IssueStockOnSaleCompleted(IStockRepository stock, IStoreSettings settings) : IDomainEventHandler<SaleCompleted>
 {
     public async Task HandleAsync(SaleCompleted e, CancellationToken ct)
     {
         var items = await stock.GetOrCreateAsync(e.Items.Select(i => i.ProductId).Distinct(), ct);
         var source = new DocumentRef(e.InvoiceId, e.InvoiceNumber);
 
+        var allowNegative = (await settings.GetStoreAsync(ct)).AllowNegativeStock;
         foreach (var sold in e.Items)
-            stock.AddMovement(items[sold.ProductId].Issue(sold.BaseQuantity, StockMovementType.Sale, e.OccurredAt, options.AllowNegativeStock, source));
+            stock.AddMovement(items[sold.ProductId].Issue(sold.BaseQuantity, StockMovementType.Sale, e.OccurredAt, allowNegative, source));
     }
 }
 
@@ -77,14 +78,15 @@ internal sealed class RestockOnCustomerReturn(IStockRepository stock) : IDomainE
 }
 
 /// <summary>Trả hàng nhà cung cấp: xuất kho theo giá vốn bình quân.</summary>
-internal sealed class IssueStockOnSupplierReturn(IStockRepository stock, StoreOptions options) : IDomainEventHandler<GoodsReturnedToSupplier>
+internal sealed class IssueStockOnSupplierReturn(IStockRepository stock, IStoreSettings settings) : IDomainEventHandler<GoodsReturnedToSupplier>
 {
     public async Task HandleAsync(GoodsReturnedToSupplier e, CancellationToken ct)
     {
         var items = await stock.GetOrCreateAsync(e.Items.Select(i => i.ProductId).Distinct(), ct);
         var source = new DocumentRef(e.ReturnId, e.ReturnNumber);
+        var allowNegative = (await settings.GetStoreAsync(ct)).AllowNegativeStock;
         foreach (var r in e.Items)
-            stock.AddMovement(items[r.ProductId].Issue(r.BaseQuantity, StockMovementType.PurchaseReturn, e.OccurredAt, options.AllowNegativeStock, source, "Trả hàng NCC"));
+            stock.AddMovement(items[r.ProductId].Issue(r.BaseQuantity, StockMovementType.PurchaseReturn, e.OccurredAt, allowNegative, source, "Trả hàng NCC"));
     }
 }
 

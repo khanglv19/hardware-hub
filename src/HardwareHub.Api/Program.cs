@@ -1,0 +1,53 @@
+using HardwareHub.Api.Endpoints;
+using HardwareHub.Api.Hosting;
+using HardwareHub.Api.Security;
+using HardwareHub.Application;
+using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Contracts;
+using HardwareHub.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
+
+// Windows Service khởi động ở thư mục System32: lấy file cấu hình cạnh file chạy.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
+builder.Host.UseWindowsService(o => o.ServiceName = "HardwareHubApi");
+builder.AddLogging();
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("HardwareHub")
+                                   ?? throw new InvalidOperationException("Thiếu chuỗi kết nối 'HardwareHub' trong appsettings.json."));
+builder.Services.AddScoped<ICurrentUser, RequestUser>();
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddSingleton<DatabaseReadiness>();
+builder.Services.AddHostedService<DatabaseStartup>();
+builder.Services.AddHostedService<AutoBackup>();
+
+builder.Services.ConfigureHttpJsonOptions(o => ApiProtocol.Configure(o.SerializerOptions));
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddAuthentication(SessionAuthentication.Scheme)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.Scheme, null);
+// Mặc định mọi endpoint đều phải đăng nhập; endpoint công khai phải ghi rõ AllowAnonymous.
+builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
+    new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+var app = builder.Build();
+app.UseExceptionHandler();
+app.UseMiddleware<ReadinessMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+var api = app.MapGroup(ApiProtocol.BasePath);
+api.MapSession();
+api.MapStore();
+api.MapCart();
+api.MapProducts();
+api.MapCustomers();
+api.MapInvoices();
+api.MapReturns();
+api.MapDebts();
+api.MapShifts();
+api.MapReviews();
+
+app.Run();

@@ -8,7 +8,7 @@ public class MoneyAndTextTests
     public void Money_rounds_to_whole_dong()
     {
         Money.FromDecimal(1234.5m).Amount.ShouldBe(1235);
-        new Money(1_234_567).RoundDownTo(1000).Amount.ShouldBe(1_234_000);
+        new Money(1_234_567).RoundTo(1000).Amount.ShouldBe(1_235_000);
     }
 
     [Fact]

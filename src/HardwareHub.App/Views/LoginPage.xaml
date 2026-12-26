@@ -15,7 +15,7 @@
                      Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <PasswordBox x:Name="PasswordInput" Header="Mật khẩu" PasswordChanged="OnPasswordChanged" KeyDown="OnPasswordKeyDown" />
             <Button Content="Đăng nhập" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
-                    Command="{x:Bind ViewModel.SubmitCommand}" IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                    Command="{x:Bind ViewModel.SubmitCommand}" IsEnabled="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
             <InfoBar Severity="Error" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                      Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" IsClosable="False" />
         </StackPanel>

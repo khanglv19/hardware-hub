@@ -18,6 +18,9 @@ public interface IAuditReadService
     Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? text, int take, CancellationToken ct);
 }
 
+/// <summary>Command đã có nhật ký riêng chi tiết hơn, không ghi thêm vào nhật ký thao tác chung.</summary>
+public interface ISkipAudit;
+
 /// <summary>
 /// Chạy bên trong transaction, sau handler: thao tác thành công thì có đúng một dòng nhật ký, thất bại thì không có.
 /// Mật khẩu (kể cả mật khẩu chủ duyệt) được che trước khi ghi.
@@ -29,6 +32,7 @@ internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
     public async Task<TResult> HandleAsync<TResult>(ICommand<TResult> command, Func<Task<TResult>> next, CancellationToken ct)
     {
         var result = await next();
+        if (command is ISkipAudit) return result;
         audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command));
         return result;
     }

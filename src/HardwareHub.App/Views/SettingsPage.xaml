@@ -27,11 +27,17 @@
                         <CheckBox IsChecked="{x:Bind ViewModel.AllowNegativeStock, Mode=TwoWay}">
                             <TextBlock Text="Cho bán khi tồn kho không đủ (hiện cảnh báo, ghi vào danh sách cần nhập bù)" TextWrapping="Wrap" />
                         </CheckBox>
+                        <TextBlock Text="Làm tròn tự động đến mức gần nhất (đồng)" />
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                            <NumberBox Header="Bớt lẻ xuống bội số (đồng)" Value="{x:Bind ViewModel.RoundingUnit, Mode=TwoWay}" Minimum="1" SpinButtonPlacementMode="Compact" />
-                            <NumberBox Grid.Column="1" Header="Số ngày nợ mặc định" Value="{x:Bind ViewModel.DefaultDebtDays, Mode=TwoWay}" Minimum="0" SpinButtonPlacementMode="Compact" />
-                            <c:MoneyBox Grid.Column="2" Header="Dự phòng mỗi ca (đồng)" Value="{x:Bind ViewModel.CashFloat, Mode=TwoWay}" />
+                            <c:MoneyBox Header="Tổng hóa đơn đến" Value="{x:Bind ViewModel.RoundingUnit, Mode=TwoWay}" />
+                            <c:MoneyBox Grid.Column="1" Header="Giá từ 10.000đ đến" Value="{x:Bind ViewModel.PriceUnitAbove, Mode=TwoWay}" />
+                            <c:MoneyBox Grid.Column="2" Header="Giá dưới 10.000đ đến" Value="{x:Bind ViewModel.PriceUnitBelow, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <NumberBox Header="Số ngày nợ mặc định" Value="{x:Bind ViewModel.DefaultDebtDays, Mode=TwoWay}" Minimum="0" SpinButtonPlacementMode="Compact" />
+                            <c:MoneyBox Grid.Column="1" Header="Dự phòng mỗi ca (đồng)" Value="{x:Bind ViewModel.CashFloat, Mode=TwoWay}" />
                         </Grid>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="8">

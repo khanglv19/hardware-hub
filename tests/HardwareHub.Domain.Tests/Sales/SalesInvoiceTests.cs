@@ -26,15 +26,44 @@ public class SalesInvoiceTests
         invoice.Total.ShouldBe(new Money(1_080_000));
     }
 
-    [Fact]
-    public void Rounding_down_records_the_difference_as_discount()
+    [Theory]
+    [InlineData(129_780, 130_000, -220)] // lẻ từ 500đ trở lên: làm tròn lên
+    [InlineData(129_500, 130_000, -500)]
+    [InlineData(129_499, 129_000, 499)]  // dưới 500đ: làm tròn xuống
+    [InlineData(129_300, 129_000, 300)]
+    [InlineData(130_000, 130_000, 0)]
+    [InlineData(700, 700, 0)]            // hóa đơn dưới 1.000đ giữ nguyên
+    public void Total_rounds_to_nearest_thousand_and_keeps_the_difference(long amount, long total, long difference)
     {
         var invoice = NewInvoice();
-        invoice.AddLine(Rebar(1, 108_450));
-        invoice.RoundTotalDown();
+        invoice.AddLine(Rebar(1, amount));
+        invoice.RoundTotal(PriceRounding.Default);
 
-        invoice.Total.ShouldBe(new Money(108_000));
-        invoice.RoundingDiscount.ShouldBe(new Money(450));
+        invoice.Total.ShouldBe(new Money(total));
+        invoice.RoundingDiscount.ShouldBe(new Money(difference));
+    }
+
+    [Fact]
+    public void Invoice_rounded_up_can_be_paid_in_full()
+    {
+        var invoice = NewInvoice();
+        invoice.AddLine(Rebar(1, 129_780));
+        invoice.RoundTotal(PriceRounding.Default);
+        invoice.Complete("20261217.0001", [new PaymentInput(PaymentMethod.Cash, new Money(130_000))], CreditCheck.WalkIn, null, Now);
+
+        invoice.DebtAmount.ShouldBe(Money.Zero);
+    }
+
+    [Fact]
+    public void Only_a_finished_invoice_can_be_printed_and_copies_are_counted()
+    {
+        var invoice = NewInvoice();
+        invoice.AddLine(Rebar(1));
+        Should.Throw<DomainException>(() => invoice.RecordPrint());
+
+        invoice.Complete("20261217.0001", [new PaymentInput(PaymentMethod.Cash, new Money(108_000))], CreditCheck.WalkIn, null, Now);
+        invoice.RecordPrint().ShouldBe(1);
+        invoice.RecordPrint().ShouldBe(2);
     }
 
     [Fact]
@@ -105,17 +134,6 @@ public class SalesInvoiceTests
         invoice.Cancel(Guid.NewGuid(), "Nhập sai số lượng", Now);
         invoice.Status.ShouldBe(SalesInvoiceStatus.Cancelled);
         invoice.DomainEvents.OfType<SaleCancelled>().ShouldHaveSingleItem();
-    }
-
-    [Fact]
-    public void Discount_percent_includes_line_order_and_rounding()
-    {
-        var invoice = NewInvoice();
-        var line = invoice.AddLine(Rebar(10, 100_000)); // 1.000.000
-        invoice.ApplyLineDiscount(line.Id, new Money(20_000));
-        invoice.ApplyOrderDiscount(new Money(30_000));
-
-        invoice.TotalDiscountPercent().ShouldBe(5m);
     }
 
     [Fact]

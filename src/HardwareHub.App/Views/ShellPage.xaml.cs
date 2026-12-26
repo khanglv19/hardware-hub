@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using HardwareHub.App.Services;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.App.Views;
@@ -96,10 +97,18 @@ public sealed partial class ShellPage : Page
             return;
         }
         if (!await dialogs.ConfirmAsync("Đăng xuất", $"Đăng xuất tài khoản {_session.DisplayName}?", "Đăng xuất")) return;
+        try { await App.Services.GetRequiredService<HardwareHubClient>().SignOutAsync(); }
+        catch (Exception ex) { Serilog.Log.Warning(ex, "Chưa báo đăng xuất được cho máy chủ, phiên sẽ tự hết hạn"); }
+        ReturnToLogin();
+    }
+
+    /// <summary>Về màn hình đăng nhập. Giỏ hàng và đơn treo vẫn ở máy chủ, đăng nhập lại là thấy.</summary>
+    public void ReturnToLogin()
+    {
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         ContentFrame.Navigate(typeof(PlaceholderPage), ""); // rời màn hình hiện tại (tắt camera nếu đang bật)
         _session.SignOut();
-        App.Services.GetRequiredService<ViewModels.PosViewModel>().ResetForSignOut();
+        App.Services.GetRequiredService<ViewModels.PosViewModel>().Reset();
         Current = null;
         ((MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!).ShowLogin();
     }

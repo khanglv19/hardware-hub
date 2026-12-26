@@ -56,7 +56,7 @@ public sealed record SaveCustomerCommand(
     Guid? Id, string? Code, string Name, string? Phone, string? Address, PriceTier Tier,
     long CreditLimit, int? MaxDebtDays, string? Note, bool IsActive = true) : ICommand<Guid>, IRequirePermission, IValidatable
 {
-    public Permission RequiredPermission => Permission.SellAtCounter;
+    public Permission RequiredPermission => Permission.ManageCustomers;
 
     public IEnumerable<string> Validate()
     {
@@ -98,6 +98,31 @@ internal sealed class SaveCustomerHandler(ICustomerRepository customers, IDocume
         }
         if (!cmd.IsActive && customer.IsActive) customer.Deactivate();
         if (cmd.IsActive && !customer.IsActive) customer.Reactivate();
+        return customer.Id;
+    }
+}
+
+/// <summary>
+/// Thêm nhanh khách tại quầy: chỉ tên và số điện thoại. Hạn mức nợ bằng 0 nên chưa mua nợ được, kể cả khi có người duyệt,
+/// cho tới khi quản trị đặt hạn mức.
+/// </summary>
+public sealed record QuickAddCustomerCommand(string Name, string Phone) : ICommand<Guid>, IRequirePermission, IValidatable
+{
+    public Permission RequiredPermission => Permission.SellAtCounter;
+
+    public IEnumerable<string> Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Name)) yield return "Chưa nhập tên khách.";
+        if (string.IsNullOrWhiteSpace(Phone)) yield return "Chưa nhập số điện thoại.";
+    }
+}
+
+internal sealed class QuickAddCustomerHandler(ICustomerRepository customers, IDocumentNumberGenerator numbers) : ICommandHandler<QuickAddCustomerCommand, Guid>
+{
+    public async Task<Guid> HandleAsync(QuickAddCustomerCommand cmd, CancellationToken ct)
+    {
+        var customer = Customer.Create(await numbers.NextCodeAsync("KH", 4, ct), cmd.Name, PriceTier.Retail, cmd.Phone);
+        customers.Add(customer);
         return customer.Id;
     }
 }

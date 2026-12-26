@@ -1,18 +1,21 @@
 using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Pricing;
 using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.Application.Sales;
 
+/// <param name="Price">Giá thu ngân bán: đã áp khuyến mãi và làm tròn.</param>
+/// <param name="RegularPrice">Giá khi không có khuyến mãi, cũng đã làm tròn.</param>
 public sealed record SalePrice(long Price, PriceSource Source, long RegularPrice = 0, string? PromotionName = null, DateOnly? PromotionEnds = null);
 
 /// <summary>Giá gợi ý cho từng đơn vị hàng theo khách đang chọn (giá riêng → giá nhóm → giá lẻ).</summary>
 public sealed record GetSalePricesQuery(Guid? CustomerId, IReadOnlyList<Guid> ProductUnitIds) : IQuery<IReadOnlyDictionary<Guid, SalePrice>>;
 
-internal sealed class GetSalePricesHandler(ICustomerRepository customers, IPricingReadService pricing, IClock clock)
+internal sealed class GetSalePricesHandler(ICustomerRepository customers, IPricingReadService pricing, IStoreSettings settings, IClock clock)
     : IQueryHandler<GetSalePricesQuery, IReadOnlyDictionary<Guid, SalePrice>>
 {
     public async Task<IReadOnlyDictionary<Guid, SalePrice>> HandleAsync(GetSalePricesQuery q, CancellationToken ct)
@@ -22,10 +25,12 @@ internal sealed class GetSalePricesHandler(ICustomerRepository customers, IPrici
             : await customers.GetWalkInAsync(ct);
         var prices = await pricing.GetEffectivePricesAsync(customer, q.ProductUnitIds, clock.Now, ct);
 
+        var rounding = (await settings.GetStoreAsync(ct)).Rounding();
+
         var result = new Dictionary<Guid, SalePrice>();
         foreach (var (unitId, p) in prices)
         {
-            if (p.Resolve() is { } r) result[unitId] = new SalePrice(r.Price.Price.Amount, r.Price.Source, r.Regular, r.Promotion?.Name, r.Promotion?.EndDate);
+            if (p.Resolve(rounding) is { } price) result[unitId] = price;
         }
         return result;
     }

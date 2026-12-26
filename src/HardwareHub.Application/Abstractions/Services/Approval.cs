@@ -1,4 +1,4 @@
-using HardwareHub.Application.Abstractions.Persistence;
+using HardwareHub.Application.Identity;
 using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Abstractions.Services;
@@ -12,13 +12,8 @@ public interface IApprovalService
     Task<User> VerifyAsync(ApprovalCredentials credentials, CancellationToken ct);
 }
 
-internal sealed class ApprovalService(IUserRepository users, IPasswordHasher hasher) : IApprovalService
+internal sealed class ApprovalService(CredentialVerifier verifier) : IApprovalService
 {
-    public async Task<User> VerifyAsync(ApprovalCredentials credentials, CancellationToken ct)
-    {
-        var user = await users.FindByUsernameAsync(credentials.Username, ct);
-        if (user is not { IsActive: true } || !hasher.Verify(credentials.Password, user.PasswordHash))
-            throw new ForbiddenException("Tài khoản duyệt không đúng.");
-        return user;
-    }
+    public Task<User> VerifyAsync(ApprovalCredentials credentials, CancellationToken ct) =>
+        verifier.VerifyAsync(credentials.Username, credentials.Password, "Tài khoản duyệt không đúng.", ct);
 }

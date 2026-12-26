@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using HardwareHub.App.Services;
 using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Contracts;
 using HardwareHub.Domain.Common;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -71,6 +72,17 @@ public abstract partial class ViewModelBase : ObservableObject
         catch (Exception ex) when (ex is DomainException or ValidationException or ForbiddenException or NotFoundException or ApprovalRequiredException)
         {
             ErrorMessage = ex.Message;
+        }
+        catch (ServerUnavailableException ex)
+        {
+            Serilog.Log.Warning(ex, "Không gọi được máy chủ ở {ViewModel}", GetType().Name);
+            ErrorMessage = ex.Message;
+        }
+        catch (SessionExpiredException ex)
+        {
+            // Giỏ hàng và đơn treo nằm ở máy chủ nên đăng nhập lại là thấy tiếp
+            ErrorMessage = ex.Message;
+            Views.ShellPage.Current?.ReturnToLogin();
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
         {
