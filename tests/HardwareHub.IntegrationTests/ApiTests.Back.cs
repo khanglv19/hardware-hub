@@ -186,6 +186,10 @@ public sealed partial class ApiTests
         (await PutAsync(manager, $"users/{created.Id}", Self(Permission.ManageUsers, Permission.ReceiveGoods, Permission.ManageSettings))).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await PutAsync(manager, $"users/{created.Id}", Self(Permission.ManageUsers))).EnsureSuccessStatusCode();
         (await manager.GetAsync("/api/v1/purchases?" + Period)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        // Cũng không đặt lại mật khẩu của người nhiều quyền hơn để mượn tài khoản
+        var lan = (await GetAsync<List<UserDto>>(manager, "users")).Single(u => u.Username == "lan");
+        (await PutAsync(manager, $"users/{lan.Id}", new UserRequest("lan", lan.DisplayName, lan.Roles, true, "matkhaumoi", lan.Permissions))).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await PutAsync(manager, $"users/{lan.Id}", new UserRequest("lan", lan.DisplayName, lan.Roles, true, null, lan.Permissions))).EnsureSuccessStatusCode();
 
         // Khóa tài khoản thì phiên đang mở mất hiệu lực ngay
         (await PutAsync(web, $"users/{created.Id}", new UserRequest("hai", "Anh Hai", Role.Manager, false, null, [Permission.ManageUsers]))).EnsureSuccessStatusCode();

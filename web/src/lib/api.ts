@@ -25,12 +25,14 @@ export function url(path: string, query?: Query): string {
 async function send(method: string, address: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
   // Máy chủ chỉ nhận yêu cầu ghi có đầu mục này, trang web khác không gửi được
   const headers: Record<string, string> = { "X-HardwareHub-Web": "1" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined) headers["Content-Type"] = body instanceof Blob ? "application/octet-stream" : "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+
+  const content = body === undefined || body instanceof Blob ? body : JSON.stringify(body);
 
   let response: Response;
   try {
-    response = await fetch(address, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(address, { method, headers, body: content });
   } catch {
     throw new ApiError(0, "offline", "Không kết nối được máy chủ. Kiểm tra mạng và máy ở cửa hàng rồi thử lại.");
   }
@@ -50,7 +52,19 @@ export const api = {
     read<T>(await send("POST", url(path), body, idempotencyKey)),
   put: async <T = void>(path: string, body: unknown) => read<T>(await send("PUT", url(path), body)),
   delete: async (path: string) => read<void>(await send("DELETE", url(path))),
-  file: async (path: string, query?: Query) => (await send("POST", url(path, query))).blob(),
+  /** Gửi nguyên file trong thân yêu cầu. */
+  upload: async <T>(path: string, file: File) => read<T>(await send("POST", url(path), file)),
+  /** Tải file về máy với tên do máy chủ đặt. Việc tải có để lại dấu vết (in hóa đơn) thì dùng POST. */
+  download: async (path: string, query?: Query, method: "GET" | "POST" = "GET") => {
+    const response = await send(method, url(path, query));
+    const name = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "hardwarehub";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name;
+    link.click();
+    // Trình duyệt cần một nhịp để bắt đầu tải trước khi thu hồi địa chỉ
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  },
 };
 
 /** Khóa chống ghi trùng: một khóa cho mỗi lần mở form, gửi lại cùng khóa thì máy chủ không ghi lần hai. */

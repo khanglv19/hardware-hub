@@ -1,12 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { PageHeader, Panel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/format";
+import { useCan } from "@/lib/session";
 import type { DebtAging } from "@/lib/types";
 
 const parties = [
@@ -15,6 +17,7 @@ const parties = [
 ];
 
 export function Aging() {
+  const can = useCan();
   const [party, setParty] = useState(useSearchParams().get("party") === "Supplier" ? "Supplier" : "Customer");
   const aging = useQuery({ queryKey: ["reports", "aging", party], queryFn: () => api.get<DebtAging[]>("reports/debt-aging", { party }) });
   const total = (pick: (a: DebtAging) => number) => money(aging.data?.reduce((n, a) => n + pick(a), 0) ?? 0);
@@ -42,7 +45,13 @@ export function Aging() {
               wrap: true,
               cell: (a) => (
                 <>
-                  <span className="font-medium">{a.name}</span>
+                  {can(party === "Supplier" ? "ReceiveGoods" : "CollectDebt") ? (
+                    <Link href={`/${party === "Supplier" ? "supplier" : "customer"}-debts/?id=${a.partyId}`} className="font-medium text-steel underline-offset-4 hover:underline">
+                      {a.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{a.name}</span>
+                  )}
                   {a.phone && <span className="block text-muted">{a.phone}</span>}
                 </>
               ),

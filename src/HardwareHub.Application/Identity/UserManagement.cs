@@ -67,6 +67,9 @@ internal sealed class SaveUserHandler(IUserRepository users, IPasswordHasher has
             var before = cmd.Id is { } id ? (await users.FindAsync(id, ct))?.Permissions ?? [] : [];
             var after = cmd.Permissions ?? RolePermissions.Of(cmd.Roles);
             if (after.Except(before).Any(p => !current.Can(p))) throw new DomainException("Chỉ cấp được những quyền mà chính bạn đang có.");
+            // Đặt được mật khẩu của người nhiều quyền hơn là đăng nhập được bằng tài khoản đó
+            if (!string.IsNullOrEmpty(cmd.Password) && before.Any(p => !current.Can(p)))
+                throw new DomainException("Người này có quyền mà bạn không có, nên chỉ admin đặt lại được mật khẩu của họ.");
         }
         if (cmd.Id is null)
         {

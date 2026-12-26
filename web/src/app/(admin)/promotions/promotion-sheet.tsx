@@ -3,11 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { Button, Checkbox, ErrorNote, MoneyField, SearchBox, SelectField, Sheet, TextField } from "@/components/ui";
+import { ProductFinder } from "@/components/product-finder";
+import { Button, Checkbox, ErrorNote, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { addDays, parseDecimal, todayIso } from "@/lib/format";
-import { useDebounced } from "@/lib/hooks";
-import type { Catalog, ProductItem, Promotion, PromotionKind, PromotionProduct } from "@/lib/types";
+import type { Catalog, Promotion, PromotionKind, PromotionProduct } from "@/lib/types";
 
 export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Promotion | null; onClose: () => void; onSaved: (name: string) => void }) {
   const queries = useQueryClient();
@@ -100,35 +100,13 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
 }
 
 function ProductPicker({ onAdd }: { onAdd: (items: PromotionProduct[]) => void }) {
-  const [search, setSearch] = useState("");
-  const text = useDebounced(search.trim());
-  const found = useQuery({ queryKey: ["products", { search: text, take: 8 }], queryFn: () => api.get<ProductItem[]>("products", { search: text, take: 8 }), enabled: text !== "" });
   const catalog = useQuery({ queryKey: ["catalog"], queryFn: () => api.get<Catalog>("catalog") });
   const addCategory = useMutation({ mutationFn: (id: string) => api.get<PromotionProduct[]>(`categories/${id}/products`), onSuccess: onAdd });
   return (
     <div className="space-y-2">
-      <SearchBox label="Tìm hàng để thêm" value={search} onChange={setSearch} />
-      {text !== "" && found.data && (
-        <ul className="rounded border border-line text-sm">
-          {found.data.length === 0 && <li className="px-3 py-2 text-muted">Không tìm thấy mặt hàng nào.</li>}
-          {found.data.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="min-h-10 w-full px-3 py-2 text-left hover:bg-steel-wash"
-                onClick={() => {
-                  onAdd([{ productId: p.id, code: p.code, name: p.name }]);
-                  setSearch("");
-                }}
-              >
-                <span className="text-muted">{p.code}</span> {p.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ProductFinder onPick={(p) => onAdd([{ productId: p.id, code: p.code, name: p.name }])} />
       <SelectField label="Hoặc thêm cả nhóm hàng" value="" disabled={addCategory.isPending} onChange={(id) => id && addCategory.mutate(id)} options={[{ value: "", label: "Chọn nhóm hàng" }, ...(catalog.data?.categories ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
-      <ErrorNote error={found.error ?? addCategory.error} />
+      <ErrorNote error={addCategory.error} />
     </div>
   );
 }

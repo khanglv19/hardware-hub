@@ -1,4 +1,4 @@
-import { BadgePercent, Boxes, ClipboardList, Contact, type LucideIcon, Hourglass, LayoutDashboard, PackageSearch, ReceiptText, ShieldAlert, Tags, TrendingUp, Truck, Undo2 } from "lucide-react";
+import { ArchiveRestore, BadgePercent, Boxes, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, HandCoins, History, type LucideIcon, Hourglass, LayoutDashboard, PackagePlus, PackageSearch, PackageX, ReceiptText, Settings, ShieldAlert, Tags, TrendingUp, Truck, Undo2, UsersRound, WalletCards } from "lucide-react";
 import type { Permission } from "@/lib/types";
 
 export interface NavItem {
@@ -23,6 +23,16 @@ export const NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/invoices/", label: "Hóa đơn", icon: ReceiptText, permission: "ViewInvoices" },
       { href: "/returns/", label: "Khách trả hàng", icon: Undo2, permission: "ViewInvoices" },
+      { href: "/purchases/", label: "Nhập hàng", icon: PackagePlus, permission: "ReceiveGoods" },
+      { href: "/supplier-returns/", label: "Trả nhà cung cấp", icon: PackageX, permission: "ReceiveGoods" },
+      { href: "/stock-counts/", label: "Kiểm kho", icon: ClipboardCheck, permission: "AdjustStock" },
+    ],
+  },
+  {
+    title: "Công nợ",
+    items: [
+      { href: "/customer-debts/", label: "Khách nợ", icon: HandCoins, permission: "CollectDebt" },
+      { href: "/supplier-debts/", label: "Nợ nhà cung cấp", icon: WalletCards, permission: "ReceiveGoods" },
     ],
   },
   {
@@ -45,6 +55,16 @@ export const NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/shifts/", label: "Các ca bán hàng", icon: ShieldAlert, permission: "ViewAuditLog" },
       { href: "/counter-actions/", label: "Nhật ký tại quầy", icon: ClipboardList, permission: "ViewAuditLog" },
+    ],
+  },
+  {
+    title: "Hệ thống",
+    items: [
+      { href: "/data/", label: "Nhập, xuất Excel", icon: FileSpreadsheet, permission: "ImportData" },
+      { href: "/users/", label: "Người dùng", icon: UsersRound, permission: "ManageUsers" },
+      { href: "/audit-log/", label: "Nhật ký thao tác", icon: History, permission: "ViewAuditLog" },
+      { href: "/backups/", label: "Sao lưu", icon: ArchiveRestore, permission: "ManageBackup" },
+      { href: "/settings/", label: "Cài đặt", icon: Settings, permission: "ManageSettings" },
     ],
   },
 ];
