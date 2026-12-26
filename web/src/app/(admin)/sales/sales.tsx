@@ -2,13 +2,13 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { DataTable } from "@/components/data-table";
 import { DateRange } from "@/components/date-range";
+import { ProductSalesTable, SalesDaysTable } from "@/components/report-tables";
 import { SalesChart } from "@/components/sales-chart";
 import { PageHeader, Panel } from "@/components/ui";
 import { api } from "@/lib/api";
-import { date, money, monthStart, percent, quantity, todayIso } from "@/lib/format";
-import type { ProductSales, SalesDay, SalesReport } from "@/lib/types";
+import { money, monthStart, percent, quantity, todayIso } from "@/lib/format";
+import type { SalesReport } from "@/lib/types";
 
 export function Sales() {
   const [range, setRange] = useState(() => ({ from: monthStart(todayIso()), to: todayIso() }));
@@ -45,41 +45,10 @@ export function Sales() {
           {r && <SalesChart days={r.days} {...r.range} showProfit={r.includesCost} />}
         </Panel>
         <Panel title="Theo ngày">
-          <DataTable<SalesDay>
-            label="Doanh thu theo ngày"
-            rows={r && [...r.days].reverse()}
-            error={report.error}
-            busy={report.isPlaceholderData}
-            rowKey={(d) => d.date}
-            empty="Không có hóa đơn nào trong khoảng ngày này."
-            columns={[
-              { header: "Ngày", cell: (d) => date(d.date) },
-              { header: "Hóa đơn", right: true, hideBelow: "sm", cell: (d) => d.invoices },
-              { header: "Doanh thu", right: true, cell: (d) => money(d.revenue) },
-              ...(r?.includesCost ? [{ header: "Lãi gộp", right: true, cell: (d: SalesDay) => money(d.grossProfit) }] : []),
-              { header: "Tiền mặt", right: true, hideBelow: "md", cell: (d) => money(d.cash) },
-              { header: "Chuyển khoản, ví", right: true, hideBelow: "md", cell: (d) => money(d.transfer) },
-              { header: "Ghi nợ", right: true, hideBelow: "md", cell: (d) => money(d.debt) },
-              { header: "Khách trả hàng", right: true, hideBelow: "lg", cell: (d) => money(d.returns) },
-            ]}
-          />
+          <SalesDaysTable days={r?.days} showProfit={r?.includesCost ?? false} error={report.error} busy={report.isPlaceholderData} />
         </Panel>
         <Panel title="Theo mặt hàng, bán chạy nhất trước">
-          <DataTable<ProductSales>
-            label="Doanh thu theo mặt hàng"
-            rows={r?.products.slice(0, 200)}
-            error={report.error}
-            busy={report.isPlaceholderData}
-            rowKey={(p) => p.productId}
-            empty="Chưa bán mặt hàng nào trong khoảng ngày này."
-            columns={[
-              { header: "Mã", hideBelow: "sm", cell: (p) => p.code },
-              { header: "Tên hàng", wrap: true, cell: (p) => p.name },
-              { header: "Số lượng", right: true, cell: (p) => `${quantity(p.baseQuantity)} ${p.baseUnit}` },
-              { header: "Doanh thu", right: true, cell: (p) => money(p.revenue) },
-              ...(r?.includesCost ? [{ header: "Lãi gộp", right: true, hideBelow: "sm" as const, cell: (p: ProductSales) => <>{money(p.grossProfit)}{p.missingCost && <span className="block text-oxide">Chưa có giá vốn</span>}</> }] : []),
-            ]}
-          />
+          <ProductSalesTable products={r?.products.slice(0, 200)} showProfit={r?.includesCost ?? false} error={report.error} busy={report.isPlaceholderData} />
         </Panel>
       </div>
     </>

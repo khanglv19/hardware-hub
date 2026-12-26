@@ -67,7 +67,7 @@
                                   SelectedItem="{x:Bind ViewModel.Customer, Mode=TwoWay}" Width="360" />
                         <AutoSuggestBox Grid.Row="1" PlaceholderText="Thêm hàng trả (tên, mã, mã vạch)" QueryIcon="Find"
                                         Text="{x:Bind ViewModel.ProductSearchText, Mode=TwoWay}" ItemsSource="{x:Bind ViewModel.ProductSuggestions}"
-                                        UpdateTextOnSelect="False" TextChanged="OnProductTextChanged" QuerySubmitted="OnCustomerProductSubmitted">
+                                        UpdateTextOnSelect="False" TextChanged="OnProductTextChanged" QuerySubmitted="OnProductSubmitted">
                             <AutoSuggestBox.ItemTemplate>
                                 <DataTemplate x:DataType="catalog:ProductSearchItem">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -113,52 +113,6 @@
                 </Grid>
             </PivotItem>
 
-            <PivotItem Header="Trả hàng nhà cung cấp">
-                <Grid ColumnSpacing="20" RowSpacing="10" Padding="0,8,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="320" /></Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <AutoSuggestBox PlaceholderText="Thêm hàng trả nhà cung cấp" QueryIcon="Find"
-                                    Text="{x:Bind ViewModel.SupplierProductText, Mode=TwoWay}" ItemsSource="{x:Bind ViewModel.ProductSuggestions}"
-                                    UpdateTextOnSelect="False" TextChanged="OnProductTextChanged" QuerySubmitted="OnSupplierProductSubmitted">
-                        <AutoSuggestBox.ItemTemplate>
-                            <DataTemplate x:DataType="catalog:ProductSearchItem">
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <TextBlock Text="{x:Bind Code}" Width="100" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{x:Bind Name}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </AutoSuggestBox.ItemTemplate>
-                    </AutoSuggestBox>
-                    <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.SupplierLines}" SelectionMode="None"
-                              BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="6">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:FreeReturnLineViewModel">
-                                <Grid Padding="0,6" ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="120" /><ColumnDefinition Width="110" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind Product.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{x:Bind Units}" DisplayMemberPath="Name" SelectedItem="{x:Bind SelectedUnit, Mode=TwoWay}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                                    <c:QuantityBox Grid.Column="2" Value="{x:Bind Quantity, Mode=TwoWay}" VerticalAlignment="Center" />
-                                    <c:MoneyBox Grid.Column="3" Value="{x:Bind UnitPrice, Mode=TwoWay}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="4" Text="{x:Bind AmountText, Mode=OneWay}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    <Button Grid.Column="5" Content="✕" Tag="{x:Bind}" Click="OnRemoveFreeLine" VerticalAlignment="Center" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                    <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="10">
-                        <ComboBox Header="Nhà cung cấp" ItemsSource="{x:Bind ViewModel.Suppliers}" DisplayMemberPath="Name"
-                                  SelectedItem="{x:Bind ViewModel.Supplier, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-                        <Grid>
-                            <TextBlock Text="Giá trị trả" FontWeight="SemiBold" />
-                            <TextBlock Text="{x:Bind ViewModel.SupplierTotalText, Mode=OneWay}" HorizontalAlignment="Right" FontWeight="SemiBold" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        </Grid>
-                        <RadioButtons Header="Nhà cung cấp hoàn" ItemsSource="{x:Bind vm:ReturnsViewModel.SupplierRefundOptions}" SelectedIndex="{x:Bind ViewModel.SupplierRefundIndex, Mode=TwoWay}" />
-                        <TextBox Header="Lý do" Text="{x:Bind ViewModel.SupplierReason, Mode=TwoWay}" PlaceholderText="Hàng lỗi, giao nhầm..." />
-                        <Button Content="Lập phiếu trả NCC" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.SaveSupplierReturnCommand}" />
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
-
             <PivotItem Header="Lịch sử trả hàng (60 ngày)">
                 <ListView ItemsSource="{x:Bind ViewModel.History}" SelectionMode="None" Padding="0,8,0,0">
                     <ListView.ItemTemplate>
@@ -170,7 +124,7 @@
                                 <TextBlock Grid.Column="2" Text="{x:Bind PartyName}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="3" Text="{x:Bind SourceNumber}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock Grid.Column="4" Text="{x:Bind h:Format.Money(Refund)}" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="5" Text="{x:Bind h:Format.RefundMethod(Method, IsSupplier)}" />
+                                <TextBlock Grid.Column="5" Text="{x:Bind h:Format.RefundMethod(Method)}" />
                                 <TextBlock Grid.Column="6" Text="{x:Bind Reason}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Grid>
                         </DataTemplate>

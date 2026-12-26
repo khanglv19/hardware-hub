@@ -13,11 +13,11 @@ internal static class SessionEndpoints
     {
         api.MapGet("/setup", async (IDispatcher app, CancellationToken ct) => new { required = await app.QueryAsync(new IsFirstRunQuery(), ct) }).AllowAnonymous();
         api.MapPost("/setup", (CreateOwnerRequest r, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new CreateOwnerAccountCommand(r.Username, r.DisplayName, r.Password), ct)).AllowAnonymous();
+            app.SendAsync(new CreateOwnerAccountCommand(r.Username, r.DisplayName, r.Password), ct)).AllowAnonymous().AtShopOnly();
 
         var session = api.MapGroup("/session");
         session.MapPost("/", (SignInRequest r, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new SignInCommand(r.Username, r.Password), ct)).AllowAnonymous();
+            app.SendAsync(new SignInCommand(r.Username, r.Password), ct)).AllowAnonymous().AtShopOnly();
         // Web: token nằm trong cookie, không trả ra cho JavaScript
         session.MapPost("/web", async (SignInRequest r, HttpContext context, IDispatcher app, CancellationToken ct) =>
         {

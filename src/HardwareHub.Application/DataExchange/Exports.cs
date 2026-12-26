@@ -76,10 +76,12 @@ internal sealed class ExportHandler(
     ISalesReadService salesReader,
     ICurrentUser user,
     Domain.Common.IClock clock,
+    Settings.IStoreSettings settings,
     IDispatcher dispatcher) : IQueryHandler<ExportQuery, ExportFile>
 {
     public async Task<ExportFile> HandleAsync(ExportQuery q, CancellationToken ct)
     {
+        var store = await settings.GetStoreAsync(ct);
         var today = clock.Today;
         var stamp = $"{today:yyyyMMdd}";
         var cost = user.Can(Permission.ViewCostAndProfit);
@@ -101,7 +103,7 @@ internal sealed class ExportHandler(
                             rows.Add([s.Code, s.Name, s.Category, u.Name, u.IsBase ? null : u.Factor, P(PriceTier.Retail), P(PriceTier.Worker), P(PriceTier.Contractor), P(PriceTier.Dealer)]);
                     }
                 }
-                return new($"bang-gia-{stamp}.xlsx", excel.Write(new ExportTable("Bảng giá", "BẢNG GIÁ BÁN", $"Áp dụng từ {today:dd/MM/yyyy}",
+                return new($"bang-gia-{stamp}.xlsx", excel.Write(store, new ExportTable("Bảng giá", "BẢNG GIÁ BÁN", $"Áp dụng từ {today:dd/MM/yyyy}",
                     [new("Mã hàng"), new("Tên hàng", Width: 40), new("Nhóm"), new("ĐVT"), new("Quy đổi", Quantity), new("Giá lẻ", Money), new("Giá thợ", Money),
                      new("Giá nhà thầu", Money), new("Giá đại lý", Money)], rows)));
             }
@@ -113,7 +115,7 @@ internal sealed class ExportHandler(
                 var rows = stock.Select(s => cost
                     ? new object?[] { s.Code, s.Name, s.Category, s.BaseUnit, s.OnHand, s.MinStock, s.IsLow || s.IsNegative, (long)s.AverageCost, s.Value }
                     : new object?[] { s.Code, s.Name, s.Category, s.BaseUnit, s.OnHand, s.MinStock, s.IsLow || s.IsNegative }).ToList();
-                return new($"ton-kho-{stamp}.xlsx", excel.Write(new ExportTable("Tồn kho", "BÁO CÁO TỒN KHO", $"Tại ngày {today:dd/MM/yyyy}", cols, rows, TotalRow: cost)));
+                return new($"ton-kho-{stamp}.xlsx", excel.Write(store, new ExportTable("Tồn kho", "BÁO CÁO TỒN KHO", $"Tại ngày {today:dd/MM/yyyy}", cols, rows, TotalRow: cost)));
             }
             case ExportKind.Receivables:
             case ExportKind.Payables:
@@ -121,7 +123,7 @@ internal sealed class ExportHandler(
                 var type = q.Kind == ExportKind.Receivables ? PartyType.Customer : PartyType.Supplier;
                 var rows = await dispatcher.QueryAsync(new DebtAgingQuery(type), ct);
                 var title = type == PartyType.Customer ? "CÔNG NỢ PHẢI THU KHÁCH HÀNG" : "CÔNG NỢ PHẢI TRẢ NHÀ CUNG CẤP";
-                return new($"{(type == PartyType.Customer ? "phai-thu" : "phai-tra")}-{stamp}.xlsx", excel.Write(new ExportTable("Công nợ", title, $"Tại ngày {today:dd/MM/yyyy}",
+                return new($"{(type == PartyType.Customer ? "phai-thu" : "phai-tra")}-{stamp}.xlsx", excel.Write(store, new ExportTable("Công nợ", title, $"Tại ngày {today:dd/MM/yyyy}",
                     [new("Mã"), new("Tên", Width: 32), new("Điện thoại"), new("Tổng nợ", Money, Sum: true), new("≤ 30 ngày", Money, Sum: true), new("31-60 ngày", Money, Sum: true),
                      new("61-90 ngày", Money, Sum: true), new("> 90 ngày", Money, Sum: true), new("Quá hạn", Money, Sum: true)],
                     rows.Select(r => new object?[] { r.Code, r.Name, r.Phone, r.Total, r.Current, r.Days31To60, r.Days61To90, r.Over90, r.Overdue }).ToList(), TotalRow: true)));
@@ -131,7 +133,7 @@ internal sealed class ExportHandler(
                 var from = q.From ?? today;
                 var to = q.To ?? today;
                 var list = await salesReader.SearchInvoicesAsync(from, to, null, null, 100_000, ct);
-                return new($"hoa-don-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", excel.Write(new ExportTable("Hóa đơn", "DANH SÁCH HÓA ĐƠN BÁN HÀNG", $"Từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}",
+                return new($"hoa-don-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", excel.Write(store, new ExportTable("Hóa đơn", "DANH SÁCH HÓA ĐƠN BÁN HÀNG", $"Từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}",
                     [new("Số HĐ"), new("Ngày", ExportFormat.DateTime), new("Khách hàng", Width: 30), new("Tổng tiền", Money, Sum: true), new("Đã trả", Money, Sum: true),
                      new("Ghi nợ", Money, Sum: true), new("Trạng thái"), new("Thu ngân")],
                     list.Select(i => new object?[] { i.Number, i.CompletedAt, i.CustomerName, i.Status == Domain.Sales.SalesInvoiceStatus.Cancelled ? 0L : i.Total,
@@ -155,7 +157,7 @@ internal sealed class ExportHandler(
                 var pRows = r.Products.Select(p => r.IncludesCost
                     ? new object?[] { p.Code, p.Name, p.BaseUnit, p.BaseQuantity, p.Revenue, p.Cost, p.GrossProfit }
                     : new object?[] { p.Code, p.Name, p.BaseUnit, p.BaseQuantity, p.Revenue }).ToList();
-                return new($"doanh-thu-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", excel.Write(
+                return new($"doanh-thu-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", excel.Write(store,
                     new ExportTable("Theo ngày", "DOANH THU THEO NGÀY", sub, dayCols, dayRows, TotalRow: true),
                     new ExportTable("Theo mặt hàng", "DOANH THU THEO MẶT HÀNG", sub, pCols, pRows, TotalRow: true)));
             }

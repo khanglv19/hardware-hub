@@ -70,7 +70,8 @@ public sealed class PurchaseReceipt : AggregateRoot
         FreightCost = Guard.NotNegative(freight, "Phí vận chuyển");
     }
 
-    public void Complete(string number, Money paidAmount, PaymentMethod? method)
+    /// <param name="drawerShiftId">Ca có két trả tiền; null = tiền không lấy từ két.</param>
+    public void Complete(string number, Money paidAmount, PaymentMethod? method, Guid? drawerShiftId = null)
     {
         EnsureDraft();
         if (_lines.Count == 0) throw new DomainException("Phiếu nhập chưa có hàng.");
@@ -84,7 +85,7 @@ public sealed class PurchaseReceipt : AggregateRoot
         Status = PurchaseReceiptStatus.Completed;
 
         Raise(new GoodsReceived(Id, Number, SupplierId, ReceivedAt, Total, PayableAmount, PaidAmount, PaymentMethod,
-            AllocateLandedCosts()));
+            drawerShiftId, AllocateLandedCosts()));
     }
 
     /// <summary>Phân bổ phí vận chuyển theo giá trị dòng, ra giá vốn trên mỗi đơn vị gốc.</summary>
@@ -174,4 +175,5 @@ public sealed record GoodsReceived(
     Money PayableAmount,
     Money PaidAmount,
     PaymentMethod? PaymentMethod,
+    Guid? DrawerShiftId,
     IReadOnlyList<ReceivedItem> Items) : IDomainEvent;

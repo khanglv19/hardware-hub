@@ -15,6 +15,6 @@ internal static class ReturnEndpoints
             .Require(Permission.ViewInvoices, Permission.ProcessReturns);
         api.MapPost("/returns", (CustomerReturnRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
                 app.SendAsync(new CreateSalesReturnCommand(r.InvoiceId, r.CustomerId, r.Lines ?? [], r.FreeLines, r.Fee, r.Method, r.Reason, r.Approval, key.Value), ct))
-            .Require(Permission.ProcessReturns);
+            .Require(Permission.ProcessReturns).AtShopOnly();
     }
 }

@@ -3,6 +3,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Cash;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Inventory;
@@ -153,7 +154,8 @@ internal sealed class CreateSalesReturnHandler(
 public sealed record SupplierReturnLine(Guid ProductId, Guid ProductUnitId, decimal Quantity, long UnitCost);
 
 public sealed record CreatePurchaseReturnCommand(Guid SupplierId, Guid? ReceiptId, IReadOnlyList<SupplierReturnLine> Lines,
-    RefundMethod Method, string Reason) : ICommand<SalesReturnResult>, IRequirePermission, IValidatable
+    RefundMethod Method, string Reason, MoneySource? ReceivedInto = null, Guid? ReceivedShiftId = null, string? IdempotencyKey = null)
+    : ICommand<SalesReturnResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ReceiveGoods;
 
@@ -162,6 +164,7 @@ public sealed record CreatePurchaseReturnCommand(Guid SupplierId, Guid? ReceiptI
         if (string.IsNullOrWhiteSpace(Reason)) yield return "Cần ghi lý do trả hàng nhà cung cấp.";
         if (Lines.All(l => l.Quantity <= 0)) yield return "Chưa chọn hàng trả.";
         if (Lines.Any(l => l.UnitCost < 0)) yield return "Giá trả không được âm.";
+        foreach (var error in DrawerCash.Validate(Method == RefundMethod.Cash, ReceivedInto, ReceivedShiftId)) yield return error;
     }
 }
 
@@ -187,9 +190,7 @@ internal sealed class CreatePurchaseReturnHandler(
             if (receipt.SupplierId != supplier.Id) throw new DomainException("Phiếu nhập không thuộc nhà cung cấp này.");
             receiptRef = new DocumentRef(receipt.Id, receipt.Number!);
         }
-        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
-        if (cmd.Method != RefundMethod.DebtCredit && shift is null)
-            throw new DomainException("Cần mở ca để ghi khoản nhà cung cấp hoàn tiền.");
+        var drawer = await shifts.FindShiftAsync(cmd.ReceivedInto, cmd.ReceivedShiftId, ct);
 
         var map = (await products.GetManyAsync(cmd.Lines.Select(l => l.ProductId).Distinct(), ct)).ToDictionary(p => p.Id);
         var lines = cmd.Lines.Where(l => l.Quantity > 0).Select(l =>
@@ -200,7 +201,7 @@ internal sealed class CreatePurchaseReturnHandler(
         }).ToList();
 
         var number = await numbers.NextAsync(DocumentType.PurchaseReturn, now, ct);
-        var ret = PurchaseReturn.Create(number, supplier.Id, receiptRef, lines, cmd.Method, user.UserId, shift?.Id, now, cmd.Reason);
+        var ret = PurchaseReturn.Create(number, supplier.Id, receiptRef, lines, cmd.Method, user.UserId, drawer, now, cmd.Reason);
 
         if (cmd.Method == RefundMethod.DebtCredit)
         {

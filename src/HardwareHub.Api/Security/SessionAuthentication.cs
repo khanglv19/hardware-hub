@@ -54,7 +54,8 @@ internal static class SessionCookie
     {
         HttpOnly = true,
         SameSite = SameSiteMode.Strict,
-        Secure = context.Request.IsHttps,
+        // Từ xa thì trình duyệt dùng https tới Cloudflare, chỉ chặng cuối trên máy này là http
+        Secure = context.Request.IsHttps || RemoteAccess.IsRemote(context),
         Path = ApiProtocol.BasePath,
         Expires = expiresAt,
     };

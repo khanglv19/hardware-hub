@@ -28,7 +28,7 @@ internal static class InvoiceEndpoints
         invoices.MapPost("/{id:guid}/pdf", async (Guid id, PaperSize? paper, IDispatcher app, IDocumentRenderer renderer, CancellationToken ct) =>
         {
             var (invoice, copy) = await app.SendAsync(new PrintInvoiceCommand(id), ct);
-            return Results.File(renderer.RenderPdf(new InvoicePrint(invoice, copy), paper ?? PaperSize.A5), "application/pdf");
+            return await renderer.PdfAsync(app, new InvoicePrint(invoice, copy), paper ?? PaperSize.A5, $"hoa-don-{invoice.Number}", ct);
         }).Require(Permission.ViewInvoices);
         invoices.MapPost("/{id:guid}/cancel", async (Guid id, CancelInvoiceRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
         {
@@ -38,6 +38,6 @@ internal static class InvoiceEndpoints
             return await app.QueryAsync(new GetInvoiceQuery(id), ct);
         }).Require(Permission.CancelCompletedInvoice);
         api.MapGet("/shifts/open", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new ListOpenShiftsQuery(), ct))
-            .Require(Permission.CancelCompletedInvoice);
+            .Require(Permission.CancelCompletedInvoice, Permission.ReceiveGoods);
     }
 }

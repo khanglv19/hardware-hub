@@ -17,12 +17,12 @@ namespace HardwareHub.Application.Sales;
 /// <param name="RefundFrom">Tiền hoàn lấy từ đâu. App tại quầy bỏ trống: lấy từ két của ca.</param>
 /// <param name="RefundShiftId">Ca có két trả tiền hoàn, bắt buộc khi web chọn lấy từ két.</param>
 public sealed record CancelInvoiceCommand(Guid InvoiceId, string Reason, ApprovalCredentials? Approval = null,
-    RefundSource? RefundFrom = null, Guid? RefundShiftId = null, string? IdempotencyKey = null)
+    MoneySource? RefundFrom = null, Guid? RefundShiftId = null, string? IdempotencyKey = null)
     : ICommand<Unit>, IValidatable, IIdempotentCommand
 {
     public IEnumerable<string> Validate()
     {
-        if (RefundFrom == RefundSource.Drawer && RefundShiftId is null) yield return "Chọn ca có két để trả tiền hoàn.";
+        if (RefundFrom == MoneySource.Drawer && RefundShiftId is null) yield return "Chọn ca có két để trả tiền hoàn.";
         if (string.IsNullOrWhiteSpace(Reason)) yield return "Cần ghi lý do hủy hóa đơn.";
     }
 }

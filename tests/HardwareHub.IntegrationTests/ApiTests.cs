@@ -59,7 +59,7 @@ public sealed partial class ApiTests : IAsyncLifetime
         _product = await SendAs(admin, new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_030)], []));
         await SendAs(admin, new OpenShiftCommand(0));
         var supplier = await SendAs(admin, new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null));
-        await SendAs(admin, new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 0, true, "thungan1"));
+        await SendAs(admin, new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         await _cashier.SignInAsync("lan", "thungan1");
         _unit = (await _cashier.SearchProductsAsync("LED9")).Single().Units.Single().Id;
         await SendAs(admin, new ReceiveGoodsCommand(supplier, [new ReceiveLine(_product, _unit, 100, 30_000)], PaidAmount: 0));

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Printing;
+using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Documents;
 using HardwareHub.Contracts;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,7 @@ public sealed class PrintingOptions
 /// In chứng từ: dựng ảnh từ cùng bố cục với PDF (QuestPDF) rồi gửi ra máy in qua driver Windows,
 /// nên in được tiếng Việt trên mọi máy in nhiệt có driver, không phụ thuộc bảng mã ESC/POS.
 /// </summary>
-public sealed class PrintService(HardwareHubClient api, IDocumentRenderer renderer, PrintingOptions options, ILogger<PrintService> logger)
+public sealed class PrintService(HardwareHubClient api, IDocumentRenderer renderer, StoreOptions store, PrintingOptions options, ILogger<PrintService> logger)
 {
     public static IReadOnlyList<string> InstalledPrinters() => PrinterSettings.InstalledPrinters.Cast<string>().ToList();
 
@@ -44,7 +45,7 @@ public sealed class PrintService(HardwareHubClient api, IDocumentRenderer render
     {
         var receipt = size == PaperSize.K80;
         var dpi = receipt ? options.ReceiptDpi : options.DocumentDpi;
-        var pages = renderer.RenderImages(document, size, dpi).Select(b => new Bitmap(new MemoryStream(b))).ToList();
+        var pages = renderer.RenderImages(store, document, size, dpi).Select(b => new Bitmap(new MemoryStream(b))).ToList();
         try
         {
             using var doc = new PrintDocument { DocumentName = jobName };
@@ -91,7 +92,7 @@ public sealed class PrintService(HardwareHubClient api, IDocumentRenderer render
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "HardwareHub");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, $"{fileName}.pdf");
-        File.WriteAllBytes(path, renderer.RenderPdf(document, size));
+        File.WriteAllBytes(path, renderer.RenderPdf(store, document, size));
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
         return path;
     }

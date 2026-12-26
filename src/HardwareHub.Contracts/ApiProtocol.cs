@@ -7,13 +7,16 @@ namespace HardwareHub.Contracts;
 public static class ApiProtocol
 {
     public const string BasePath = "/api/v1";
-    /// <summary>Khóa chống ghi trùng cho thanh toán, thu nợ, trả hàng, chi vặt, kết toán.</summary>
+    /// <summary>Khóa chống ghi trùng cho thanh toán, thu nợ, trả hàng, chi vặt, kết toán, nhập hàng, trả nợ nhà cung cấp, xóa nợ.</summary>
     public const string IdempotencyHeader = "Idempotency-Key";
 
     /// <summary>
     /// Web gửi kèm đầu mục này ở mọi yêu cầu ghi. Trang của nơi khác không gửi được (trình duyệt chặn), nên không mượn được cookie đăng nhập.
     /// </summary>
     public const string WebHeader = "X-HardwareHub-Web";
+
+    /// <summary>Cổng truy cập trên Cloudflare gắn đầu mục này vào mọi yêu cầu từ xa, và bỏ giá trị do người gọi tự đặt.</summary>
+    public const string RemoteHeader = "X-HardwareHub-Remote";
 
     /// <summary>Tên trường camelCase, enum viết bằng chữ để log và web dễ đọc.</summary>
     public static void Configure(JsonSerializerOptions options)

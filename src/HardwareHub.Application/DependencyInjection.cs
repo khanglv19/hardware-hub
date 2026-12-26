@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<Sales.CartSession>();
         services.AddScoped<Identity.CredentialVerifier>();
         services.AddScoped<Identity.SessionIssuer>();
+        services.AddScoped<Reports.ReportCopyBuilder>();
 
         // Thứ tự = thứ tự bọc: log ngoài cùng, rồi phân quyền, kiểm tra dữ liệu, cuối cùng là transaction.
         services.AddScoped<ICommandBehavior, LoggingBehavior>();

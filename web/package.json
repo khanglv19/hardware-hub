@@ -8,7 +8,8 @@
     "build": "next build",
     "postbuild": "node scripts/fix-windows-export.mts",
     "lint": "eslint",
-    "e2e": "playwright test"
+    "e2e": "playwright test --project admin",
+    "e2e:remote": "playwright test --project remote"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5",

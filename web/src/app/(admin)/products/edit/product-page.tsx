@@ -1,15 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ErrorNote, PageHeader } from "@/components/ui";
+import { BackLink, ErrorNote, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, quantity } from "@/lib/format";
 import { useCan } from "@/lib/session";
 import type { Catalog, ProductDetail } from "@/lib/types";
-import { confirmLeave } from "@/lib/unsaved";
 import { PriceEditor } from "./price-editor";
 import { ProductForm } from "./product-form";
 
@@ -25,10 +22,7 @@ export function ProductPage() {
 
   return (
     <>
-      <Link href="/products/" onClick={(e) => !confirmLeave() && e.preventDefault()} className="mb-3 inline-flex items-center gap-1 text-sm text-steel underline-offset-4 hover:underline">
-        <ArrowLeft aria-hidden className="size-4" />
-        Danh sách hàng
-      </Link>
+      <BackLink href="/products/">Danh sách hàng</BackLink>
       <PageHeader
         title={id ? (p?.name ?? "Đang tải…") : "Thêm mặt hàng"}
         description={p && `Mã ${p.code}, tồn ${quantity(p.onHand)} ${base}${seesCost ? `, giá vốn bình quân ${money(Math.round(p.averageCost))}/${base}` : ""}`}

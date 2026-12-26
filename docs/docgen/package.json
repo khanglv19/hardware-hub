@@ -1,0 +1,13 @@
+{
+  "name": "hardwarehub-docgen",
+  "private": true,
+  "type": "module",
+  "description": "Tạo file docs/HardwareHub-tai-lieu-du-an.docx. Cần Node 22.18 trở lên.",
+  "scripts": {
+    "build": "node build.ts",
+    "shots": "node shots.ts",
+    "check": "tsc --noEmit --strict --module nodenext --target esnext --types node --allowImportingTsExtensions --skipLibCheck build.ts shots.ts"
+  },
+  "dependencies": { "docx": "9.7.1" },
+  "devDependencies": { "@types/node": "^24", "playwright": "1.63.0", "typescript": "^5" }
+}

@@ -10,10 +10,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="5*" /><ColumnDefinition Width="6*" /></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Spacing="16">
-            <TextBlock Text="Công nợ" Style="{StaticResource TitleTextBlockStyle}" />
-            <ToggleSwitch OffContent="Khách nợ (phải thu)" OnContent="Nợ nhà cung cấp (phải trả)" IsOn="{x:Bind ViewModel.SupplierMode, Mode=TwoWay}" />
-        </StackPanel>
+        <TextBlock Text="Thu nợ" Style="{StaticResource TitleTextBlockStyle}" />
         <StackPanel Grid.Row="1" Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBox Width="300" PlaceholderText="Tìm tên, SĐT, mã" Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -70,43 +67,12 @@
                         <ToggleSwitch OffContent="Tiền mặt" OnContent="Chuyển khoản" IsOn="{x:Bind ViewModel.ByTransfer, Mode=TwoWay}" />
                         <TextBox PlaceholderText="Ghi chú" Text="{x:Bind ViewModel.Note, Mode=TwoWay}" />
                         <CheckBox Content="In phiếu (K80)" IsChecked="{x:Bind ViewModel.PrintSlip, Mode=TwoWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="{x:Bind ViewModel.PayButtonText, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PayCommand}" />
-                            <Button Content="Xóa nợ lẻ" Command="{x:Bind ViewModel.WriteOffCommand}" Visibility="{x:Bind ViewModel.IsCustomerMode, Mode=OneWay}" />
-                        </StackPanel>
+                        <Button Content="Thu nợ" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PayCommand}" />
                     </StackPanel>
                 </Border>
 
                 <InfoBar Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
                 <InfoBar Severity="Success" IsClosable="False" IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
-
-                <TextBlock Text="Sao kê / đối chiếu công nợ" FontWeight="SemiBold" Margin="0,8,0,0" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <CalendarDatePicker Date="{x:Bind ViewModel.StatementFrom, Mode=TwoWay}" DateFormat="{}{day.integer}/{month.integer}/{year.full}" />
-                    <CalendarDatePicker Date="{x:Bind ViewModel.StatementTo, Mode=TwoWay}" DateFormat="{}{day.integer}/{month.integer}/{year.full}" />
-                    <Button Content="Xem" Command="{x:Bind ViewModel.RefreshStatementCommand}" />
-                    <Button Content="In A4" Command="{x:Bind ViewModel.PrintStatementCommand}" />
-                    <Button Content="PDF (gửi Zalo)" Command="{x:Bind ViewModel.StatementPdfCommand}" />
-                </StackPanel>
-                <TextBlock Text="{x:Bind ViewModel.StatementSummary, Mode=OneWay}" TextWrapping="Wrap" />
-                <ItemsControl ItemsSource="{x:Bind ViewModel.StatementLines}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="debts:StatementLineDto">
-                            <Grid ColumnSpacing="10" Padding="0,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="80" /><ColumnDefinition Width="115" /><ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="95" /><ColumnDefinition Width="95" /><ColumnDefinition Width="100" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind h:Format.Date(At)}" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind DocumentNumber}" />
-                                <TextBlock Grid.Column="2" Text="{x:Bind Description}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="3" Text="{x:Bind h:Format.MoneyOrBlank(Increase)}" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="4" Text="{x:Bind h:Format.MoneyOrBlank(Decrease)}" HorizontalAlignment="Right" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                                <TextBlock Grid.Column="5" Text="{x:Bind h:Format.Money(Balance)}" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
     </Grid>

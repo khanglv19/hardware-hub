@@ -100,9 +100,12 @@ internal sealed class DebtReadService(HardwareHubDbContext db) : IDebtReadServic
         _ => "",
     };
 
-    private static string Describe(PartyType type, DebtPayment p) => p.Kind == DebtPaymentKind.WriteOff
-        ? $"Xóa nợ: {p.Note}"
-        : (type == PartyType.Customer ? "Trả nợ" : "Trả tiền NCC") + $" ({(p.Method ?? PaymentMethod.Cash).DisplayName().ToLowerInvariant()})";
+    private static string Describe(PartyType type, DebtPayment p) => p.Kind switch
+    {
+        DebtPaymentKind.WriteOff => $"Xóa nợ: {p.Note}",
+        DebtPaymentKind.ReturnCredit => "Trả hàng, trừ vào nợ",
+        _ => (type == PartyType.Customer ? "Trả nợ" : "Trả tiền NCC") + $" ({(p.Method ?? PaymentMethod.Cash).DisplayName().ToLowerInvariant()})",
+    };
 
     public async Task<DebtPaymentDto?> GetPaymentAsync(Guid id, CancellationToken ct)
     {

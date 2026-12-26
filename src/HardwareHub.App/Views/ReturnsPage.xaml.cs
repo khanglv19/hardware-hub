@@ -19,11 +19,7 @@ public sealed partial class ReturnsPage : Page
         NavigationCacheMode = NavigationCacheMode.Required;
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
-    {
-        await ViewModel.LoadCommand.ExecuteAsync(null);
-        if (e.Parameter is Guid invoiceId) await ViewModel.OpenInvoiceAsync(invoiceId);
-    }
+    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadCommand.ExecuteAsync(null);
 
     private void OnInvoiceKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -35,11 +31,8 @@ public sealed partial class ReturnsPage : Page
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) await ViewModel.SuggestProductsAsync(sender.Text);
     }
 
-    private async void OnCustomerProductSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
-        await ViewModel.AddProductAsync(args.ChosenSuggestion as ProductSearchItem, forSupplier: false);
-
-    private async void OnSupplierProductSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
-        await ViewModel.AddProductAsync(args.ChosenSuggestion as ProductSearchItem, forSupplier: true);
+    private async void OnProductSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
+        await ViewModel.AddProductAsync(args.ChosenSuggestion as ProductSearchItem);
 
     private void OnRemoveFreeLine(object sender, RoutedEventArgs e)
     {

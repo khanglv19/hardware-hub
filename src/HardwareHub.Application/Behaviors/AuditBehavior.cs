@@ -2,20 +2,22 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Identity;
 
 namespace HardwareHub.Application.Behaviors;
 
 /// <summary>Sổ nhật ký thao tác (ai, lúc nào, làm gì) lưu trong CSDL, cùng transaction với thao tác.</summary>
 public interface IAuditTrail
 {
-    void Record(string action, string? details);
+    /// <param name="actor">Người vừa đăng nhập, khi thao tác bắt đầu lúc chưa có phiên.</param>
+    void Record(string action, string? details, SignedInUser? actor = null);
 }
 
 public sealed record AuditEntryDto(DateTime At, string UserName, string Action, string? Details);
 
 public interface IAuditReadService
 {
-    Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? text, int take, CancellationToken ct);
+    Task<IReadOnlyList<AuditEntryDto>> SearchAsync(DateTime from, DateTime to, string? action, string? text, int take, CancellationToken ct);
 }
 
 /// <summary>Command đã có nhật ký riêng chi tiết hơn, không ghi thêm vào nhật ký thao tác chung.</summary>
@@ -33,7 +35,7 @@ internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
     {
         var result = await next();
         if (command is ISkipAudit) return result;
-        audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command));
+        audit.Record(command.GetType().Name.Replace("Command", ""), Describe(command), (result as SignInResult)?.User);
         return result;
     }
 
@@ -70,13 +72,15 @@ internal sealed class AuditBehavior(IAuditTrail audit) : ICommandBehavior
     }
 }
 
-public sealed record SearchAuditQuery(DateOnly From, DateOnly To, string? Text = null) : IQuery<IReadOnlyList<AuditEntryDto>>;
+public sealed record SearchAuditQuery(DateOnly From, DateOnly To, string? Text = null, string? Action = null) : IQuery<IReadOnlyList<AuditEntryDto>>;
 
 internal sealed class SearchAuditHandler(IAuditReadService reader, ICurrentUser user) : IQueryHandler<SearchAuditQuery, IReadOnlyList<AuditEntryDto>>
 {
+    private const int MaxRows = 1000;
+
     public Task<IReadOnlyList<AuditEntryDto>> HandleAsync(SearchAuditQuery q, CancellationToken ct)
     {
         if (!user.Can(Domain.Identity.Permission.ViewAuditLog)) throw new Abstractions.ForbiddenException("Chưa được admin cấp quyền xem nhật ký thao tác.");
-        return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Text, 1000, ct);
+        return reader.SearchAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), q.Action, q.Text, MaxRows, ct);
     }
 }

@@ -53,6 +53,30 @@ public class LayerDependencyTests
     }
 
     [Fact]
+    public void Printing_knows_only_the_application()
+    {
+        // App ở quầy dùng gói này để in, nên nó cũng không được kéo theo EF Core
+        var result = Types.InAssembly(typeof(HardwareHub.Printing.DocumentRenderer).Assembly).ShouldNot()
+            .HaveDependencyOnAny(Infrastructure, Presentation, "HardwareHub.Api", "Microsoft.EntityFrameworkCore")
+            .GetResult();
+        result.IsSuccessful.ShouldBeTrue(Describe(result));
+    }
+
+    [Fact]
+    public void Counter_app_reaches_the_shop_data_only_through_the_api()
+    {
+        // App chỉ build được trên Windows nên kiểm qua tệp project: chỉ biết hợp đồng API và phần in
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "HardwareHub.slnx"))) folder = folder.Parent;
+        var app = Path.Combine(folder.ShouldNotBeNull().FullName, "src", "HardwareHub.App");
+        var project = System.Xml.Linq.XDocument.Load(Path.Combine(app, "HardwareHub.App.csproj"));
+        project.Descendants("ProjectReference").Select(r => r.Attribute("Include")!.Value.Split('\\')[^1]).Order()
+            .ShouldBe(["HardwareHub.Contracts.csproj", "HardwareHub.Printing.csproj"]);
+        project.Descendants("PackageReference").Select(r => r.Attribute("Include")!.Value).ShouldNotContain(p => p.Contains("EntityFrameworkCore") || p.Contains("SqlClient"));
+        File.ReadAllText(Path.Combine(app, "appsettings.json")).ShouldNotContain("ConnectionStrings");
+    }
+
+    [Fact]
     public void Api_endpoints_only_talk_to_the_application()
     {
         var result = Types.InAssembly(typeof(Program).Assembly).That().ResideInNamespace("HardwareHub.Api.Endpoints").ShouldNot()

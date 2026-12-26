@@ -1,8 +1,11 @@
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Cash;
 using HardwareHub.Application.Catalog;
+using HardwareHub.Application.Inventory;
+using HardwareHub.Application.Purchasing;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Common;
+using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Pricing;
 using HardwareHub.Domain.Sales;
 
@@ -35,7 +38,7 @@ public sealed record QuickAddCustomerRequest(string Name, string Phone);
 
 /// <param name="RefundFrom">Bắt buộc khi hóa đơn đã thu tiền.</param>
 /// <param name="RefundShiftId">Ca có két trả tiền, khi lấy từ két.</param>
-public sealed record CancelInvoiceRequest(string Reason, RefundSource? RefundFrom = null, Guid? RefundShiftId = null);
+public sealed record CancelInvoiceRequest(string Reason, MoneySource? RefundFrom = null, Guid? RefundShiftId = null);
 
 public sealed record NameRequest(string Name);
 
@@ -54,6 +57,29 @@ public sealed record SupplierRequest(string? Code, string Name, string? Phone, s
 
 public sealed record PromotionRequest(string Name, DateOnly StartDate, DateOnly EndDate, PromotionKind Kind, decimal Value,
     bool IsActive, IReadOnlyList<Guid> ProductIds);
+
+/// <param name="PaidFrom">Bắt buộc khi trả tiền mặt; lấy từ két thì kèm <paramref name="ShiftId"/> là ca có két đó.</param>
+public sealed record ReceiveGoodsRequest(Guid SupplierId, IReadOnlyList<ReceiveLine> Lines, long FreightCost, string? SupplierReference,
+    long PaidAmount, PaymentMethod? Method = null, MoneySource? PaidFrom = null, Guid? ShiftId = null);
+
+/// <param name="ReceivedInto">Bắt buộc khi nhà cung cấp hoàn tiền mặt; bỏ vào két thì kèm <paramref name="ShiftId"/>.</param>
+public sealed record SupplierReturnRequest(Guid SupplierId, IReadOnlyList<SupplierReturnLine> Lines, RefundMethod Method, string Reason,
+    MoneySource? ReceivedInto = null, Guid? ShiftId = null);
+
+public sealed record PaySupplierRequest(long Amount, PaymentMethod Method, string? Note = null, MoneySource? PaidFrom = null, Guid? ShiftId = null);
+
+public sealed record WriteOffRequest(long Amount, string Reason);
+
+public sealed record StartStockCountRequest(string? Scope = null, Guid? CategoryId = null, string? Search = null, bool OnlyInStock = false);
+
+public sealed record StockCountEntriesRequest(IReadOnlyList<CountEntry> Entries);
+
+public sealed record ApproveStockCountRequest(string? Note = null);
+
+/// <param name="Password">Bắt buộc khi tạo mới; khi sửa, bỏ trống = giữ mật khẩu cũ.</param>
+public sealed record UserRequest(string Username, string DisplayName, Role Roles, bool IsActive, string? Password, IReadOnlyList<Permission>? Permissions = null);
+
+// ---------- Quầy ----------
 
 public sealed record CustomerReturnRequest(Guid? InvoiceId, Guid? CustomerId, IReadOnlyList<ReturnLineRequest>? Lines, IReadOnlyList<FreeReturnLine>? FreeLines,
     long Fee, RefundMethod Method, string? Reason, ApprovalCredentials? Approval = null);

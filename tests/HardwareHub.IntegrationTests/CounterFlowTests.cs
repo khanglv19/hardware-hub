@@ -36,7 +36,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         await Send(new OpenShiftCommand(0));
         await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null)),
             [new ReceiveLine(_product, _unit, 100, 30_000)], PaidAmount: 0));
-        await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 0, true, "thungan1"));
+        await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         Current.SignIn(await SignIn("lan", "thungan1"));
         await Send(new EnsureShiftOpenCommand());
     }
@@ -172,7 +172,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         (await Log())[^1].Kind.ShouldBe(CounterActionKind.Reprint);
         await using (var scope = Services.CreateAsyncScope())
             scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
-                .RenderPdf(new InvoicePrint(second.Invoice, second.Copy), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
+                .RenderPdf(Store, new InvoicePrint(second.Invoice, second.Copy), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
 
         var line = (await Query(new GetReturnableInvoiceQuery(sale.InvoiceId))).Lines.Single();
         await Send(new CreateSalesReturnCommand(sale.InvoiceId, null, [new ReturnLineRequest(line.InvoiceLineId, 1)], null, 0, RefundMethod.Cash, null));
@@ -211,7 +211,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         // Quản trị đặt lại mật khẩu thì mở khóa
         Current.SignIn(_owner);
         var lan = (await Query(new ListUsersQuery())).Single(u => u.Username == "lan");
-        await Send(new SaveUserCommand(lan.Id, "lan", lan.DisplayName, lan.Roles, 0, true, "dat-lai-1"));
+        await Send(new SaveUserCommand(lan.Id, "lan", lan.DisplayName, lan.Roles, true, "dat-lai-1"));
         (await SignIn("lan", "dat-lai-1")).Id.ShouldBe(lan.Id);
     }
 }

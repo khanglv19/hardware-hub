@@ -16,7 +16,7 @@ public enum Permission
 {
     SellAtCounter = 0,
     SellOnCredit = 1,
-    ApproveOverLimitDiscount = 2,
+    ApproveOverLimitDiscount = 2, // Không còn dùng: quầy bán đúng giá hệ thống
     ApproveOverCreditLimit = 3,
     CancelCompletedInvoice = 4,
     ManageProducts = 5,

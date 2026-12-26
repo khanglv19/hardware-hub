@@ -13,7 +13,18 @@ export type Permission =
   | "ProcessReturns"
   | "ManageCustomers"
   | "ManageSuppliers"
-  | "ViewAuditLog";
+  | "ViewAuditLog"
+  | "SellOnCredit"
+  | "CollectDebt"
+  | "WriteOffDebt"
+  | "ManageShift"
+  | "ConfirmShift"
+  | "AdjustStock"
+  | "ApproveStockCount"
+  | "ImportData"
+  | "ManageUsers"
+  | "ManageSettings"
+  | "ManageBackup";
 
 export interface User {
   id: string;
@@ -103,7 +114,7 @@ export interface DebtAging {
 }
 
 export type InvoiceStatus = "Draft" | "OnHold" | "Completed" | "Cancelled";
-export type RefundSource = "Drawer" | "Other";
+export type MoneySource = "Drawer" | "Other";
 
 export interface InvoiceListItem {
   id: string;
@@ -139,7 +150,7 @@ export interface InvoiceDetail {
   cancelReason: string | null;
   cancelledAt: string | null;
   cancelledBy: string | null;
-  refundedFrom: RefundSource | null;
+  refundedFrom: MoneySource | null;
   printCount: number;
 }
 
@@ -321,4 +332,182 @@ export interface CounterAction {
   quantityBefore: number | null;
   quantityAfter: number | null;
   details: string | null;
+}
+
+export interface PurchaseListItem {
+  id: string;
+  number: string | null;
+  receivedAt: string;
+  supplierName: string;
+  supplierReference: string | null;
+  total: number;
+  paid: number;
+  payable: number;
+}
+
+export interface PurchaseDetail {
+  id: string;
+  number: string | null;
+  receivedAt: string;
+  supplierName: string;
+  supplierPhone: string | null;
+  supplierReference: string | null;
+  createdByName: string;
+  lines: { productName: string; unitName: string; quantity: number; unitCost: number; actualBaseQuantity: number | null; baseQuantity: number; amount: number }[];
+  goodsTotal: number;
+  freightCost: number;
+  total: number;
+  paid: number;
+  paymentMethod: string | null;
+  payable: number;
+}
+
+export type StockCountStatus = "Counting" | "Approved" | "Cancelled";
+
+export interface StockCountListItem {
+  id: string;
+  number: string;
+  scope: string;
+  startedAt: string;
+  status: StockCountStatus;
+  lines: number;
+  counted: number;
+  variances: number;
+  approvedAt: string | null;
+}
+
+export interface StockCountLine {
+  id: string;
+  code: string;
+  name: string;
+  baseUnit: string;
+  /** Tồn trên sổ lúc bắt đầu kiểm. */
+  snapshot: number;
+  counted: number | null;
+  variance: number | null;
+  varianceValue: number;
+  note: string | null;
+}
+
+export interface StockCount {
+  id: string;
+  number: string;
+  scope: string;
+  startedAt: string;
+  status: StockCountStatus;
+  createdByName: string;
+  approvedAt: string | null;
+  approvedByName: string | null;
+  note: string | null;
+  lines: StockCountLine[];
+  includesCost: boolean;
+  counted: number;
+  surplus: number;
+  shortage: number;
+}
+
+export interface Debtor {
+  partyId: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  outstanding: number;
+  overdue: number;
+  oldestOpenAt: string | null;
+  creditLimit: number;
+}
+
+export interface OpenDebtItem {
+  id: string;
+  documentNumber: string;
+  incurredAt: string;
+  dueDate: string | null;
+  original: number;
+  outstanding: number;
+  isOverdue: boolean;
+  projectName: string | null;
+}
+
+export interface DebtStatement {
+  openingBalance: number;
+  closingBalance: number;
+  lines: { at: string; documentNumber: string; description: string; increase: number; decrease: number; balance: number }[];
+}
+
+export type ImportKind = "Products" | "Customers" | "Suppliers" | "OpeningStock";
+export type ExportKind = "PriceList" | "Stock" | "Receivables" | "Payables" | "Invoices" | "SalesReport";
+
+export interface ImportPreview {
+  rows: { rowNumber: number; status: "Ok" | "Error" | "Duplicate"; summary: string; message: string | null }[];
+  valid: number;
+  unknownHeaders: string[];
+}
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  /** Các vai trò cách nhau bằng dấu phẩy, ví dụ "Manager, Cashier". */
+  roles: string;
+  isActive: boolean;
+  isAdmin: boolean;
+  permissions: Permission[];
+}
+
+export interface AuditEntry {
+  at: string;
+  userName: string;
+  action: string;
+  details: string | null;
+}
+
+export interface Backup {
+  path: string;
+  createdAt: string;
+  sizeBytes: number;
+}
+
+/** Tình trạng gửi bản sao báo cáo lên cloud, xem từ máy cửa hàng. */
+export interface ReportCopyStatus {
+  enabled: boolean;
+  lastSentAt: string | null;
+  error: string | null;
+}
+
+/** Bản sao báo cáo đọc từ cloud khi máy cửa hàng tắt. */
+export interface CopyManifest {
+  asOf: string;
+  storeName: string;
+  sections: string[];
+}
+
+export interface CopyOverview {
+  date: string;
+  figures: Dashboard;
+}
+
+export interface CopySalesMonth {
+  days: SalesDay[];
+  topProducts: ProductSales[];
+}
+
+export interface Settings {
+  store: {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    bankInfo: string | null;
+    invoiceFooter: string;
+    allowNegativeStock: boolean;
+    roundingUnit: number;
+    priceRoundingThreshold: number;
+    priceUnitAbove: number;
+    priceUnitBelow: number;
+    defaultCustomerDebtDays: number;
+    cashFloat: number;
+    flagVarianceAmount: number;
+    flagRemovalCount: number;
+    flagQuickReturnMinutes: number;
+  };
+  backup: { folder: string; keepDays: number; intervalHours: number };
 }

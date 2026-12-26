@@ -8,7 +8,7 @@ public sealed class User : AggregateRoot
     public string DisplayName { get; private set; } = null!;
     public string PasswordHash { get; private set; } = null!;
     public Role Roles { get; private set; }
-    /// <summary>Thu ngân được giảm tối đa bao nhiêu % trên đơn; vượt cần chủ duyệt.</summary>
+    /// <summary>Không còn dùng: thu ngân bán đúng giá hệ thống. Giữ cột để không mất dữ liệu cũ.</summary>
     public decimal MaxDiscountPercent { get; private set; }
     public bool IsActive { get; private set; } = true;
     /// <summary>Quyền admin cấp riêng cho người này (mặt nạ bit theo <see cref="Permission"/>); null = theo vai trò mẫu.</summary>
@@ -53,9 +53,6 @@ public sealed class User : AggregateRoot
         GrantedPermissions = RolePermissions.ToMask(list);
     }
 
-    public bool CanGiveDiscount(decimal percent) =>
-        Can(Permission.ApproveOverLimitDiscount) || percent <= MaxDiscountPercent;
-
     public void ChangeRoles(Role roles)
     {
         if (roles == Role.None) throw new DomainException("Người dùng phải có ít nhất một vai trò.");
@@ -85,7 +82,6 @@ public sealed class User : AggregateRoot
         ClearFailedSignIns();
     }
 
-    public void SetMaxDiscount(decimal percent) => MaxDiscountPercent = percent is >= 0 and <= 100 ? percent : throw new DomainException("Ngưỡng giảm giá phải từ 0 đến 100%.");
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;
     public void Rename(string displayName) => DisplayName = Guard.NotBlank(displayName, "Tên hiển thị").Trim();

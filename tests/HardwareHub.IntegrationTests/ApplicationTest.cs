@@ -4,11 +4,13 @@ using Microsoft.Extensions.Logging;
 using HardwareHub.Application;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Services;
+using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Infrastructure;
 using HardwareHub.Infrastructure.Persistence;
+using HardwareHub.Printing;
 
 namespace HardwareHub.IntegrationTests;
 
@@ -17,16 +19,18 @@ public abstract class ApplicationTest : IAsyncLifetime
 {
     protected ServiceProvider Services { get; }
     protected TestUser Current { get; } = new();
+    protected static StoreOptions Store { get; } = new() { AllowNegativeStock = false };
 
     protected ApplicationTest(string database)
     {
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
-        services.AddSingleton(new StoreOptions { AllowNegativeStock = false });
+        services.AddSingleton(Store);
         services.AddSingleton<ICurrentUser>(Current);
         services.AddSingleton(new BackupOptions { Folder = TestDatabase.BackupFolder, KeepDays = 1 });
         services.AddApplication();
         services.AddInfrastructure(TestDatabase.ConnectionString(database));
+        services.AddSingleton<IDocumentRenderer, DocumentRenderer>();
         Services = services.BuildServiceProvider();
     }
 

@@ -10,7 +10,6 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
             <h:NotNullConverter x:Key="NotNull" />
-            <h:InverseBoolConverter x:Key="InverseBool" />
             <h:InverseBoolVisibilityConverter x:Key="InverseBoolVisibility" />
         </ResourceDictionary>
     </Application.Resources>

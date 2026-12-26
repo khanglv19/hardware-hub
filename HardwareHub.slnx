@@ -21,6 +21,9 @@
     <Project Path="src/HardwareHub.Infrastructure/HardwareHub.Infrastructure.csproj">
       <Platform Project="AnyCPU" />
     </Project>
+    <Project Path="src/HardwareHub.Printing/HardwareHub.Printing.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HardwareHub.Domain.Tests/HardwareHub.Domain.Tests.csproj">

@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { SESSION_KEY, useCan, useSession } from "@/lib/session";
 import { confirmLeave } from "@/lib/unsaved";
+import { CopyHint } from "./copy-hint";
 import { NAV, NAV_ITEMS } from "./nav";
 import { Button, ErrorNote } from "./ui";
 
@@ -40,6 +41,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
 
+  // Màn hình thấp thì menu phải cuộn: mục đang mở luôn nằm trong tầm nhìn
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (signedIn) document.querySelector("#menu [aria-current=page]")?.scrollIntoView({ block: "nearest" });
+  }, [path, signedIn]);
+
   const signOut = useMutation({
     mutationFn: () => api.delete("session"),
     onSettled: () => {
@@ -52,7 +59,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return (
       <main className="mx-auto max-w-md space-y-4 px-6 py-24">
         <ErrorNote error={session.error} />
-        <Button onClick={() => session.refetch()}>Thử lại</Button>
+        <CopyHint error={session.error} />
+        <Button kind="secondary" onClick={() => session.refetch()}>Thử lại</Button>
       </main>
     );
   }

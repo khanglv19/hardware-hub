@@ -1,3 +1,4 @@
+using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Sales;
 
 namespace HardwareHub.Application.Documents;
@@ -16,8 +17,8 @@ public enum PaperSize
 /// </summary>
 public interface IDocumentRenderer
 {
-    byte[] RenderPdf(PrintableDocument document, PaperSize size);
-    IReadOnlyList<byte[]> RenderImages(PrintableDocument document, PaperSize size, int dpi);
+    byte[] RenderPdf(StoreOptions store, PrintableDocument document, PaperSize size);
+    IReadOnlyList<byte[]> RenderImages(StoreOptions store, PrintableDocument document, PaperSize size, int dpi);
 }
 
 /// <summary>Các loại chứng từ in được.</summary>

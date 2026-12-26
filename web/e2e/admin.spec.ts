@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 const OWNER = { username: "chu", password: "matkhau123" };
@@ -59,7 +60,7 @@ test("thêm hàng, đặt giá, đổi giá hàng loạt", async ({ page }) => {
   await open(page, "Hàng và giá bán");
   await page.getByRole("link", { name: "Thêm mặt hàng" }).click();
   await page.getByLabel("Tên hàng").fill("Ống PVC 21 Bình Minh");
-  await page.getByLabel("Mã hàng").fill("ONG21");
+  await page.getByLabel("Mã hàng").fill("ong21");
   await page.getByLabel("Đơn vị gốc").fill("cây");
   await page.getByRole("button", { name: "Thêm đơn vị quy đổi" }).click();
   await page.getByLabel("Tên đơn vị").fill("bó");
@@ -100,7 +101,7 @@ test("hủy hóa đơn phải chọn nguồn tiền hoàn, báo cáo và nhật 
   await sheet.getByLabel("Lý do hủy").fill("Bán nhầm hàng");
   await sheet.getByRole("button", { name: "Hủy hóa đơn" }).click();
   await expect(sheet.getByText("Dì Hoa đã hủy lúc")).toBeHidden(); // chưa chọn nguồn tiền thì form không gửi
-  await sheet.getByLabel(/Két ca của Dì Hoa/).check();
+  await sheet.getByLabel(/két ca của Dì Hoa/).check();
   await sheet.getByRole("button", { name: "Hủy hóa đơn" }).click();
   await expect(sheet.getByText("Dì Hoa đã hủy lúc")).toBeVisible();
   await expect(sheet.getByText("lấy từ két của ca")).toBeVisible();
@@ -148,6 +149,141 @@ test("khách quầy thêm nhanh được đặt hạn mức nợ, sửa dở th�
   await page.getByRole("dialog").getByLabel("Tên nhà cung cấp").fill("Nhựa Bình Minh");
   await page.getByRole("dialog").getByRole("button", { name: "Lưu nhà cung cấp" }).click();
   await expect(page.getByRole("row", { name: /Nhựa Bình Minh/ })).toBeVisible();
+});
+
+test("nhập hàng, trả hàng và trả nợ nhà cung cấp, chọn tiền có qua két hay không", async ({ page }) => {
+  await open(page, "Nhập hàng");
+  await page.getByRole("link", { name: "Lập phiếu nhập" }).click();
+  await expect(page.getByRole("heading", { name: "Lập phiếu nhập" })).toBeVisible();
+  await page.getByLabel("Nhà cung cấp", { exact: true }).selectOption({ label: "Nhựa Bình Minh" });
+  // Quét mã hoặc gõ đúng mã rồi Enter là thêm dòng, không gửi phiếu
+  await page.getByLabel("Tìm hàng để thêm").fill("ong21");
+  await page.getByLabel("Tìm hàng để thêm").press("Enter");
+  const line = page.getByRole("group", { name: "Ống PVC 21 Bình Minh" });
+  await line.getByLabel("Đơn vị").selectOption({ label: "bó" });
+  await line.getByLabel("Số lượng").fill("2");
+  await line.getByLabel("Giá nhập").fill("300000");
+  await line.getByLabel("Giá nhập").press("Enter");
+  await expect(line).toContainText("Để trống thì lấy 20 cây theo quy đổi");
+  await page.getByLabel("Trả ngay").fill("100000");
+  await page.getByLabel(/két ca của Dì Hoa/).check();
+  await page.getByRole("button", { name: "Lưu và nhập kho" }).click();
+  await expect(page.getByText(/Đã nhập kho phiếu PN-/)).toBeVisible();
+  await expect(page.getByRole("row", { name: /Nhựa Bình Minh/ })).toContainText("600.000đ");
+  await page.getByRole("button", { name: /^PN-/ }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("dialog").getByRole("button", { name: "Tải PDF để in" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^phieu-nhap-PN-.*\.pdf$/);
+  await page.getByRole("dialog").getByRole("button", { name: "Đóng" }).click();
+
+  await open(page, "Trả nhà cung cấp");
+  await page.getByRole("link", { name: "Lập phiếu trả" }).click();
+  await page.getByLabel("Nhà cung cấp", { exact: true }).selectOption({ label: "Nhựa Bình Minh" });
+  await page.getByLabel("Lý do trả").fill("Ống nứt");
+  await page.getByLabel("Tìm hàng để thêm").fill("ong 21");
+  await page.getByRole("button", { name: /Ống PVC 21/ }).first().click();
+  await page.getByRole("group", { name: "Ống PVC 21 Bình Minh" }).getByLabel("Giá trả").fill("30000");
+  await page.getByRole("button", { name: "Lưu phiếu trả" }).click();
+  await expect(page.getByRole("row", { name: /Nhựa Bình Minh/ })).toContainText("30.000đ");
+
+  await open(page, "Nợ nhà cung cấp");
+  await page.getByRole("button", { name: "Nhựa Bình Minh" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Còn phải trả 470.000đ")).toBeVisible();
+  await sheet.getByRole("button", { name: "Trả nợ" }).click();
+  await sheet.getByRole("button", { name: "Trả hết 470.000đ" }).click();
+  await sheet.getByLabel("Chuyển khoản").check();
+  await sheet.getByRole("button", { name: "Lưu phiếu chi" }).click();
+  await expect(sheet.getByText(/Đã trả 470.000đ, phiếu chi/)).toBeVisible();
+  await expect(sheet.getByText("Không còn khoản nào.")).toBeVisible();
+  await expect(sheet.getByRole("row", { name: "Nợ cuối kỳ 0đ" })).toBeVisible();
+});
+
+test("kiểm kho giấu số trên sổ, duyệt xong tồn kho đổi theo", async ({ page }) => {
+  await open(page, "Kiểm kho");
+  await page.getByRole("button", { name: "Bắt đầu kiểm" }).click();
+  await page.getByRole("dialog").getByLabel("Chỉ hàng có chữ").fill("ong 21");
+  await page.getByRole("dialog").getByRole("button", { name: "Lập phiếu kiểm" }).click();
+  const lines = page.getByRole("region", { name: "Các mặt hàng cần đếm" });
+  await expect(lines.getByRole("columnheader", { name: "Trên sổ" })).toBeHidden();
+  await page.getByLabel(/^Số đếm được của/).fill("abc");
+  await expect(page.getByText("Số đếm phải là số không âm")).toBeVisible();
+  await page.getByLabel(/^Số đếm được của/).fill("17,5");
+  await page.getByRole("button", { name: "Lưu 1 dòng vừa nhập" }).click();
+  await expect(page.getByText("Đã lưu số đếm.")).toBeVisible();
+  await page.getByLabel("Hiện số trên sổ").check();
+  await expect(lines.getByRole("row", { name: /Ống PVC 21/ })).toContainText("-1,5");
+  await page.getByRole("button", { name: "Duyệt và điều chỉnh kho" }).click();
+  await expect(page.getByText("Đã duyệt. Tồn kho đã điều chỉnh theo số đếm.")).toBeVisible();
+  await open(page, "Tồn kho");
+  await expect(page.getByRole("row", { name: /Ống PVC 21/ })).toContainText("17,5");
+});
+
+test("xem nợ khách và xóa phần nợ lẻ", async ({ page }) => {
+  const customer = (await (await counter.get("/api/v1/customers?search=tu")).json())[0];
+  await counter.put("/api/v1/cart/customer", { data: { customerId: customer.id } });
+  const { total } = await (await counter.post("/api/v1/cart/items", { data: { productId: product.id, productUnitId: product.units[0].id, quantity: 1 } })).json();
+  const sold = await counter.post("/api/v1/cart/checkout", { headers: { "Idempotency-Key": crypto.randomUUID() }, data: { expectedTotal: total, payments: [] } });
+  expect(sold.ok(), await sold.text()).toBe(true);
+
+  await open(page, "Khách nợ");
+  await page.getByRole("button", { name: "Anh Tư" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Đang nợ 36.000đ")).toBeVisible();
+  await sheet.getByRole("button", { name: "Xóa nợ" }).click();
+  await sheet.getByLabel(/^Số tiền xóa/).fill("6000");
+  await sheet.getByLabel("Lý do").fill("Bớt tiền lẻ");
+  await sheet.getByRole("button", { name: "Xóa nợ" }).click();
+  await expect(sheet.getByText("Đang nợ 30.000đ")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Tải bảng đối chiếu" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^doi-chieu-.*\.pdf$/);
+});
+
+test("nhập Excel phải xem trước, nhập lại không thêm trùng", async ({ page }) => {
+  await open(page, "Nhập, xuất Excel");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải file mẫu" }).click();
+  const template = await (await download).path();
+  const choose = () => page.getByLabel("File Excel (.xlsx)").setInputFiles({ name: "hang.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: readFileSync(template) });
+  await choose();
+  await page.getByRole("button", { name: /^Nhập \d+ dòng$/ }).click();
+  await expect(page.getByText(/^Đã nhập \d+ dòng\.$/)).toBeVisible();
+  await choose();
+  await expect(page.getByRole("button", { name: "Nhập 0 dòng" })).toBeDisabled();
+  await page.getByLabel("File Excel (.xlsx)").setInputFiles({ name: "hong.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("không phải excel") });
+  await expect(page.getByRole("alert").filter({ hasText: "Excel" })).toBeVisible();
+  const report = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Doanh thu và lãi" }).click();
+  expect((await report).suggestedFilename()).toMatch(/\.xlsx$/);
+});
+
+test("tạo thu ngân, sửa cài đặt và xem nhật ký", async ({ page, playwright, baseURL }) => {
+  await open(page, "Người dùng");
+  await page.getByRole("button", { name: "Thêm người dùng" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Tên người dùng").fill("Chị Lan");
+  await sheet.getByLabel("Tên đăng nhập").fill("lan");
+  await sheet.getByLabel("Mật khẩu").fill("thungan1");
+  await expect(sheet.getByLabel("Bán hàng", { exact: true })).toBeChecked();
+  await expect(sheet.getByLabel("Xem báo cáo")).not.toBeChecked();
+  await sheet.getByRole("button", { name: "Lưu tài khoản" }).click();
+  await expect(page.getByRole("row", { name: /Chị Lan/ })).toContainText("6 quyền");
+  const lan = await playwright.request.newContext({ baseURL });
+  const { token } = await (await lan.post("/api/v1/session", { data: { username: "lan", password: "thungan1" } })).json();
+  expect((await lan.get("/api/v1/users", { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(403);
+
+  await open(page, "Cài đặt");
+  await page.getByLabel("Tên cửa hàng").fill("Vật tư Dì Hoa");
+  await page.getByRole("button", { name: "Lưu cài đặt" }).click();
+  await expect(page.getByText("Đã lưu cài đặt.")).toBeVisible();
+  const store = await (await counter.get("/api/v1/store")).json();
+  expect(store).toMatchObject({ name: "Vật tư Dì Hoa", cashFloat: 1_765_000 }); // các mục khác giữ nguyên
+
+  await open(page, "Nhật ký thao tác");
+  await page.getByLabel("Việc đã làm").selectOption({ label: "Thêm, sửa người dùng" });
+  await expect(page.getByRole("region", { name: "Nhật ký thao tác" }).getByRole("row")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Nhật ký thao tác" })).not.toContainText("thungan1");
 });
 
 test("đăng xuất rồi thì phải đăng nhập lại", async ({ page }) => {

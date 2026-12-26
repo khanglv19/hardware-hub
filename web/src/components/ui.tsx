@@ -1,9 +1,10 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Search, X } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, Search, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { errorMessage } from "@/lib/api";
-import { useUnsavedWarning } from "@/lib/unsaved";
+import { confirmLeave, useUnsavedWarning } from "@/lib/unsaved";
 
 const buttonStyles = {
   primary: "bg-steel text-white hover:bg-steel-deep",
@@ -124,6 +125,11 @@ export function SuccessNote({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Chứng từ lưu rồi không sửa được, nên gõ Enter trong ô nhập không được gửi form. */
+export function keepEnter(event: React.KeyboardEvent) {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+}
+
 const badgeStyles = {
   neutral: "bg-zinc text-muted",
   good: "bg-good-wash text-good",
@@ -200,5 +206,24 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
         <div className="flex-1 px-5 py-4">{children}</div>
       </div>
     </dialog>
+  );
+}
+
+/** Một dòng "nhãn: giá trị" trong <dl> của khung chi tiết. */
+export function DetailRow({ label, children, strong }: { label: string; children: React.ReactNode; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 py-1 ${strong ? "text-base font-semibold" : ""}`}>
+      <dt className={strong ? "" : "text-muted"}>{label}</dt>
+      <dd className="text-right tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} onClick={(e) => !confirmLeave() && e.preventDefault()} className="mb-3 inline-flex items-center gap-1 text-sm text-steel underline-offset-4 hover:underline">
+      <ArrowLeft aria-hidden className="size-4" />
+      {children}
+    </Link>
   );
 }

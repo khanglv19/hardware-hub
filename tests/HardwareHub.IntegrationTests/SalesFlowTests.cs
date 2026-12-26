@@ -70,12 +70,12 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         });
 
         // Mở ca
-        await Send(new OpenShiftCommand(500_000));
+        var drawer = await Send(new OpenShiftCommand(500_000));
 
         // Nhập 1 tấn (dùng đơn vị gốc kg), giá 14.000/kg, phí xe 200.000, trả ngay 4 triệu tiền mặt
         var receipt = await Send(new ReceiveGoodsCommand(supplierId,
             [new ReceiveLine(productId, product.Units.Single(u => u.IsBase).Id, 1000, 14_000)],
-            FreightCost: 200_000, PaidAmount: 4_000_000, PaymentMethod: PaymentMethod.Cash));
+            FreightCost: 200_000, PaidAmount: 4_000_000, PaymentMethod: PaymentMethod.Cash, PaidFrom: MoneySource.Drawer, PaidShiftId: drawer));
         receipt.Number.ShouldBe($"PN-{DateTime.Now.Year}-0001");
         receipt.Payable.ShouldBe(10_200_000);
 
@@ -181,8 +181,8 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await using (var scope = Services.CreateAsyncScope())
         {
             var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
-            renderer.RenderPdf(new InvoicePrint(detail), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
-            renderer.RenderImages(new InvoicePrint(detail), PaperSize.K80, 203).ShouldNotBeEmpty();
+            renderer.RenderPdf(Store, new InvoicePrint(detail), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+            renderer.RenderImages(Store, new InvoicePrint(detail), PaperSize.K80, 203).ShouldNotBeEmpty();
         }
 
         // Hủy hóa đơn thứ hai: trả lại kho, xóa nợ, hoàn tiền trong ca
@@ -238,9 +238,9 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         await using var scope = Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
-            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
+            .RenderPdf(Store, new CloseOutPrint(closed, "Thu ngân"), PaperSize.K80).Length.ShouldBeGreaterThan(1000);
         scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
-            .RenderPdf(new CloseOutPrint(closed, "Thu ngân"), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+            .RenderPdf(Store, new CloseOutPrint(closed, "Thu ngân"), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
 
         // Ca sau: mở lại ca mới
         (await Send(new EnsureShiftOpenCommand())).ShouldNotBe(shiftId);
@@ -256,10 +256,11 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var units = (await Query(new SearchProductsQuery("cadivi"))).Single().Units;
         var roll = units.Single(u => u.Name == "cuộn");
         var supplierId = await Send(new SaveSupplierCommand(null, null, "Cadivi Miền Nam", null, null, null));
-        await Send(new OpenShiftCommand(1_000_000));
+        var drawer = await Send(new OpenShiftCommand(1_000_000));
 
         var r1 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 3, 650_000)], PaidAmount: 0));
-        var r2 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 2, 660_000)], PaidAmount: 320_000, PaymentMethod: PaymentMethod.Cash));
+        var r2 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 2, 660_000)], PaidAmount: 320_000, PaymentMethod: PaymentMethod.Cash,
+            PaidFrom: MoneySource.Drawer, PaidShiftId: drawer));
         (await Query(new GetLastPurchaseCostQuery(roll.Id))).ShouldBe(660_000);
         (await Query(new GetPurchaseQuery(r2.ReceiptId)))!.Payable.ShouldBe(1_000_000);
         (await Query(new SearchPurchasesQuery(DateOnly.FromDateTime(DateTime.Now), DateOnly.FromDateTime(DateTime.Now)))).Count.ShouldBe(2);
@@ -268,8 +269,8 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         debtor.Outstanding.ShouldBe(2_950_000);
 
         // Trả quá số nợ bị chặn; trả 2.000.000 trừ hết phiếu 1 rồi 50.000 phiếu 2
-        await Should.ThrowAsync<DomainException>(() => Send(new PaySupplierCommand(supplierId, 3_000_000, PaymentMethod.Cash)));
-        var paid = await Send(new PaySupplierCommand(supplierId, 2_000_000, PaymentMethod.Cash));
+        await Should.ThrowAsync<DomainException>(() => Send(new PaySupplierCommand(supplierId, 3_000_000, PaymentMethod.Cash, PaidFrom: MoneySource.Other)));
+        var paid = await Send(new PaySupplierCommand(supplierId, 2_000_000, PaymentMethod.Cash, PaidFrom: MoneySource.Drawer, PaidShiftId: drawer));
         paid.Number.ShouldStartWith("PC-");
         paid.Allocations.Select(a => a.Amount).ShouldBe([1_950_000, 50_000]);
 
@@ -286,9 +287,9 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         await using var scope = Services.CreateAsyncScope();
         var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
-        renderer.RenderPdf(new DebtStatementPrint(statement), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
-        renderer.RenderImages(new DebtPaymentPrint(slip), PaperSize.K80, 203).ShouldNotBeEmpty();
-        renderer.RenderPdf(new PurchasePrint((await Query(new GetPurchaseQuery(r1.ReceiptId)))!), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderPdf(Store, new DebtStatementPrint(statement), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderImages(Store, new DebtPaymentPrint(slip), PaperSize.K80, 203).ShouldNotBeEmpty();
+        renderer.RenderPdf(Store, new PurchasePrint((await Query(new GetPurchaseQuery(r1.ReceiptId)))!), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
     }
 
 
@@ -339,7 +340,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         // File "cũ": có tiêu đề cửa hàng ở trên, tên cột viết kiểu khác, số gõ tay kiểu Việt Nam
         SheetData Sheet(IReadOnlyList<SheetColumn> cols, string[] headers, params object?[][] rows)
         {
-            var bytes = excel.Write(new ExportTable("Sheet1", "Sổ cũ", null, headers.Select(h => new ExportColumn(h)).ToList(), rows));
+            var bytes = excel.Write(Store, new ExportTable("Sheet1", "Sổ cũ", null, headers.Select(h => new ExportColumn(h)).ToList(), rows));
             return excel.Read(new MemoryStream(bytes), cols);
         }
 
@@ -450,21 +451,21 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
     {
         var owner = await Send(new CreateOwnerAccountCommand("di", "Dì Ba", "matkhau123"));
         Current.SignIn(owner.User);
-        var cashierId = await Send(new SaveUserCommand(null, "Lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
+        var cashierId = await Send(new SaveUserCommand(null, "Lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         (await SignIn("lan", "thungan1")).Roles.ShouldBe(Role.Cashier);
-        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(null, "lan", "Trùng", Role.Cashier, 0, true, "abcdef")));
-        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(owner.User.Id, "di", "Dì Ba", Role.Manager, 100, true, null)));
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(null, "lan", "Trùng", Role.Cashier, true, "abcdef")));
+        await Should.ThrowAsync<DomainException>(() => Send(new SaveUserCommand(owner.User.Id, "di", "Dì Ba", Role.Manager, true, null)));
 
         // Khóa tài khoản: không đăng nhập được; đổi vai trò và mật khẩu
-        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, false, null));
+        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, false, null));
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => SignIn("lan", "thungan1"));
-        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, 3, true, "matkhaumoi"));
+        await Send(new SaveUserCommand(cashierId, "lan", "Chị Lan", Role.Cashier | Role.Warehouse, true, "matkhaumoi"));
         var lan = await SignIn("lan", "matkhaumoi");
         (await Query(new ListUsersQuery())).Count.ShouldBe(2);
 
         // Thu ngân không quản lý người dùng được; tự đổi mật khẩu được
         Current.SignIn(lan);
-        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Send(new SaveUserCommand(null, "x", "X", Role.Owner, 0, true, "123456")));
+        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Send(new SaveUserCommand(null, "x", "X", Role.Owner, true, "123456")));
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ForbiddenException>(() => Query(new ListUsersQuery()));
         await Should.ThrowAsync<ForbiddenException>(() => Send(new ChangeOwnPasswordCommand("sai", "matkhau3")));
         await Send(new ChangeOwnPasswordCommand("matkhaumoi", "matkhau3"));
@@ -539,7 +540,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(walkInSale.InvoiceId, null,
             [new ReturnLineRequest(walkInLine, 1)], null, 0, RefundMethod.DebtCredit, null)));
 
-        var cashierId = await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, 5, true, "thungan1"));
+        var cashierId = await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         Current.SignIn(await SignIn("lan", "thungan1"));
         await Send(new OpenShiftCommand(0));
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new CreateSalesReturnCommand(null, customer, [],
@@ -604,7 +605,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         count.Surplus.ShouldBe(90_000);
 
         // Quản lý không tự duyệt được, cần chủ
-        await Send(new SaveUserCommand(null, "quanly", "Anh Hai", Role.Manager, 5, true, "quanly1"));
+        await Send(new SaveUserCommand(null, "quanly", "Anh Hai", Role.Manager, true, "quanly1"));
         Current.SignIn(await SignIn("quanly", "quanly1"));
         (await Query(new GetStockCountQuery(countId))).Lines.ShouldAllBe(l => l.VarianceValue == 0);
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new ApproveStockCountCommand(countId, null)));
@@ -623,8 +624,8 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await using var scope = Services.CreateAsyncScope();
         var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
         var final = await Query(new GetStockCountQuery(countId));
-        renderer.RenderPdf(new StockCountPrint(final, false), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
-        renderer.RenderPdf(new StockCountPrint(final, true), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderPdf(Store, new StockCountPrint(final, false), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
+        renderer.RenderPdf(Store, new StockCountPrint(final, true), PaperSize.A4).Length.ShouldBeGreaterThan(1000);
     }
 
 

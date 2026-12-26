@@ -4,18 +4,16 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml;
 using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
-using HardwareHub.Application;
 using HardwareHub.Application.Abstractions.Services;
-using HardwareHub.Application.Settings;
+using HardwareHub.Application.Documents;
 using HardwareHub.Contracts;
-using HardwareHub.Infrastructure;
-using HardwareHub.Infrastructure.Persistence;
+using HardwareHub.Printing;
 using Serilog;
 
 namespace HardwareHub.App;
 
 /// <summary>
-/// Composition root: nơi duy nhất ghép các lớp lại với nhau (Generic Host + DI + Serilog).
+/// Composition root: nơi duy nhất ghép các phần của app lại với nhau (Generic Host + DI + Serilog).
 /// </summary>
 public partial class App : Microsoft.UI.Xaml.Application
 {
@@ -52,7 +50,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             })
             .ConfigureServices((ctx, services) =>
             {
-                // Bán hàng, trả hàng, thu nợ, kết toán, đăng nhập đều đi qua máy chủ HardwareHub (dịch vụ Windows trên máy này)
+                // Mọi dữ liệu đều đi qua máy chủ HardwareHub (dịch vụ Windows trên máy này); app không nối tới SQL Server
                 var api = ctx.Configuration["Api:BaseUrl"] ?? throw new InvalidOperationException("Thiếu 'Api:BaseUrl' trong appsettings.json.");
                 services.AddSingleton(new HardwareHubClient(new HttpClient { BaseAddress = new Uri(api), Timeout = TimeSpan.FromSeconds(30) }));
                 services.AddSingleton(new StoreOptions());
@@ -61,32 +59,17 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<PrintService>();
                 services.AddSingleton<IDialogService, DialogService>();
 
-                services.AddApplication();
-                services.AddInfrastructure(ctx.Configuration.GetConnectionString("HardwareHub")
-                                           ?? throw new InvalidOperationException("Thiếu chuỗi kết nối 'HardwareHub' trong appsettings.json."));
+                services.AddSingleton<IDocumentRenderer, DocumentRenderer>();
 
                 services.AddSingleton<UserSession>();
-                services.AddSingleton<ICurrentUser>(sp => sp.GetRequiredService<UserSession>());
-                services.AddSingleton<IUseCases, ScopedUseCases>();
                 services.AddSingleton<INavigationService, NavigationService>();
 
                 services.AddTransient<LoginViewModel>();
                 services.AddSingleton<PosViewModel>();
-                services.AddTransient<CustomersViewModel>();
-                services.AddTransient<SuppliersViewModel>();
-                services.AddTransient<PromotionsViewModel>();
                 services.AddTransient<PriceLookupViewModel>();
-                services.AddSingleton<PurchasingViewModel>();
                 services.AddTransient<DebtsViewModel>();
-                services.AddTransient<InvoicesViewModel>();
-                services.AddTransient<ReportsViewModel>();
                 services.AddSingleton<ReturnsViewModel>();
-                services.AddSingleton<StockCountViewModel>();
                 services.AddTransient<SettingsViewModel>();
-                services.AddSingleton<DataExchangeViewModel>();
-                services.AddSingleton<FileService>();
-                services.AddTransient<ProductsViewModel>();
-                services.AddTransient<BulkPriceViewModel>();
                 services.AddTransient<CloseOutViewModel>();
             })
             .Build();
@@ -102,20 +85,9 @@ public partial class App : Microsoft.UI.Xaml.Application
         _window = new MainWindow();
         _window.Activate();
 
-        try
-        {
-            await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            await SettingsService.ImportOldSettingsAsync(scope.ServiceProvider.GetRequiredService<IStoreSettings>(), Services.GetRequiredService<IConfiguration>());
 #if DEBUG
-            if (Environment.GetCommandLineArgs().Contains("--smoke")) { await SmokeTestAsync(); return; }
+        if (Environment.GetCommandLineArgs().Contains("--smoke")) { await SmokeTestAsync(); return; }
 #endif
-            ((MainWindow)_window).ShowLogin();
-        }
-        catch (Exception ex)
-        {
-            Log.Fatal(ex, "Không kết nối được cơ sở dữ liệu");
-            ((MainWindow)_window).ShowFatal("Không kết nối được SQL Server. Kiểm tra dịch vụ SQL Server và chuỗi kết nối trong appsettings.json.\n\n" + ex.Message);
-        }
+        ((MainWindow)_window).ShowLogin();
     }
 }
