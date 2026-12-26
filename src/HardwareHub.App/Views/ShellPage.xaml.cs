@@ -11,19 +11,10 @@ public sealed partial class ShellPage : Page
     private static readonly Dictionary<string, Type> Pages = new()
     {
         ["Pos"] = typeof(PosPage),
-        ["Products"] = typeof(ProductsPage),
-        ["Promotions"] = typeof(PromotionsPage),
         ["Lookup"] = typeof(PriceLookupPage),
         ["CloseOut"] = typeof(CloseOutPage),
-        ["Customers"] = typeof(CustomersPage),
-        ["Suppliers"] = typeof(SuppliersPage),
-        ["Purchasing"] = typeof(PurchasingPage),
         ["Debts"] = typeof(DebtsPage),
-        ["Invoices"] = typeof(InvoicesPage),
         ["Returns"] = typeof(ReturnsPage),
-        ["StockCount"] = typeof(StockCountPage),
-        ["Reports"] = typeof(ReportsPage),
-        ["Data"] = typeof(DataExchangePage),
         ["Settings"] = typeof(SettingsPage),
     };
 
@@ -31,25 +22,16 @@ public sealed partial class ShellPage : Page
 
     private object? _pendingParameter;
 
-    /// <summary>Shell đang hiển thị, để màn hình khác chuyển sang màn hình khác kèm tham số (ví dụ hóa đơn → trả hàng).</summary>
+    /// <summary>Shell đang hiển thị, để màn hình khác chuyển sang màn hình khác kèm tham số.</summary>
     public static ShellPage? Current { get; private set; }
 
     /// <summary>Tính năng cần có để thấy mục menu; mục không có ở đây (Tra cứu giá, Cài đặt) ai cũng dùng được.</summary>
     private static readonly Dictionary<string, Permission> MenuPermissions = new()
     {
         ["Pos"] = Permission.SellAtCounter,
-        ["Invoices"] = Permission.ViewInvoices,
         ["Returns"] = Permission.ProcessReturns,
-        ["Products"] = Permission.ManageProducts,
-        ["Promotions"] = Permission.ChangePrices,
-        ["Purchasing"] = Permission.ReceiveGoods,
-        ["StockCount"] = Permission.AdjustStock,
-        ["Customers"] = Permission.ManageCustomers,
-        ["Suppliers"] = Permission.ManageSuppliers,
         ["Debts"] = Permission.CollectDebt,
         ["CloseOut"] = Permission.ManageShift,
-        ["Reports"] = Permission.ViewReports,
-        ["Data"] = Permission.ImportData,
     };
 
     private readonly UserSession _session = App.Services.GetRequiredService<UserSession>();
@@ -88,7 +70,7 @@ public sealed partial class ShellPage : Page
         // Rời ô đang gõ để giá trị vừa nhập được ghi vào màn hình trước khi kiểm tra việc dở
         if (sender is Microsoft.UI.Xaml.Controls.Control button) button.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
         await Task.Yield();
-        // Còn việc dở ở màn hình nào (giỏ hàng, thanh toán, đơn treo, phiếu nhập/trả chưa lưu...) thì không cho đăng xuất
+        // Còn việc dở ở màn hình nào (giỏ hàng, thanh toán, đơn treo, phiếu trả chưa lưu...) thì không cho đăng xuất
         var unfinished = UnfinishedWork().Distinct().ToList();
         if (unfinished.Count > 0)
         {
@@ -113,19 +95,15 @@ public sealed partial class ShellPage : Page
         ((MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!).ShowLogin();
     }
 
-    /// <summary>Các việc dở: màn hình đang mở và các màn hình giữ trạng thái giữa các lần chuyển (bán hàng, nhập hàng, trả hàng).</summary>
+    /// <summary>Các việc dở: màn hình đang mở và các màn hình giữ trạng thái giữa các lần chuyển (bán hàng, trả hàng).</summary>
     private IEnumerable<string> UnfinishedWork()
     {
         var current = ContentFrame.Content?.GetType().GetProperty("ViewModel")?.GetValue(ContentFrame.Content) as ViewModels.ViewModelBase;
-        if (ContentFrame.Content is ProductsPage { Bulk: { } bulk } && bulk.UnfinishedWork is { } bulkWork) yield return bulkWork;
         var kept = new ViewModels.ViewModelBase?[]
         {
             current,
             App.Services.GetRequiredService<ViewModels.PosViewModel>(),
-            App.Services.GetRequiredService<ViewModels.PurchasingViewModel>(),
             App.Services.GetRequiredService<ViewModels.ReturnsViewModel>(),
-            App.Services.GetRequiredService<ViewModels.StockCountViewModel>(),
-            App.Services.GetRequiredService<ViewModels.DataExchangeViewModel>(),
         };
         foreach (var vm in kept)
             if (vm?.UnfinishedWork is { } work) yield return work;

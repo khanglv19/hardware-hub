@@ -1,10 +1,9 @@
 #if DEBUG
+using System.Net.Http.Json;
 using System.Runtime.InteropServices.WindowsRuntime;
 using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
-using HardwareHub.Application.Catalog;
 using HardwareHub.Contracts;
-using HardwareHub.Domain.Pricing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -25,11 +24,10 @@ public partial class App
     {
         try
         {
-            // Bài thử có bán hàng thật: không bao giờ chạy trên CSDL đang dùng
-            var database = new System.Data.Common.DbConnectionStringBuilder
-                { ConnectionString = Services.GetRequiredService<IConfiguration>().GetConnectionString("HardwareHub") }["Database"] as string;
-            if (string.Equals(database, "HardwareHub", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Đặt ConnectionStrings__HardwareHub trỏ tới CSDL thử cho cả API và app rồi mới chạy --smoke.");
+            // Bài thử có bán hàng thật: không bao giờ chạy với máy chủ đang dùng (cổng mặc định)
+            var server = new Uri(Services.GetRequiredService<IConfiguration>()["Api:BaseUrl"]!);
+            if (server.Port == 5180)
+                throw new InvalidOperationException("Mở API trên CSDL thử ở cổng khác 5180, đặt Api__BaseUrl trỏ tới đó rồi mới chạy --smoke.");
 
             var api = Services.GetRequiredService<HardwareHubClient>();
             for (var i = 0; ; i++)
@@ -41,9 +39,7 @@ public partial class App
                 ? await api.CreateOwnerAsync(new CreateOwnerRequest(SmokeUser, "Kiểm thử", SmokePassword))
                 : await api.SignInAsync(SmokeUser, SmokePassword));
             Services.GetRequiredService<SettingsService>().Apply(await api.GetStoreAsync());
-            if (await api.ScanAsync(SmokeCode) is null)
-                await Services.GetRequiredService<IUseCases>().SendAsync(new CreateProductCommand(SmokeCode, "Bóng đèn LED 9W", "cái", [],
-                    new PriceInput[] { new("cái", PriceTier.Retail, 45_030) }, new string[] { }));
+            if (await api.ScanAsync(SmokeCode) is null) await CreateProductAsync(server);
 
             var window = (MainWindow)_window!;
             window.ShowLogin();
@@ -70,6 +66,22 @@ public partial class App
         Services.GetRequiredService<UserSession>().SignOut();
         await Log.CloseAndFlushAsync();
         Exit();
+    }
+
+    /// <summary>Tạo mặt hàng bằng lệnh của web quản trị, vì app ở quầy không có việc này.</summary>
+    private static async Task CreateProductAsync(Uri server)
+    {
+        using var web = new HttpClient { BaseAddress = server };
+        using var session = await web.PostAsJsonAsync("api/v1/session", new { username = SmokeUser, password = SmokePassword });
+        session.EnsureSuccessStatusCode();
+        var token = (await session.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("token").GetString();
+        web.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        using var created = await web.PostAsJsonAsync("api/v1/products", new
+        {
+            code = SmokeCode, name = "Bóng đèn LED 9W", baseUnit = "cái", units = Array.Empty<object>(), barcodes = Array.Empty<string>(),
+            prices = new[] { new { unitName = "cái", tier = "Retail", price = 45_030 } },
+        });
+        created.EnsureSuccessStatusCode();
     }
 
     /// <summary>Quét 2 cái, sửa thành 4, treo đơn, mở lại, thanh toán tiền mặt.</summary>

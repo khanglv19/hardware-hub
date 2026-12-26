@@ -17,19 +17,10 @@
         </NavigationView.Resources>
         <NavigationView.MenuItems>
             <NavigationViewItem Content="Bán hàng" Tag="Pos" Icon="Shop" />
-            <NavigationViewItem Content="Hóa đơn" Tag="Invoices" Icon="List" />
-            <NavigationViewItem Content="Trả hàng" Tag="Returns" Icon="Undo" />
+            <NavigationViewItem Content="Khách trả hàng" Tag="Returns" Icon="Undo" />
             <NavigationViewItem Content="Tra cứu giá" Tag="Lookup" Icon="Zoom" />
-            <NavigationViewItem Content="Hàng hóa" Tag="Products" Icon="Library" />
-            <NavigationViewItem Content="Khuyến mãi" Tag="Promotions" Icon="Tag" />
-            <NavigationViewItem Content="Nhập hàng" Tag="Purchasing" Icon="Download" />
-            <NavigationViewItem Content="Kiểm kho" Tag="StockCount" Icon="AllApps" />
-            <NavigationViewItem Content="Khách hàng" Tag="Customers" Icon="People" />
-            <NavigationViewItem Content="Nhà cung cấp" Tag="Suppliers" Icon="Globe" />
-            <NavigationViewItem Content="Công nợ" Tag="Debts" Icon="Contact" />
+            <NavigationViewItem Content="Thu nợ" Tag="Debts" Icon="Contact" />
             <NavigationViewItem Content="Kết toán" Tag="CloseOut" Icon="Calculator" />
-            <NavigationViewItem Content="Báo cáo" Tag="Reports" Icon="ViewAll" />
-            <NavigationViewItem Content="Nhập/xuất Excel" Tag="Data" Icon="Import" />
             <NavigationViewItem Content="Cài đặt" Tag="Settings" Icon="Setting" />
         </NavigationView.MenuItems>
         <NavigationView.PaneFooter>

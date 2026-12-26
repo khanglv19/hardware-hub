@@ -112,6 +112,9 @@ public sealed class HardwareHubClient(HttpClient http)
     public Task<SalesReturnResult> CreateReturnAsync(CustomerReturnRequest request, string idempotencyKey, CancellationToken ct = default) =>
         SendAsync<SalesReturnResult>(HttpMethod.Post, "returns", request, idempotencyKey, ct);
 
+    public Task<IReadOnlyList<ReturnListItem>> GetReturnsAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ReturnListItem>>($"returns?from={Day(from)}&to={Day(to)}", ct);
+
     // ---------- Thu nợ ----------
     public Task<IReadOnlyList<DebtorDto>> GetDebtorsAsync(string? search = null, bool onlyWithDebt = true, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<DebtorDto>>($"customer-debts?search={Escape(search ?? "")}&onlyWithDebt={(onlyWithDebt ? "true" : "false")}", ct);

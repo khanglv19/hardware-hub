@@ -9,7 +9,6 @@ public interface IDialogService
 {
     Task<ApprovalCredentials?> AskApprovalAsync(string reason);
     Task<bool> ConfirmAsync(string title, string message, string primary = "Đồng ý");
-    Task<string?> AskTextAsync(string title, string label, string? initial = null);
     /// <summary>Thêm nhanh khách mua nợ: chỉ tên và số điện thoại.</summary>
     Task<(string Name, string Phone)?> AskCustomerAsync(string? initial);
     Task ShowAsync(string title, string message);
@@ -47,17 +46,6 @@ internal sealed class DialogService : IDialogService
             PrimaryButtonText = primary, CloseButtonText = "Thôi", DefaultButton = ContentDialogButton.Primary,
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
-    }
-
-    public async Task<string?> AskTextAsync(string title, string label, string? initial = null)
-    {
-        var box = new TextBox { Header = label, Text = initial ?? "", Width = 360, AcceptsReturn = false };
-        var dialog = new ContentDialog
-        {
-            XamlRoot = Root, Title = title, Content = box,
-            PrimaryButtonText = "Đồng ý", CloseButtonText = "Thôi", DefaultButton = ContentDialogButton.Primary,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 
     public async Task<(string Name, string Phone)?> AskCustomerAsync(string? initial)

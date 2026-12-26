@@ -9,22 +9,23 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Web quản trị: `cd web && npm install && npm run build` trước khi build API (API chép `web/out` vào `wwwroot`, mở ở `127.0.0.1:5180`); sửa web thì `npm run dev`; kiểm tra: `npm run lint`; kịch bản trình duyệt: `npm run e2e` với API mở trên CSDL thử trống (đọc `web/AGENTS.md`: Next.js 16 khác bản cũ)
 - Build: `dotnet build HardwareHub.slnx -p:Platform=x64`
 - Test: `dotnet test HardwareHub.slnx -p:Platform=x64` (integration test cần SQL Server tại `Server=.`)
-- Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API và app tự áp dụng khi mở)
-- Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho cả API lẫn app, xong thì xóa CSDL đó.
+- Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API tự áp dụng khi mở; app không chạm CSDL)
+- Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho API và mở ở cổng khác (`--urls http://127.0.0.1:5181`); app đặt `Api__BaseUrl` trỏ tới cổng đó. Xong thì xóa CSDL tạm. `HardwareHub.exe --smoke` từ chối chạy với cổng 5180.
 
 ## Quy ước
 
 - Clean architecture: Domain không phụ thuộc gì; Application không biết EF Core/WinUI (test kiến trúc sẽ đỏ nếu sai).
 - Ghi dữ liệu qua command (pipeline log → quyền → kiểm tra → transaction → nhật ký); đọc qua query + read service.
-- Màn hình ở quầy (đăng nhập, bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá) chỉ gọi `HardwareHubClient`, không gọi `IUseCases`.
+- App chỉ có việc ở quầy (bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá, đổi mật khẩu, máy in) và chỉ gọi `HardwareHubClient`, không tham chiếu Infrastructure hay CSDL (test kiến trúc giữ). Việc quản trị thêm vào web, không thêm vào app.
   Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
 - Web chỉ gọi API qua `web/src/lib/api.ts`: phiên nằm trong cookie HttpOnly, yêu cầu phải kèm header `X-HardwareHub-Web`. Web là trang tĩnh, không dùng tính năng cần máy chủ Next.js.
 - Web chỉ viết TypeScript. Form trên web báo sửa dở qua `web/src/lib/unsaved.ts`.
-- Tiền chi hoặc hoàn trên web phải chọn nguồn (`RefundSource`): chỉ tiền lấy từ két của ca đang mở mới tính vào kết toán.
+- Tiền chi hoặc hoàn trên web phải chọn nguồn (`MoneySource`): chỉ tiền lấy từ két của ca đang mở mới tính vào kết toán.
 - App không bao giờ gửi giá hay giảm giá; máy chủ tính giá (`OrderPricer`). Mọi thao tác giỏ hàng phải để lại `CounterAction`.
 - Trước khi kết toán xong, API không trả tiền lý thuyết hay doanh thu cho thu ngân (đếm mù).
 - Yêu cầu ghi tiền phải có `Idempotency-Key`; ở app dùng `RetryKey`.
 - Phản ứng giữa module (kho, công nợ, quỹ) bằng domain event handler, không gọi chéo module.
+- Hóa đơn, phiếu in vẽ trong `HardwareHub.Printing` (API và app dùng chung), nhận `StoreOptions` làm tham số.
 - Không xóa chứng từ, chỉ hủy kèm lý do. Sổ kho chỉ ghi thêm.
 - Enum lưu theo số: chỉ thêm giá trị mới ở cuối, không đánh số lại. `Permission` bit 18 và 20 đã bỏ, không dùng lại.
 - `TreatWarningsAsErrors` đang bật. Với `IReadOnlyList` trong code WinUI dùng `new T[] { }` thay cho collection expression (lỗi CsWinRT1032).

@@ -84,10 +84,6 @@ public abstract partial class ViewModelBase : ObservableObject
             ErrorMessage = ex.Message;
             Views.ShellPage.Current?.ReturnToLogin();
         }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
-        {
-            ErrorMessage = "Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.";
-        }
         catch (Exception ex)
         {
             Serilog.Log.Error(ex, "Lỗi không mong muốn ở {ViewModel}", GetType().Name);

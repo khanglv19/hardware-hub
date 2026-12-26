@@ -2,7 +2,7 @@
 
 *Plumbing, Electrical & Hardware Supply Management System · Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
-Phần mềm quản lý cửa hàng sắt thép & điện nước, đang tách từ một app desktop thành **Client–Server 3 tầng**:
+Phần mềm quản lý cửa hàng sắt thép & điện nước, tách từ một app desktop thành **Client–Server 3 tầng**:
 app tính tiền (WinUI 3) ở quầy → **máy chủ API** (ASP.NET Core, dịch vụ Windows) → SQL Server. Cả ba nằm trên máy cửa hàng nên
 bán được khi mất mạng. Phần quản trị là web, do chính API phục vụ; mở từ xa làm ở giai đoạn 4.
 
@@ -34,7 +34,8 @@ src/
   HardwareHub.Contracts       Quy ước API: nội dung yêu cầu, mã lỗi và HardwareHubClient mà app dùng để gọi API.
   HardwareHub.Api             ASP.NET Core minimal API, chạy như dịch vụ Windows: phiên đăng nhập, phân quyền từng yêu cầu,
                        cập nhật CSDL khi khởi động, tự sao lưu.
-  HardwareHub.App             WinUI 3 (MVVM, CommunityToolkit.Mvvm), Generic Host + DI, Serilog. Composition root.
+  HardwareHub.Printing        Vẽ hóa đơn, phiếu trả hàng, phiếu thu, phiếu kết toán ra PDF (QuestPDF); API và app dùng chung.
+  HardwareHub.App             App ở quầy: WinUI 3 (MVVM, CommunityToolkit.Mvvm). Chỉ tham chiếu Contracts và Printing.
 web/                          Web quản trị: Next.js 16 + TypeScript, xuất trang tĩnh; build API thì chép `web/out` vào `wwwroot`.
 tests/
   HardwareHub.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
@@ -63,8 +64,7 @@ tests/
  └────────────────────────────┘  └───────────────────────────────┘
 ```
 
-Trong lúc chuyển đổi (tới hết giai đoạn 3), các màn hình quản trị còn nằm trong app vẫn gọi thẳng Application qua `IUseCases`.
-Các màn hình ở quầy (đăng nhập, bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá, đổi mật khẩu) chỉ đi qua API.
+App không có chuỗi kết nối CSDL và không tham chiếu Infrastructure; test kiến trúc đỏ nếu thêm lại. Web quản trị gọi cùng API đó.
 
 ## 3. Mô hình nghiệp vụ (Domain)
 
@@ -112,7 +112,8 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 | Phiên đăng nhập | Token ngẫu nhiên, CSDL chỉ lưu mã băm, hết hạn sau 24 giờ; đổi mật khẩu hay khóa tài khoản thì các phiên khác mất hiệu lực. Sai mật khẩu 5 lần khóa 15 phút. |
 | Phiên trên web | Cookie `hh_session` (HttpOnly, SameSite=Strict), JavaScript không đọc được. Yêu cầu dùng cookie phải kèm header `X-HardwareHub-Web` nên trang lạ không gọi thay được; trang có CSP. |
 | Hủy hóa đơn trên web | Bắt buộc chọn nguồn tiền hoàn: két của một ca đang mở, hoặc nguồn khác. Hóa đơn đã có hàng trả lại thì không hủy được. |
-| Chống ghi trùng | Thanh toán, thu nợ, trả hàng, chi vặt, kết toán gửi kèm `Idempotency-Key`; gửi lại cùng khóa thì nhận kết quả cũ. |
+| Tiền chi trên web | Trả nhà cung cấp, hoàn tiền, trả tiền nhập hàng phải chọn nguồn: két của ca đang mở (tính vào kết toán) hoặc nguồn khác (không tính). |
+| Chống ghi trùng | Thanh toán, nhập hàng, trả nhà cung cấp, thu nợ, trả hàng, chi vặt, kết toán gửi kèm `Idempotency-Key`; gửi lại cùng khóa thì nhận kết quả cũ. |
 | Làm tròn | Đơn giá từ 100.000đ đến 1.000đ gần nhất, thấp hơn thì 100đ; tổng đơn đến 1.000đ gần nhất. Phần chênh lưu riêng và in dòng "Làm tròn". |
 | Chống gian lận | Ghi mọi thao tác giỏ hàng, không tắt app khi còn đơn, "Bản in lại", kết toán đếm mù, đánh dấu ca lệch tiền/xóa nhiều/trả hàng ngay sau bán. |
 | Cài đặt | Cửa hàng và sao lưu nằm trong CSDL; máy in là cài đặt riêng của từng máy (`settings.json`). |
@@ -125,7 +126,7 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 
 - `HardwareHub.Domain.Tests`: quy đổi đơn vị, làm tròn, chọn giá, giá vốn bình quân, bán âm kho, FIFO công nợ, hạn mức nợ, chốt ca.
 - `HardwareHub.Architecture.Tests`: Domain không phụ thuộc lớp nào; Application không phụ thuộc EF Core/Infrastructure/UI;
-  module Bán hàng không tham chiếu Kho/Công nợ/Quỹ; entity không có setter public.
+  module Bán hàng không tham chiếu Kho/Công nợ/Quỹ; entity không có setter public; app ở quầy chỉ biết Contracts và Printing.
 - `HardwareHub.IntegrationTests`: chạy use case thật và API thật (qua HTTP) trên SQL Server.
   Máy khác `Server=.` thì đặt `HARDWAREHUB_TEST_SERVER` và `HARDWAREHUB_TEST_BACKUP`.
 
@@ -135,6 +136,6 @@ Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-l
 
 1. API và app tính tiền gọi qua API (xong).
 2. Web: đăng nhập, báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp, nhật ký quầy và ca cần xem lại (xong, xem [PROGRESS.md](PROGRESS.md)).
-3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app.
+3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app (xong).
 4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt.
 5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word.

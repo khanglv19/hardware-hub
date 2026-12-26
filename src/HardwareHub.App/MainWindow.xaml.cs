@@ -62,12 +62,4 @@ public sealed partial class MainWindow : Window
         StartupRing.Visibility = Visibility.Collapsed;
         RootFrame.Navigate(typeof(LoginPage));
     }
-
-    public void ShowFatal(string message)
-    {
-        StartupRing.IsActive = false;
-        StartupRing.Visibility = Visibility.Collapsed;
-        FatalBar.Message = message;
-        FatalBar.IsOpen = true;
-    }
 }

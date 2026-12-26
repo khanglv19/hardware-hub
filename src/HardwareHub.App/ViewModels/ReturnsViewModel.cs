@@ -52,7 +52,7 @@ public sealed partial class ReturnLineViewModel(ReturnableLineDto line, Action c
     }
 }
 
-/// <summary>Dòng trả không có hóa đơn, hoặc trả nhà cung cấp: chọn hàng, đơn vị, số lượng, giá.</summary>
+/// <summary>Dòng trả không có hóa đơn: chọn hàng, đơn vị, số lượng, giá.</summary>
 public sealed partial class FreeReturnLineViewModel : ObservableObject
 {
     private readonly Action _changed;
@@ -86,19 +86,17 @@ public sealed partial class FreeReturnLineViewModel : ObservableObject
     }
 }
 
-public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClient api) : ViewModelBase
+public sealed partial class ReturnsViewModel(HardwareHubClient api) : ViewModelBase
 {
     private readonly RetryKey _customerReturnKey = new();
 
     public ObservableCollection<ReturnLineViewModel> Lines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> FreeLines { get; } = [];
-    public ObservableCollection<FreeReturnLineViewModel> SupplierLines { get; } = [];
 
     public override string? UnfinishedWork =>
-        Lines.Any(l => l.Quantity > 0) || FreeLines.Count > 0 || SupplierLines.Count > 0 ? "Trả hàng: phiếu trả hàng chưa lưu" : base.UnfinishedWork;
+        Lines.Any(l => l.Quantity > 0) || FreeLines.Count > 0 ? "Trả hàng: phiếu trả hàng chưa lưu" : base.UnfinishedWork;
     public ObservableCollection<ProductSearchItem> ProductSuggestions { get; } = [];
     public ObservableCollection<CustomerDto> Customers { get; } = [];
-    public ObservableCollection<SupplierDto> Suppliers { get; } = [];
     public ObservableCollection<ReturnListItem> History { get; } = [];
 
     // Khách trả theo hóa đơn
@@ -113,12 +111,6 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
     [ObservableProperty] public partial CustomerDto? Customer { get; set; }
     [ObservableProperty] public partial string ProductSearchText { get; set; } = "";
 
-    // Trả NCC
-    [ObservableProperty] public partial SupplierDto? Supplier { get; set; }
-    [ObservableProperty] public partial int SupplierRefundIndex { get; set; }
-    [ObservableProperty] public partial string SupplierReason { get; set; } = "";
-    [ObservableProperty] public partial string SupplierProductText { get; set; } = "";
-
     public bool HasInvoice => Invoice is not null;
     public bool CanCreditDebt => Invoice is { IsWalkIn: false } || (WithoutInvoice && Customer is { IsWalkIn: false });
     public string InvoiceSummary => Invoice is { } i
@@ -127,11 +119,9 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
 
     public string GoodsText => Format.Money(Goods);
     public string RefundText => Format.Money(Math.Max(0, Goods - (long)Fee));
-    public string SupplierTotalText => Format.Money(SupplierLines.Sum(l => l.Amount));
     private long Goods => WithoutInvoice ? FreeLines.Sum(l => l.Amount) : Lines.Sum(l => l.Amount);
 
     public static string[] RefundOptions { get; } = ["Tiền mặt", "Chuyển khoản", "Trừ vào công nợ"];
-    public static string[] SupplierRefundOptions { get; } = ["Trừ vào nợ phải trả NCC", "NCC trả tiền mặt", "NCC chuyển khoản"];
 
     partial void OnFeeChanged(double value) => Recalculate();
     partial void OnWithoutInvoiceChanged(bool value)
@@ -147,7 +137,6 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
     {
         OnPropertyChanged(nameof(GoodsText));
         OnPropertyChanged(nameof(RefundText));
-        OnPropertyChanged(nameof(SupplierTotalText));
     }
 
     [RelayCommand]
@@ -155,8 +144,6 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
     {
         Customers.Clear();
         foreach (var c in await api.SearchCustomersAsync("", 500)) Customers.Add(c);
-        Suppliers.Clear();
-        foreach (var s in await useCases.QueryAsync(new SearchSuppliersQuery("", false, 500))) Suppliers.Add(s);
         await LoadHistoryAsync();
     });
 
@@ -164,7 +151,7 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         History.Clear();
-        foreach (var r in await useCases.QueryAsync(new SearchReturnsQuery(today.AddDays(-60), today))) History.Add(r);
+        foreach (var r in await api.GetReturnsAsync(today.AddDays(-60), today)) History.Add(r);
     }
 
     [RelayCommand]
@@ -181,7 +168,7 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
         await OpenInvoiceAsync(found.Id);
     });
 
-    public Task OpenInvoiceAsync(Guid invoiceId) => RunAsync(async () =>
+    private Task OpenInvoiceAsync(Guid invoiceId) => RunAsync(async () =>
     {
         WithoutInvoice = false;
         Invoice = await api.GetReturnableInvoiceAsync(invoiceId);
@@ -199,24 +186,15 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
         foreach (var p in await api.SearchProductsAsync(text)) ProductSuggestions.Add(p);
     }
 
-    public Task AddProductAsync(ProductSearchItem? chosen, bool forSupplier) => RunAsync(async () =>
+    public Task AddProductAsync(ProductSearchItem? chosen) => RunAsync(async () =>
     {
-        var text = forSupplier ? SupplierProductText : ProductSearchText;
+        var text = ProductSearchText;
         var product = chosen ?? (await api.SearchProductsAsync(text, 1)).FirstOrDefault();
         if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
         var line = new FreeReturnLineViewModel(product, Recalculate);
-        if (forSupplier)
-        {
-            if (await useCases.QueryAsync(new Application.Purchasing.GetLastPurchaseCostQuery(line.SelectedUnit.Id)) is { } cost) line.UnitPrice = cost;
-            SupplierLines.Add(line);
-            SupplierProductText = "";
-        }
-        else
-        {
-            line.UnitPrice = line.SelectedUnit.RetailPrice ?? 0;
-            FreeLines.Add(line);
-            ProductSearchText = "";
-        }
+        line.UnitPrice = line.SelectedUnit.RetailPrice ?? 0;
+        FreeLines.Add(line);
+        ProductSearchText = "";
         ProductSuggestions.Clear();
         Recalculate();
     });
@@ -225,7 +203,6 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
     private void RemoveFreeLine(FreeReturnLineViewModel line)
     {
         FreeLines.Remove(line);
-        SupplierLines.Remove(line);
         Recalculate();
     }
 
@@ -257,21 +234,6 @@ public sealed partial class ReturnsViewModel(IUseCases useCases, HardwareHubClie
         Fee = 0;
         Lines.Clear();
         FreeLines.Clear();
-        Recalculate();
-        await LoadHistoryAsync();
-    });
-
-    [RelayCommand]
-    private Task SaveSupplierReturnAsync() => RunAsync(async () =>
-    {
-        if (Supplier is null) { ErrorMessage = "Chọn nhà cung cấp."; return; }
-        var method = SupplierRefundIndex switch { 1 => RefundMethod.Cash, 2 => RefundMethod.BankTransfer, _ => RefundMethod.DebtCredit };
-        var result = await useCases.SendAsync(new CreatePurchaseReturnCommand(Supplier.Id, null,
-            SupplierLines.Select(l => new SupplierReturnLine(l.Product.Id, l.SelectedUnit.Id, (decimal)l.Quantity, (long)l.UnitPrice)).ToList(),
-            method, SupplierReason));
-        InfoMessage = $"Đã lập phiếu trả NCC {result.Number}, giá trị {Format.Money(result.Refund)}.";
-        SupplierLines.Clear();
-        SupplierReason = "";
         Recalculate();
         await LoadHistoryAsync();
     });

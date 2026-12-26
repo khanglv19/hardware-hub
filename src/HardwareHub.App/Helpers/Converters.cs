@@ -17,9 +17,3 @@ public sealed partial class InverseBoolVisibilityConverter : IValueConverter
         value is true ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
     public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
 }
-
-public sealed partial class InverseBoolConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) => value is not true;
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => value is not true;
-}

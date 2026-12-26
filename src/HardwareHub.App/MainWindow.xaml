@@ -10,7 +10,5 @@
     <Grid>
         <Frame x:Name="RootFrame" x:FieldModifier="internal" />
         <ProgressRing x:Name="StartupRing" IsActive="True" Width="48" Height="48" />
-        <InfoBar x:Name="FatalBar" Severity="Error" IsClosable="False" Title="Không khởi động được"
-                 VerticalAlignment="Center" Margin="48" />
     </Grid>
 </Window>

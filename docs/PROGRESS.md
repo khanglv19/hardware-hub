@@ -23,13 +23,22 @@ Giai đoạn 2, web quản trị (`web/`, Next.js xuất trang tĩnh, API phục
 - Hóa đơn đã có hàng trả lại thì không hủy được nữa (trước đây hoàn tiền và nhập kho hai lần)
 - Đổi giá hàng loạt: giá đã đổi sau lúc xem trước thì phải xem trước lại
 - Menu chỉ hiện việc được cấp quyền, API vẫn kiểm tra quyền ở từng yêu cầu. Dùng được trên điện thoại
-- Các màn hình quản trị cũ trong app còn giữ tới hết giai đoạn 3
 - Trang hàng và giá bán ghi rõ "Quầy bán ..." khi giá làm tròn khác giá đã đặt; báo cáo ghi rõ mặt hàng bán khi chưa có giá vốn
 - Đã thử trên Windows 26/12/2026: build, 111 test, `--smoke`, kịch bản trình duyệt đều đạt. Next.js build trên Windows đặt sai tên tệp tải trước,
   `web/scripts/fix-windows-export.mts` sửa lại sau mỗi lần build
 - Chưa thử: `deploy/install-api.ps1`, in ra máy in thật
 
-Chưa làm: giai đoạn 3 đến 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
+Giai đoạn 3, phần quản trị còn lại lên web, app chỉ còn việc ở quầy:
+- Trang mới: phiếu nhập hàng, trả nhà cung cấp, kiểm kho, công nợ khách, công nợ nhà cung cấp, nhập/xuất Excel (kèm nạp dữ liệu mẫu),
+  người dùng và phân quyền, nhật ký thao tác, sao lưu, cài đặt cửa hàng
+- App bỏ các màn hình đó cùng hóa đơn, hàng hóa, khuyến mãi, khách hàng, nhà cung cấp, báo cáo. Còn: bán hàng, khách trả hàng,
+  tra cứu giá, thu nợ, kết toán, cài đặt (máy in, đổi mật khẩu). App không còn nối vào SQL Server, không cập nhật CSDL
+- Trả tiền nhập hàng, trả nhà cung cấp, nhận tiền nhà cung cấp hoàn lại phải chọn tiền từ két của ca đang mở hay nguồn khác
+- Người được cấp quyền quản lý người dùng nhưng không phải admin thì không đặt lại được mật khẩu của người có quyền cao hơn mình
+- PDF trên web in đúng tên cửa hàng đã đặt; sao kê ghi đúng "Trả hàng, trừ vào nợ"; nhật ký đăng nhập ghi tên người đăng nhập
+- Cài đặt cũ trong `settings.json` không còn tự chép vào CSDL (bản giai đoạn 1 và 2 đã làm một lần)
+
+Chưa làm: giai đoạn 4 và 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
 
 ## Đã xong
 
@@ -95,5 +104,5 @@ Giai đoạn 2:
 - `dotnet test HardwareHub.slnx` (integration test cần SQL Server tại `Server=.`)
 - Web: `cd web && npm run lint && npm run build`. Kịch bản trình duyệt: mở API với một CSDL thử **trống**, rồi
   `HARDWAREHUB_URL=http://127.0.0.1:5180 npm run e2e` (kịch bản tự tạo tài khoản và dữ liệu, nên mỗi lần chạy cần CSDL trống)
-- `HardwareHub.exe --smoke` (bản Debug, cần API đang chạy, **chỉ dùng CSDL thử**): bán thử một đơn rồi mở lần lượt mọi màn hình,
+- `HardwareHub.exe --smoke` (bản Debug): mở API trên **CSDL thử** ở cổng khác 5180, đặt `Api__BaseUrl` trỏ tới đó; bán thử một đơn rồi mở lần lượt mọi màn hình,
   ghi `SMOKE ok` vào log, chụp hình vào `%TEMP%\HardwareHub-smoke`
