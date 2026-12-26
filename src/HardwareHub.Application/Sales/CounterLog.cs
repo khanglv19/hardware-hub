@@ -15,8 +15,12 @@ public sealed record CounterActionDto(DateTime At, string CashierName, Guid? Shi
 public sealed record ShiftReviewDto(Guid ShiftId, string CashierName, DateTime OpenedAt, DateTime? ClosedAt,
     long? ExpectedCash, long? CountedCash, long? Variance, int Removals, int Reprints, int QuickReturns, ShiftFlags Flags);
 
+/// <summary>Ca đang mở, để chọn két trả tiền hoàn. Không kèm số tiền nào (đếm mù).</summary>
+public sealed record OpenShiftItem(Guid ShiftId, string CashierName, DateTime OpenedAt);
+
 public interface ICounterLogReadService
 {
+    Task<IReadOnlyList<OpenShiftItem>> GetOpenShiftsAsync(CancellationToken ct);
     Task<IReadOnlyList<CounterActionDto>> SearchAsync(DateTime from, DateTime to, Guid? shiftId, CounterActionKind? kind, string? text, int take, CancellationToken ct);
     Task<IReadOnlyList<ShiftReviewDto>> GetShiftReviewsAsync(DateTime from, DateTime to, ShiftReviewRules rules, CancellationToken ct);
 }
@@ -48,4 +52,11 @@ internal sealed class GetShiftReviewsHandler(ICounterLogReadService reader, ISto
         var rules = (await settings.GetStoreAsync(ct)).ReviewRules();
         return await reader.GetShiftReviewsAsync(q.From.ToDateTime(TimeOnly.MinValue), q.To.AddDays(1).ToDateTime(TimeOnly.MinValue), rules, ct);
     }
+}
+
+public sealed record ListOpenShiftsQuery : IQuery<IReadOnlyList<OpenShiftItem>>;
+
+internal sealed class ListOpenShiftsHandler(ICounterLogReadService reader) : IQueryHandler<ListOpenShiftsQuery, IReadOnlyList<OpenShiftItem>>
+{
+    public Task<IReadOnlyList<OpenShiftItem>> HandleAsync(ListOpenShiftsQuery q, CancellationToken ct) => reader.GetOpenShiftsAsync(ct);
 }

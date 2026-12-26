@@ -42,9 +42,13 @@ public interface IProductAdminReadService
 
 public sealed record GetProductDetailQuery(Guid Id) : IQuery<ProductDetailDto?>;
 
-internal sealed class GetProductDetailHandler(IProductAdminReadService reader) : IQueryHandler<GetProductDetailQuery, ProductDetailDto?>
+internal sealed class GetProductDetailHandler(IProductAdminReadService reader, ICurrentUser user) : IQueryHandler<GetProductDetailQuery, ProductDetailDto?>
 {
-    public Task<ProductDetailDto?> HandleAsync(GetProductDetailQuery q, CancellationToken ct) => reader.GetAsync(q.Id, ct);
+    public async Task<ProductDetailDto?> HandleAsync(GetProductDetailQuery q, CancellationToken ct)
+    {
+        var detail = await reader.GetAsync(q.Id, ct);
+        return user.Can(Permission.ViewCostAndProfit) ? detail : detail is null ? null : detail with { AverageCost = 0 };
+    }
 }
 
 public sealed record GetPriceHistoryQuery(Guid ProductId) : IQuery<IReadOnlyList<PriceHistoryDto>>;
@@ -220,15 +224,20 @@ public sealed record ApplyBulkPriceChangeCommand(IReadOnlyList<PriceChangePrevie
     }
 }
 
-internal sealed class ApplyBulkPriceChangeHandler(IRepository<PriceEntry> prices, ICurrentUser user, IClock clock)
+internal sealed class ApplyBulkPriceChangeHandler(IRepository<PriceEntry> prices, IProductAdminReadService reader, ICurrentUser user, IClock clock)
     : ICommandHandler<ApplyBulkPriceChangeCommand, int>
 {
-    public Task<int> HandleAsync(ApplyBulkPriceChangeCommand cmd, CancellationToken ct)
+    public async Task<int> HandleAsync(ApplyBulkPriceChangeCommand cmd, CancellationToken ct)
     {
         var now = clock.Now;
         var rows = cmd.Rows.Where(r => r.NewPrice != r.OldPrice).ToList();
+        // Giá có thể đã đổi từ lúc xem trước (ở máy khác, hoặc bấm áp dụng hai lần): áp dụng tiếp sẽ tăng giá chồng lên nhau
+        var current = (await reader.GetCurrentTierPricesAsync(rows.Select(r => r.ProductId).Distinct().ToList(), now, ct))
+            .ToDictionary(p => (p.ProductUnitId, p.Tier), p => p.Price);
+        if (rows.Any(r => !current.TryGetValue((r.ProductUnitId, r.Tier), out var price) || price != r.OldPrice))
+            throw new DomainException("Giá đã thay đổi sau khi xem trước. Hãy xem trước lại rồi áp dụng.");
         foreach (var r in rows)
             prices.Add(PriceEntry.ForTier(r.ProductId, r.ProductUnitId, r.Tier, new Money(r.NewPrice), now, user.UserId, cmd.Reason.Trim()));
-        return Task.FromResult(rows.Count);
+        return rows.Count;
     }
 }

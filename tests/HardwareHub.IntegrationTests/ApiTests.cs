@@ -23,7 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HardwareHub.IntegrationTests;
 
 /// <summary>API chạy thật trong bộ nhớ trên SQL Server thật, gọi bằng đúng <see cref="HardwareHubClient"/> mà app dùng.</summary>
-public sealed class ApiTests : IAsyncLifetime
+public sealed partial class ApiTests : IAsyncLifetime
 {
     private const string OwnerPassword = "matkhau123";
     private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>

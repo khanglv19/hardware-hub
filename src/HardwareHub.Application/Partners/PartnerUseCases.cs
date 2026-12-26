@@ -152,7 +152,7 @@ internal sealed class SearchSuppliersHandler(IPartnerReadService reader) : IQuer
 public sealed record SaveSupplierCommand(Guid? Id, string? Code, string Name, string? Phone, string? Address, string? Note, bool IsActive = true)
     : ICommand<Guid>, IRequirePermission, IValidatable
 {
-    public Permission RequiredPermission => Permission.ReceiveGoods;
+    public Permission RequiredPermission => Permission.ManageSuppliers;
 
     public IEnumerable<string> Validate()
     {

@@ -1,6 +1,7 @@
 using HardwareHub.Api.Security;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions;
+using HardwareHub.Application.Documents;
 using HardwareHub.Application.Sales;
 using HardwareHub.Contracts;
 using HardwareHub.Domain.Identity;
@@ -22,5 +23,21 @@ internal static class InvoiceEndpoints
             .Require(Permission.ProcessReturns);
         // Mỗi lần gọi là một lần in, từ lần thứ hai là "Bản in lại" và có trong nhật ký
         invoices.MapPost("/{id:guid}/print", (Guid id, IDispatcher app, CancellationToken ct) => app.SendAsync(new PrintInvoiceCommand(id), ct));
+
+        // Web không gửi thẳng ra máy in được: mở PDF rồi in từ trình duyệt. Cũng tính là một lần in
+        invoices.MapPost("/{id:guid}/pdf", async (Guid id, PaperSize? paper, IDispatcher app, IDocumentRenderer renderer, CancellationToken ct) =>
+        {
+            var (invoice, copy) = await app.SendAsync(new PrintInvoiceCommand(id), ct);
+            return Results.File(renderer.RenderPdf(new InvoicePrint(invoice, copy), paper ?? PaperSize.A5), "application/pdf");
+        }).Require(Permission.ViewInvoices);
+        invoices.MapPost("/{id:guid}/cancel", async (Guid id, CancelInvoiceRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
+        {
+            var invoice = await app.QueryAsync(new GetInvoiceQuery(id), ct) ?? throw new NotFoundException("hóa đơn", id);
+            if (invoice.Paid > 0 && r.RefundFrom is null) throw new ValidationException(["Chọn tiền hoàn cho khách lấy từ két của ca nào hay từ nguồn khác."]);
+            await app.SendAsync(new CancelInvoiceCommand(id, r.Reason, null, r.RefundFrom, r.RefundShiftId, key.Value), ct);
+            return await app.QueryAsync(new GetInvoiceQuery(id), ct);
+        }).Require(Permission.CancelCompletedInvoice);
+        api.MapGet("/shifts/open", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new ListOpenShiftsQuery(), ct))
+            .Require(Permission.CancelCompletedInvoice);
     }
 }

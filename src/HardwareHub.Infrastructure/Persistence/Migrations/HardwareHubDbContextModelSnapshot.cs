@@ -1351,6 +1351,9 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("RefundedFrom")
+                        .HasColumnType("int");
+
                     b.Property<long>("RoundingDiscount")
                         .HasColumnType("bigint");
 

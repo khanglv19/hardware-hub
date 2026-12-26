@@ -74,6 +74,7 @@ internal sealed class SalesReadService(HardwareHubDbContext db) : ISalesReadServ
         if (inv is null) return null;
         var customer = await db.Customers.AsNoTracking().FirstAsync(c => c.Id == inv.CustomerId, ct);
         var cashier = await db.Users.AsNoTracking().Where(u => u.Id == inv.CashierId).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) ?? "";
+        var cancelledBy = inv.CancelledBy is { } by ? await db.Users.AsNoTracking().Where(u => u.Id == by).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) : null;
 
         var totalDebt = (await DebtSql.OutstandingAsync(db, PartyType.Customer, [customer.Id], ct)).GetValueOrDefault(customer.Id);
         var thisItem = await db.DebtItems.AsNoTracking().FirstOrDefaultAsync(d => d.SourceDocumentId == inv.Id && !d.IsVoided, ct);
@@ -88,7 +89,7 @@ internal sealed class SalesReadService(HardwareHubDbContext db) : ISalesReadServ
             lines, inv.Payments.Select(p => new InvoicePaymentDto(p.Method, p.Amount.Amount)).ToList(),
             lines.Sum(l => l.Amount + l.Discount), lines.Sum(l => l.Discount), inv.OrderDiscount.Amount, inv.RoundingDiscount.Amount,
             inv.Total.Amount, inv.PaidAmount.Amount, inv.DebtAmount.Amount,
-            totalDebt - thisOutstanding, totalDebt, inv.CancelReason);
+            totalDebt - thisOutstanding, totalDebt, inv.CancelReason, inv.CancelledAt, cancelledBy, inv.RefundedFrom, inv.PrintCount);
     }
 
     public async Task<IReadOnlyList<InvoiceListItem>> SearchInvoicesAsync(DateOnly from, DateOnly to, Guid? customerId, string? number, int take, CancellationToken ct)

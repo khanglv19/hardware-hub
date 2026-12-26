@@ -10,6 +10,11 @@ public static class ApiProtocol
     /// <summary>Khóa chống ghi trùng cho thanh toán, thu nợ, trả hàng, chi vặt, kết toán.</summary>
     public const string IdempotencyHeader = "Idempotency-Key";
 
+    /// <summary>
+    /// Web gửi kèm đầu mục này ở mọi yêu cầu ghi. Trang của nơi khác không gửi được (trình duyệt chặn), nên không mượn được cookie đăng nhập.
+    /// </summary>
+    public const string WebHeader = "X-HardwareHub-Web";
+
     /// <summary>Tên trường camelCase, enum viết bằng chữ để log và web dễ đọc.</summary>
     public static void Configure(JsonSerializerOptions options)
     {
