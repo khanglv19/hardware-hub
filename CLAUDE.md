@@ -12,6 +12,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API tự áp dụng khi mở; app không chạm CSDL)
 - Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho API và mở ở cổng khác (`--urls http://127.0.0.1:5181`); app đặt `Api__BaseUrl` trỏ tới cổng đó. Xong thì xóa CSDL tạm. `HardwareHub.exe --smoke` từ chối chạy với cổng 5180.
 
+- Tài liệu Word: sửa `docs/docgen/build.ts` (bảng CSDL ở `tables.ts`) rồi `cd docs/docgen && npm install && npm run build`. Sửa tính năng thì sửa luôn ở đó.
 - Cloudflare: `cd cloud && npm run check && npm test`; mở web như từ xa: `npm run local` (đọc đầu tệp `cloud/test/run-local.mts`); kịch bản từ xa: `cd web && npm run e2e:remote`; đưa lên thật: `deploy/setup-cloud.ps1` (xem `docs/truy-cap-tu-xa.md`)
 
 ## Quy ước

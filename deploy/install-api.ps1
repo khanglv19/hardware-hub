@@ -57,8 +57,13 @@ if (-not $existing) {
     & sc.exe failure $service reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 }
 
+# Đường dẫn có dấu cách phải nằm trong ngoặc kép; đặt cả khi cài lại vì -InstallDir có thể đã đổi
+$changed = Get-CimInstance Win32_Service -Filter "Name='$service'" |
+    Invoke-CimMethod -MethodName Change -Arguments @{ PathName = "`"$InstallDir\HardwareHub.Api.exe`"" }
+if ($changed.ReturnValue -ne 0) { throw "Không đặt được đường dẫn dịch vụ (mã $($changed.ReturnValue))." }
+
 # Cấu hình riêng của máy này nằm trong biến môi trường của dịch vụ, không ghi vào repo
-$settings = @("ConnectionStrings__HardwareHub=Server=$SqlServer;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True")
+$settings = @("ConnectionStrings__HardwareHub=Server=$SqlServer;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True", "Backup__Folder=$BackupDir")
 if ($LogHubApiKey) { $settings += "LogHub__ApiKey=$LogHubApiKey" }
 # Cài lại thì giữ các mục đã đặt trước đó (khóa LogHub, bản sao báo cáo do setup-cloud.ps1 đặt)
 $serviceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$service"

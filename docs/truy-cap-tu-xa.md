@@ -58,6 +58,7 @@ Workers VPC đang trong giai đoạn thử nghiệm và miễn phí. Nếu Cloud
 ## Thử trên máy lập trình, không cần tài khoản
 
 ```powershell
+cd web; npm install; npm run build; cd ..   # cổng cần trang web đã đóng gói
 cd cloud; npm install
 npm run check; npm test     # kiểm tra kiểu và 6 kịch bản của cổng
 npm run local               # http://127.0.0.1:8787 đóng vai web từ xa

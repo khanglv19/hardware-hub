@@ -44,7 +44,13 @@ Giai đoạn 4, truy cập từ xa (`cloud/`, `deploy/setup-cloud.ps1`, hướng
 - Trang Sao lưu hiện giờ gửi bản sao lần cuối, lỗi nếu có và nút "Gửi ngay"
 - Đã thử trọn đường đi trên máy lập trình bằng bản chạy thử của Cloudflare (cổng, D1, tắt máy, bật lại). Chưa thử trên Cloudflare thật
 
-Chưa làm: giai đoạn 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
+- Đã thử trên Windows 26/12/2026: build, 124 test, 6 test cổng, 10 kịch bản web, 1 kịch bản từ xa đều đạt
+
+Giai đoạn 5, cài đặt và tài liệu:
+- File Word viết lại theo bản tách app và web, tạo từ `docs/docgen` (sửa ở đó rồi `npm run build`); đã bỏ mật khẩu quản trị khỏi tài liệu
+- `install-api.ps1`: `-BackupDir` giờ là thư mục sao lưu mặc định của máy chủ, cài lại với `-InstallDir` khác thì dịch vụ chạy đúng bản mới
+- Chưa làm, cần chủ dự án vì phải có quyền quản trị Windows và tài khoản Cloudflare: chạy `install-api.ps1`, thử dịch vụ tự chạy lại
+  khi mở máy, chạy `setup-cloud.ps1`, thử tắt máy với địa chỉ thật; in ra máy in thật
 
 ## Đã xong
 

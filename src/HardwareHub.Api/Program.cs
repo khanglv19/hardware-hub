@@ -15,6 +15,8 @@ builder.Host.UseWindowsService(o => o.ServiceName = "HardwareHubApi");
 builder.AddLogging();
 
 builder.Services.AddApplication();
+// Thư mục sao lưu mặc định do install-api.ps1 đặt; quản trị đổi trên web thì theo web
+builder.Services.AddSingleton(builder.Configuration.GetSection(BackupOptions.Section).Get<BackupOptions>() ?? new BackupOptions());
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("HardwareHub")
                                    ?? throw new InvalidOperationException("Thiếu chuỗi kết nối 'HardwareHub' trong appsettings.json."));
 builder.Services.AddSingleton<IDocumentRenderer, DocumentRenderer>();

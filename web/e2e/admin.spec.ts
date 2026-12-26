@@ -258,7 +258,7 @@ test("nhập Excel phải xem trước, nhập lại không thêm trùng", async
   expect((await report).suggestedFilename()).toMatch(/\.xlsx$/);
 });
 
-test("tạo thu ngân, sửa cài đặt, sao lưu và xem nhật ký", async ({ page, playwright, baseURL }) => {
+test("tạo thu ngân, sửa cài đặt và xem nhật ký", async ({ page, playwright, baseURL }) => {
   await open(page, "Người dùng");
   await page.getByRole("button", { name: "Thêm người dùng" }).click();
   const sheet = page.getByRole("dialog");

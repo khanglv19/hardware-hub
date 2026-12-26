@@ -139,7 +139,7 @@ Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-l
 2. Web: đăng nhập, báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp, nhật ký quầy và ca cần xem lại (xong, xem [PROGRESS.md](PROGRESS.md)).
 3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app (xong).
 4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt (xong phần mã, xem mục 8; đưa lên thật cần tài khoản Cloudflare).
-5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word.
+5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word (tài liệu xong; chờ chủ dự án chạy hai script cài bằng quyền quản trị).
 
 ## 8. Truy cập từ xa và bản sao báo cáo
 
