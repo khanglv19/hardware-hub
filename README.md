@@ -11,7 +11,7 @@ Kiến trúc: **Client–Server 3 tầng, Modular Monolith + Layered + Event-Dri
 ## Yêu cầu
 
 - Windows 10 1809+ hoặc Windows 11, .NET SDK 10+
-- Node.js 22+ để build web quản trị
+- Node.js 22.18+ để build web quản trị
 - SQL Server (Express/Developer) chạy ở máy cục bộ (`Server=.`); đổi trong `appsettings.json` của cả `HardwareHub.Api` và `HardwareHub.App` nếu khác
 
 ## Chạy

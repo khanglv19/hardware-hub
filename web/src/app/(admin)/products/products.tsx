@@ -64,6 +64,7 @@ export function Products() {
                 return priced.map((u) => (
                   <span key={u.id} className="block">
                     {money(u.retailPrice!)}/{u.name}
+                    {u.counterPrice !== u.retailPrice && <span className="block text-muted">Quầy bán {money(u.counterPrice!)}</span>}
                   </span>
                 ));
               },

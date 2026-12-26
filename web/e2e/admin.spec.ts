@@ -46,7 +46,14 @@ test.beforeAll(async ({ playwright }) => {
 // Các kịch bản dùng chung dữ liệu tạo ở trên nên chạy lần lượt, một cái hỏng thì dừng
 test.describe.configure({ mode: "serial" });
 
-test.beforeEach(({ page }) => signIn(page));
+// Trang vẫn chạy khi thiếu tệp tải trước, nên phải bắt riêng lỗi 404
+let missing: string[] = [];
+test.beforeEach(async ({ page }) => {
+  missing = [];
+  page.on("response", (r) => r.status() === 404 && missing.push(r.url()));
+  await signIn(page);
+});
+test.afterEach(() => expect(missing).toEqual([]));
 
 test("thêm hàng, đặt giá, đổi giá hàng loạt", async ({ page }) => {
   await open(page, "Hàng và giá bán");

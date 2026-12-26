@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 /* Màu lấy từ chính cửa hàng: xanh thép, đỏ sơn chống rỉ, vàng thước cuộn. */
+/* Màn hình thấp như 1366x768: thu gọn menu để thấy hết các mục */
+@custom-variant short (@media (max-height: 800px));
+
 @theme {
   --color-ink: #1b262d;
   --color-muted: #56656f;

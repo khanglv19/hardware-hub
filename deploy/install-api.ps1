@@ -39,7 +39,7 @@ Write-Host 'Đóng gói web quản trị...'
 Push-Location (Join-Path $PSScriptRoot '..\web')
 try {
     & npm.cmd ci
-    if ($LASTEXITCODE -ne 0) { throw 'Không tải được thư viện cho web. Máy cần Node.js 22 trở lên và có mạng.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Không tải được thư viện cho web. Máy cần Node.js 22.18 trở lên và có mạng.' }
     & npm.cmd run build
     if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại.' }
 }

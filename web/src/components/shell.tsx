@@ -12,7 +12,7 @@ import { NAV, NAV_ITEMS } from "./nav";
 import { Button, ErrorNote } from "./ui";
 
 const itemClass = (active: boolean) =>
-  `flex min-h-10 lg:min-h-9 items-center gap-3 border-l-4 px-4 text-sm ${active ? "border-tape bg-white/10 font-medium text-white" : "border-transparent text-white/80 hover:bg-white/5 hover:text-white"}`;
+  `flex min-h-10 lg:min-h-9 lg:short:min-h-8 items-center gap-3 border-l-4 px-4 text-sm ${active ? "border-tape bg-white/10 font-medium text-white" : "border-transparent text-white/80 hover:bg-white/5 hover:text-white"}`;
 
 /** Trang chi tiết như /products/edit/ vẫn sáng mục cha trong menu. */
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -84,8 +84,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               const items = group.items.filter((i) => can(i.permission));
               if (items.length === 0) return null;
               return (
-                <div key={group.title} className="mb-3">
-                  <h2 className="px-5 py-1 text-xs text-white/60">{group.title}</h2>
+                <div key={group.title} className="mb-3 lg:short:mb-1">
+                  <h2 className="px-5 py-1 text-xs lg:short:py-0.5 text-white/60">{group.title}</h2>
                   {items.map((item) => (
                     <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={isActive(item.href, path) ? "page" : undefined} className={itemClass(isActive(item.href, path))}>
                       <item.icon aria-hidden className="size-4 shrink-0" />

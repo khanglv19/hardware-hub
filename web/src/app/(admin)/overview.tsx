@@ -45,6 +45,13 @@ export function Overview() {
             <p className="mt-2 text-sm text-muted">
               {d.todayInvoices} hóa đơn{d.includesCost && <>, lãi gộp {money(d.todayGrossProfit)}</>}
             </p>
+            {d.monthMissingCost > 0 && (
+              <p className="mt-1 text-sm">
+                <Link href="/sales/" className="text-oxide underline-offset-4 hover:underline">
+                  {d.monthMissingCost} mặt hàng bán trong tháng chưa có giá vốn, nên lãi gộp đang cao hơn thực tế
+                </Link>
+              </p>
+            )}
             <div className="mt-8 mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="narrow text-lg font-semibold">Doanh thu từng ngày trong tháng này</h2>
               <p className="text-sm text-muted">

@@ -14,6 +14,7 @@ export function Sales() {
   const [range, setRange] = useState(() => ({ from: monthStart(todayIso()), to: todayIso() }));
   const report = useQuery({ queryKey: ["reports", "sales", range], queryFn: async () => ({ ...(await api.get<SalesReport>("reports/sales", range)), range }), placeholderData: keepPreviousData });
   const r = report.data;
+  const missingCost = r?.products.filter((p) => p.missingCost).length ?? 0;
   const summary = r && [
     ["Doanh thu", money(r.revenue)],
     ["Số hóa đơn", quantity(r.days.reduce((n, d) => n + d.invoices, 0))],
@@ -40,6 +41,7 @@ export function Sales() {
               ))}
             </dl>
           )}
+          {missingCost > 0 && <p className="mb-4 text-sm text-oxide">{missingCost} mặt hàng được bán khi chưa có giá vốn (chưa nhập kho), nên lãi gộp ở đây cao hơn thực tế.</p>}
           {r && <SalesChart days={r.days} {...r.range} showProfit={r.includesCost} />}
         </Panel>
         <Panel title="Theo ngày">
@@ -75,7 +77,7 @@ export function Sales() {
               { header: "Tên hàng", wrap: true, cell: (p) => p.name },
               { header: "Số lượng", right: true, cell: (p) => `${quantity(p.baseQuantity)} ${p.baseUnit}` },
               { header: "Doanh thu", right: true, cell: (p) => money(p.revenue) },
-              ...(r?.includesCost ? [{ header: "Lãi gộp", right: true, hideBelow: "sm" as const, cell: (p: ProductSales) => money(p.grossProfit) }] : []),
+              ...(r?.includesCost ? [{ header: "Lãi gộp", right: true, hideBelow: "sm" as const, cell: (p: ProductSales) => <>{money(p.grossProfit)}{p.missingCost && <span className="block text-oxide">Chưa có giá vốn</span>}</> }] : []),
             ]}
           />
         </Panel>

@@ -13,7 +13,11 @@ public sealed record StockRow(Guid ProductId, string Code, string Name, string? 
 /// <summary>Doanh thu đã trừ hàng khách trả trong ngày (<paramref name="Returns"/>); giá vốn đã trừ phần nhập lại kho.</summary>
 public sealed record SalesDayRow(DateOnly Date, int Invoices, long Revenue, long Discounts, long Cost, long GrossProfit, long Cash, long Transfer, long Debt, long Returns = 0);
 
-public sealed record ProductSalesRow(Guid ProductId, string Code, string Name, string BaseUnit, decimal BaseQuantity, long Revenue, long Cost, long GrossProfit);
+public sealed record ProductSalesRow(Guid ProductId, string Code, string Name, string BaseUnit, decimal BaseQuantity, long Revenue, long Cost, long GrossProfit)
+{
+    /// <summary>Có lần bán khi hàng chưa có giá vốn (chưa nhập kho), nên lãi gộp đang cao hơn thực tế.</summary>
+    public bool MissingCost { get; init; }
+}
 
 public sealed record SalesReport(DateOnly From, DateOnly To, IReadOnlyList<SalesDayRow> Days, IReadOnlyList<ProductSalesRow> Products,
     int CancelledInvoices, long CashExpenses, bool IncludesCost)
@@ -27,7 +31,11 @@ public sealed record SalesReport(DateOnly From, DateOnly To, IReadOnlyList<Sales
 public sealed record DebtAgingRow(Guid PartyId, string Code, string Name, string? Phone, long Total, long Current, long Days31To60, long Days61To90, long Over90, long Overdue);
 
 public sealed record DashboardDto(long TodayRevenue, int TodayInvoices, long TodayGrossProfit, long MonthRevenue, long MonthGrossProfit,
-    long Receivables, long OverdueReceivables, long Payables, int LowStockCount, int NegativeStockCount, long StockValue, bool IncludesCost);
+    long Receivables, long OverdueReceivables, long Payables, int LowStockCount, int NegativeStockCount, long StockValue, bool IncludesCost)
+{
+    /// <summary>Số mặt hàng đã bán trong tháng khi chưa có giá vốn.</summary>
+    public int MonthMissingCost { get; init; }
+}
 
 public interface IReportReadService
 {
@@ -72,7 +80,7 @@ internal sealed class SalesReportHandler(IReportReadService reader, ICurrentUser
         {
             IncludesCost = false,
             Days = report.Days.Select(d => d with { Cost = 0, GrossProfit = 0 }).ToList(),
-            Products = report.Products.Select(p => p with { Cost = 0, GrossProfit = 0 }).ToList(),
+            Products = report.Products.Select(p => p with { Cost = 0, GrossProfit = 0, MissingCost = false }).ToList(),
         };
     }
 }
@@ -105,6 +113,9 @@ internal sealed class DashboardHandler(IReportReadService reader, ICurrentUser u
         return new DashboardDto(day?.Revenue ?? 0, day?.Invoices ?? 0, cost ? day?.GrossProfit ?? 0 : 0,
             month.Revenue, cost ? month.GrossProfit : 0,
             receivables.Sum(r => r.Total), receivables.Sum(r => r.Overdue), payables.Sum(r => r.Total),
-            stock.Count(s => s.IsLow), stock.Count(s => s.IsNegative), cost ? stock.Sum(s => s.Value) : 0, cost);
+            stock.Count(s => s.IsLow), stock.Count(s => s.IsNegative), cost ? stock.Sum(s => s.Value) : 0, cost)
+        {
+            MonthMissingCost = cost ? month.Products.Count(p => p.MissingCost) : 0,
+        };
     }
 }

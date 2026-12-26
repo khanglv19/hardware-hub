@@ -3,6 +3,7 @@ using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Catalog;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
@@ -14,7 +15,11 @@ public sealed record NamedItem(Guid Id, string Name);
 
 public sealed record ProductUnitEditDto(Guid Id, string Name, decimal Factor, bool IsBase);
 
-public sealed record TierPriceDto(Guid ProductUnitId, PriceTier Tier, long Price, DateTime EffectiveFrom);
+public sealed record TierPriceDto(Guid ProductUnitId, PriceTier Tier, long Price, DateTime EffectiveFrom)
+{
+    /// <summary>Giá quầy thật sự bán sau khi làm tròn, chưa tính khuyến mãi. Chỉ có khi xem chi tiết mặt hàng.</summary>
+    public long? CounterPrice { get; init; }
+}
 
 public sealed record ProductDetailDto(
     Guid Id, string Code, string Name, string? Aliases, string? Specification, Guid? CategoryId, Guid? BrandId,
@@ -42,12 +47,17 @@ public interface IProductAdminReadService
 
 public sealed record GetProductDetailQuery(Guid Id) : IQuery<ProductDetailDto?>;
 
-internal sealed class GetProductDetailHandler(IProductAdminReadService reader, ICurrentUser user) : IQueryHandler<GetProductDetailQuery, ProductDetailDto?>
+internal sealed class GetProductDetailHandler(IProductAdminReadService reader, IStoreSettings settings, ICurrentUser user) : IQueryHandler<GetProductDetailQuery, ProductDetailDto?>
 {
     public async Task<ProductDetailDto?> HandleAsync(GetProductDetailQuery q, CancellationToken ct)
     {
-        var detail = await reader.GetAsync(q.Id, ct);
-        return user.Can(Permission.ViewCostAndProfit) ? detail : detail is null ? null : detail with { AverageCost = 0 };
+        if (await reader.GetAsync(q.Id, ct) is not { } detail) return null;
+        var rounding = (await settings.GetStoreAsync(ct)).Rounding();
+        return detail with
+        {
+            AverageCost = user.Can(Permission.ViewCostAndProfit) ? detail.AverageCost : 0,
+            Prices = detail.Prices.Select(p => p with { CounterPrice = rounding.UnitPrice(new Money(p.Price)).Amount }).ToList(),
+        };
     }
 }
 

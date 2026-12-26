@@ -167,6 +167,30 @@ public sealed partial class ApiTests
     }
 
     [Fact]
+    public async Task Web_shows_the_rounded_counter_price_and_sales_without_cost()
+    {
+        using var web = await WebAsync();
+        (await GetAsync<List<ProductSearchItem>>(web, "products?search=LED9")).ShouldHaveSingleItem().Units.ShouldHaveSingleItem().CounterPrice.ShouldBe(45_000);
+        var price = (await GetAsync<ProductDetailDto>(web, $"products/{_product}")).Prices.ShouldHaveSingleItem();
+        price.Price.ShouldBe(45_480);
+        price.CounterPrice.ShouldBe(45_000);
+
+        await SellAsync(1);
+        (await GetAsync<DashboardDto>(web, "reports/dashboard")).MonthMissingCost.ShouldBe(0);
+
+        // Bán hàng chưa nhập kho: giá vốn bằng 0 nên báo cáo phải nói rõ
+        var created = await ReadAsync<ProductDetailDto>(await PostAsync(web, "products", new
+        {
+            code = "MOI1", name = "Hàng chưa nhập", baseUnit = "cái", units = Array.Empty<object>(),
+            prices = new[] { new { unitName = "cái", tier = "Retail", price = 20_000 } },
+        }));
+        var cart = await _cashier.AddCartItemAsync(created.Id, created.Units.Single().Id, 1);
+        await _cashier.CheckoutAsync(Pay(cart, cart.Total), NewKey());
+        (await GetAsync<SalesReport>(web, $"reports/sales?{Period}")).Products.Where(p => p.MissingCost).ShouldHaveSingleItem().Code.ShouldBe("MOI1");
+        (await GetAsync<DashboardDto>(web, "reports/dashboard")).MonthMissingCost.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Customers_suppliers_and_invoice_pdf_on_the_web()
     {
         using var web = await WebAsync();

@@ -34,6 +34,7 @@ export interface Dashboard {
   lowStockCount: number;
   negativeStockCount: number;
   stockValue: number;
+  monthMissingCost: number;
   includesCost: boolean;
 }
 
@@ -58,6 +59,8 @@ export interface ProductSales {
   baseQuantity: number;
   revenue: number;
   grossProfit: number;
+  /** Có lần bán khi hàng chưa có giá vốn nên lãi đang cao hơn thực tế. */
+  missingCost: boolean;
 }
 
 export interface SalesReport {
@@ -175,13 +178,15 @@ export interface ProductItem {
   baseUnit: string;
   onHand: number;
   isDiscontinued: boolean;
-  units: (ProductUnit & { retailPrice: number | null })[];
+  units: (ProductUnit & { retailPrice: number | null; counterPrice: number | null })[];
 }
 
 export interface TierPrice {
   productUnitId: string;
   tier: PriceTier;
   price: number;
+  /** Giá quầy bán sau khi làm tròn. */
+  counterPrice: number;
 }
 
 export interface ProductDetail {

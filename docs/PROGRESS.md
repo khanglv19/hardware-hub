@@ -24,7 +24,10 @@ Giai đoạn 2, web quản trị (`web/`, Next.js xuất trang tĩnh, API phục
 - Đổi giá hàng loạt: giá đã đổi sau lúc xem trước thì phải xem trước lại
 - Menu chỉ hiện việc được cấp quyền, API vẫn kiểm tra quyền ở từng yêu cầu. Dùng được trên điện thoại
 - Các màn hình quản trị cũ trong app còn giữ tới hết giai đoạn 3
-- Chưa thử trên Windows: bản app sau giai đoạn 2, `deploy/install-api.ps1`, in ra máy in thật
+- Trang hàng và giá bán ghi rõ "Quầy bán ..." khi giá làm tròn khác giá đã đặt; báo cáo ghi rõ mặt hàng bán khi chưa có giá vốn
+- Đã thử trên Windows 26/12/2026: build, 111 test, `--smoke`, kịch bản trình duyệt đều đạt. Next.js build trên Windows đặt sai tên tệp tải trước,
+  `web/scripts/fix-windows-export.mts` sửa lại sau mỗi lần build
+- Chưa thử: `deploy/install-api.ps1`, in ra máy in thật
 
 Chưa làm: giai đoạn 3 đến 5 (xem `docs/architecture.md` mục 7). File Word cập nhật ở giai đoạn 5, hiện vẫn mô tả bản một app.
 
