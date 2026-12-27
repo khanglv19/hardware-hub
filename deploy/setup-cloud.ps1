@@ -27,12 +27,19 @@ $guid = '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 $statePath = Join-Path $cloud 'setup.local.json'
 $state = @{ D1Id = ''; TunnelId = ''; ShopServiceId = ''; TeamDomain = ''; AccessAud = '' }
 
+# Node cài bằng nvm có khi chỉ có npm.exe. Không gọi "npm" trơn vì có thể trúng npm.ps1, bị chính sách chạy script chặn.
+function Find-Tool([string]$Name) {
+    $tool = Get-Command "$Name.cmd", "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $tool) { throw "Không tìm thấy $Name. Cài Node.js 22.18 trở lên rồi mở lại PowerShell." }
+    $tool.Source
+}
+
 function Save-State { $state | ConvertTo-Json | Set-Content $statePath -Encoding UTF8 }
 
 function Invoke-Npm([string]$Folder, [string[]]$Arguments) {
     Push-Location $Folder
     try {
-        & npm.cmd @Arguments | Out-Host
+        & (Find-Tool 'npm') @Arguments | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "npm $($Arguments -join ' ') thất bại." }
     }
     finally { Pop-Location }
@@ -42,7 +49,7 @@ function Invoke-Npm([string]$Folder, [string[]]$Arguments) {
 function Invoke-Wrangler([string[]]$Arguments) {
     Push-Location $cloud
     try {
-        & npx.cmd wrangler @Arguments | Tee-Object -Variable output | Out-Host
+        & (Find-Tool 'npx') wrangler @Arguments | Tee-Object -Variable output | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "wrangler $($Arguments[0..1] -join ' ') thất bại. Xem thông báo ở trên." }
         return ($output -join "`n")
     }
@@ -101,7 +108,7 @@ Invoke-Npm $cloud @('ci')
 
 Write-Host '2/6 Đăng nhập Cloudflare...'
 Push-Location $cloud
-& npx.cmd wrangler whoami --json | Out-Null
+& (Find-Tool 'npx') wrangler whoami --json | Out-Null
 $signedIn = $LASTEXITCODE -eq 0
 Pop-Location
 if (-not $signedIn) { Invoke-Wrangler @('login') | Out-Null }
