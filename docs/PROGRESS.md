@@ -46,6 +46,11 @@ Giai đoạn 4, truy cập từ xa (`cloud/`, `deploy/setup-cloud.ps1`, hướng
 
 - Đã thử trên Windows 26/12/2026: build, 124 test, 6 test cổng, 10 kịch bản web, 1 kịch bản từ xa đều đạt
 
+Màn hình bán hàng, theo góp ý của chủ dự án 27/12/2026:
+- Hàng vừa quét, nhập mã hoặc tìm theo tên nằm ở khung chờ; Enter lần nữa hoặc quét hàng khác thì mới lên danh sách.
+  Máy chủ vẫn giữ và ghi nhật ký ngay lúc quét, nên bỏ hàng đang chờ cũng để lại dấu vết; tổng tiền tính cả hàng đang chờ
+- Bỏ ô chọn đơn vị trong danh sách. Hàng nhiều đơn vị: quét mã vạch ra đúng đơn vị của mã đó, nhập mã 6 số ra đơn vị đầu tiên có giá
+
 Giai đoạn 5, cài đặt và tài liệu:
 - File Word viết lại theo bản tách app và web, tạo từ `docs/docgen` (sửa ở đó rồi `npm run build`); đã bỏ mật khẩu quản trị khỏi tài liệu
 - `install-api.ps1`: `-BackupDir` giờ là thư mục sao lưu mặc định của máy chủ, cài lại với `-InstallDir` khác thì dịch vụ chạy đúng bản mới

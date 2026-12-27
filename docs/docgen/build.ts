@@ -112,7 +112,7 @@ const content: Block[] = [
   h2("2.5. Các quy trình"),
   h3("Bán hàng tại quầy"),
   ...steps([
-    "Quét mã vạch, hoặc gõ mã, hoặc tìm theo tên không dấu. Hàng vào giỏ ngay với số lượng 1, rồi sửa số lượng nếu cần.",
+    "Quét mã vạch, hoặc gõ mã, hoặc tìm theo tên không dấu. Hàng hiện ở khung chờ bên dưới để nhập số lượng. Enter lần nữa, hoặc quét hàng tiếp theo, thì hàng lên danh sách với số lượng đã nhập, bỏ trống là 1.",
     "Chọn khách và công trình nếu không phải khách lẻ. Giá đổi theo khách. Khách mới thì thêm nhanh bằng tên và số điện thoại.",
     "Bấm THANH TOÁN (F9), nhập tiền mặt, chuyển khoản, MoMo, ZaloPay hoặc kết hợp. Phần thiếu ghi nợ nếu khách còn hạn mức.",
     "Bấm HOÀN TẤT: hóa đơn được đánh số, kho bị trừ, công nợ và tiền trong ca được ghi, hóa đơn in khổ A5 hoặc K80.",
