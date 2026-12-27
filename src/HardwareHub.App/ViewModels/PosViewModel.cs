@@ -133,7 +133,11 @@ public sealed record CashNote(long Value)
 public sealed record HeldOrder(CartDto Order)
 {
     public Guid Id => Order.OrderId ?? Guid.Empty;
-    public string Label => $"{Order.HeldAt:HH:mm} · {Order.CustomerName} · {Order.Lines.Count} dòng · {Format.Money(Order.Total)}";
+    /// <summary>Phần số phía sau của mã đơn, bỏ năm tháng ngày: DQ20261227.0012 → 0012.</summary>
+    public string ShortNumber => ShortNumberOf(Order);
+    public string Label => $"{ShortNumber} · {Order.HeldAt:HH:mm} · {Order.CustomerName} · {Order.Lines.Count} dòng · {Format.Money(Order.Total)}";
+
+    internal static string ShortNumberOf(CartDto order) => order.Number is { } n ? n[(n.LastIndexOf('.') + 1)..] : "";
 }
 
 public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing) : ViewModelBase
@@ -259,12 +263,21 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         Recalculate();
     }
 
-    /// <summary>Tính lại phần khách trả và tiền thối; tổng đơn thì lấy nguyên của máy chủ.</summary>
+    /// <summary>
+    /// Tính lại tổng đơn, phần khách trả và tiền thối. Tổng đơn lấy nguyên của máy chủ; riêng lúc còn hàng ở khung chờ thì
+    /// chỉ cộng những dòng đang hiện trên danh sách. Thanh toán luôn đưa hàng chờ lên trước nên số thu tiền là của máy chủ.
+    /// Mức làm tròn tổng hiện không có chỗ đổi trên web, nên số tạm ở đây dùng mức mặc định.
+    /// </summary>
     private void Recalculate()
     {
-        Subtotal = _cart.Subtotal;
-        RoundingText = _cart.Rounding > 0 ? "+" + Format.Money(_cart.Rounding) : Format.Money(_cart.Rounding);
-        Total = _cart.Total;
+        if (Scanned is null) (Subtotal, Total) = (_cart.Subtotal, _cart.Total);
+        else
+        {
+            Subtotal = ShownLines(_cart).Sum(l => l.Amount);
+            Total = PriceRounding.Default.Total(new Money(Subtotal)).Amount;
+        }
+        var rounding = Total - Subtotal;
+        RoundingText = rounding > 0 ? "+" + Format.Money(rounding) : Format.Money(rounding);
 
         // Chuyển khoản/ví: tự bằng phần còn lại sau tiền mặt khách đưa (trả kết hợp), cho tới khi thu ngân sửa tay.
         var cash = Math.Max(0, (long)CashReceived);
@@ -381,7 +394,11 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
             var quantity = item.Before + item.QuantityOrOne;
             if (_cart.Lines.FirstOrDefault(l => l.Id == item.LineId) is { } line && line.Quantity != quantity)
                 await MutateCartAsync(() => api.ChangeCartLineAsync(item.LineId, quantity));
-            else ShowLines(_cart);
+            else
+            {
+                ShowLines(_cart);
+                Recalculate();
+            }
         }
         if (focusScan) FocusRequested?.Invoke("scan");
     }
@@ -464,6 +481,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         catch
         {
             ShowLines(_cart);
+            Recalculate();
             throw;
         }
         finally { _cartGate.Release(); }
@@ -493,7 +511,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     /// </summary>
     private void ShowLines(CartDto cart)
     {
-        var lines = cart.Lines.Select(l => Scanned is { } s && s.LineId == l.Id ? s.ShownPart(l) : l).OfType<CartLineDto>().ToList();
+        var lines = ShownLines(cart);
         for (var i = Lines.Count - 1; i >= 0; i--)
             if (lines.All(l => l.Id != Lines[i].Id)) Lines.RemoveAt(i);
         foreach (var line in lines)
@@ -502,6 +520,10 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
             else Lines.Add(new CartLineViewModel(this, line));
         }
     }
+
+    /// <summary>Các dòng của giỏ, trừ phần hàng còn ở khung chờ.</summary>
+    private List<CartLineDto> ShownLines(CartDto cart) =>
+        cart.Lines.Select(l => Scanned is { } s && s.LineId == l.Id ? s.ShownPart(l) : l).OfType<CartLineDto>().ToList();
 
     private async Task ShowCustomerAsync(Guid? customerId)
     {
@@ -707,10 +729,11 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     {
         await CommitScannedAsync(focusScan: true);
         if (Lines.Count == 0) return;
+        var number = HeldOrder.ShortNumberOf(_cart);
         await MutateCartAsync(() => api.HoldCartAsync());
         ResetInputs();
         await LoadHeldOrdersAsync();
-        InfoMessage = "Đã treo đơn.";
+        InfoMessage = $"Đã treo đơn {number}.";
     });
 
     /// <summary>Mở lại đơn treo. Đang có giỏ khác thì máy chủ tự treo giỏ đó.</summary>
@@ -721,6 +744,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         await MutateCartAsync(() => api.ResumeHeldOrderAsync(order.Id));
         ResetInputs();
         await LoadHeldOrdersAsync();
+        InfoMessage = $"Đã lấy lại đơn {order.ShortNumber}.";
     });
 
     [RelayCommand]

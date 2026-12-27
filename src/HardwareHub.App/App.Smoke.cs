@@ -89,7 +89,7 @@ public partial class App
     private async Task SellOnceAsync(PosViewModel pos)
     {
         await pos.SubmitScanCommand.ExecuteAsync(SmokeCode);
-        Expect(pos, pos.Lines.Count == 0 && pos.HasScanned && pos.CartLineCount == 1, "hàng vừa quét chờ ở khung dưới");
+        Expect(pos, pos.Lines.Count == 0 && pos.HasScanned && pos.CartLineCount == 1 && pos is { Subtotal: 0, Total: 0 }, "hàng vừa quét chờ ở khung dưới");
         await SaveScreenshotAsync("Pos-vua-quet");
         pos.Scanned!.QuantityText = "2";
         await pos.SubmitQuantityCommand.ExecuteAsync(null);
@@ -99,27 +99,27 @@ public partial class App
         Expect(pos, pos.Total == 180_000, "sửa số lượng trong giỏ");
 
         await pos.SubmitScanCommand.ExecuteAsync(SmokeCode);
-        Expect(pos, pos.Total == 225_000 && pos.Lines is [{ Quantity: 4, AmountText: var amount }] && amount == Format.Money(180_000), "quét lại hàng đã có trong danh sách");
+        Expect(pos, pos is { Subtotal: 180_000, Total: 180_000 } && pos.Lines is [{ Quantity: 4, AmountText: var amount }] && amount == Format.Money(180_000), "quét lại hàng đã có trong danh sách");
         await SaveScreenshotAsync("Pos-gio-hang");
         pos.Lines[0].Quantity = 3;
         await Task.Delay(1000);
-        Expect(pos, pos.Total == 180_000 && pos.HasScanned && pos.Lines is [{ Quantity: 3 }], "sửa danh sách khi còn hàng chờ");
+        Expect(pos, pos.Total == 135_000 && pos.HasScanned && pos.Lines is [{ Quantity: 3 }], "sửa danh sách khi còn hàng chờ");
         pos.Scanned!.QuantityText = SmokeCode; // máy quét gõ mã vào ô số lượng
         await pos.SubmitQuantityCommand.ExecuteAsync(null);
-        Expect(pos, pos.Total == 225_000 && pos.HasScanned && pos.Lines is [{ Quantity: 4 }], "quét tiếp thì hàng chờ lên danh sách");
+        Expect(pos, pos.Total == 180_000 && pos.HasScanned && pos.Lines is [{ Quantity: 4 }], "quét tiếp thì hàng chờ lên danh sách");
         await pos.RemoveLineCommand.ExecuteAsync(pos.Lines[0]);
-        Expect(pos, pos.Total == 45_000 && pos.HasScanned && pos.Lines.Count == 0, "xóa dòng khi còn hàng chờ");
+        Expect(pos, pos.Total == 0 && pos.HasScanned && pos.Lines.Count == 0, "xóa dòng khi còn hàng chờ");
         await pos.DiscardScannedCommand.ExecuteAsync(null);
         Expect(pos, pos.Total == 0 && !pos.HasScanned && pos.CartLineCount == 0, "bỏ hàng vừa quét");
         pos.ProductSearchText = "4*" + SmokeCode;
         await pos.SubmitProductSearchCommand.ExecuteAsync(null);
-        Expect(pos, pos.Total == 180_000 && pos.Lines.Count == 0 && pos.Scanned?.QuantityText == "4", "tìm theo tên cũng chờ ở khung dưới");
+        Expect(pos, pos.Total == 0 && pos.Lines.Count == 0 && pos.Scanned?.QuantityText == "4", "tìm theo tên cũng chờ ở khung dưới");
         Expect(pos, (await pos.GetOpenOrdersAsync()).Count == 1, "tắt app phải bị chặn khi còn giỏ hàng");
 
         await pos.HoldOrderCommand.ExecuteAsync(null);
-        Expect(pos, pos.Lines.Count == 0 && pos.HeldOrders.Count == 1, "treo đơn");
+        Expect(pos, pos.Lines.Count == 0 && pos.HeldOrders is [{ ShortNumber.Length: 4 } held] && held.Label.StartsWith(held.ShortNumber + " · "), "treo đơn");
         await pos.ResumeOrderCommand.ExecuteAsync(pos.HeldOrders[0]);
-        Expect(pos, pos.Lines.Count == 1 && pos.HeldOrders.Count == 0, "mở lại đơn treo");
+        Expect(pos, pos.Lines.Count == 1 && pos.HeldOrders.Count == 0 && pos.Total == 180_000, "mở lại đơn treo");
 
         await pos.OpenPaymentCommand.ExecuteAsync(null);
         pos.PayExactCommand.Execute(null);
