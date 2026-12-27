@@ -14,7 +14,7 @@ using HardwareHub.Domain.Pricing;
 namespace HardwareHub.App.ViewModels;
 
 /// <summary>
-/// Một dòng trong giỏ hàng. Giá và thành tiền do máy chủ tính; ở đây chỉ đổi được số lượng và đơn vị,
+/// Một dòng trong giỏ hàng. Giá và thành tiền do máy chủ tính; ở đây chỉ đổi được số lượng,
 /// mỗi lần đổi là gửi lên máy chủ ngay để ghi nhật ký.
 /// </summary>
 public sealed partial class CartLineViewModel : ObservableObject
@@ -27,7 +27,6 @@ public sealed partial class CartLineViewModel : ObservableObject
     {
         _owner = owner;
         _line = line;
-        Units = line.Units;
         Apply(line);
     }
 
@@ -35,14 +34,14 @@ public sealed partial class CartLineViewModel : ObservableObject
     public Guid ProductId => _line.ProductId;
     public string Name => _line.ProductName;
     public string Code => _line.ProductCode;
-    public IReadOnlyList<CartUnitDto> Units { get; }
+    private CartUnitDto Unit => _line.Units.First(u => u.Id == _line.ProductUnitId);
+    public string UnitName => Unit.Name;
 
-    [ObservableProperty] public partial CartUnitDto SelectedUnit { get; set; }
     [ObservableProperty] public partial double Quantity { get; set; }
 
     public string UnitPriceText => _line.Problem is null ? Format.Money(_line.UnitPrice) : "—";
     public string AmountText => Format.Money(_line.Amount);
-    public string BaseQuantityText => SelectedUnit.IsBase ? "" : $"= {Format.Quantity(_line.Quantity * SelectedUnit.Factor)} {_line.BaseUnit}";
+    public string BaseQuantityText => Unit.IsBase ? "" : $"= {Format.Quantity(_line.Quantity * Unit.Factor)} {_line.BaseUnit}";
     public string PriceSourceText => _line.Problem ?? _line.Source switch
     {
         PriceSource.Customer => "giá riêng",
@@ -52,12 +51,10 @@ public sealed partial class CartLineViewModel : ObservableObject
     };
 
     /// <summary>Hiện đúng những gì máy chủ đang lưu (cũng dùng để trả lại giá trị cũ khi thao tác bị từ chối).</summary>
-    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(SelectedUnit))]
     internal void Apply(CartLineDto line)
     {
         _applying = true;
         _line = line;
-        SelectedUnit = Units.First(u => u.Id == line.ProductUnitId);
         Quantity = (double)line.Quantity;
         _applying = false;
         OnPropertyChanged(nameof(UnitPriceText));
@@ -66,39 +63,47 @@ public sealed partial class CartLineViewModel : ObservableObject
         OnPropertyChanged(nameof(PriceSourceText));
     }
 
-    partial void OnSelectedUnitChanged(CartUnitDto oldValue, CartUnitDto newValue)
-    {
-        if (_applying) return;
-        // Ô chọn đơn vị trong danh sách được tái sử dụng khi cuộn/thêm dòng: lúc gắn lại danh sách nó đẩy null về,
-        // giữ nguyên đơn vị cũ thay vì làm hỏng giá (trước đây gây lỗi văng app).
-        if (newValue is null) { Apply(_line); return; }
-        if (newValue.Id != _line.ProductUnitId) _ = _owner.ChangeLineAsync(this, null, newValue.Id);
-    }
-
     partial void OnQuantityChanged(double value)
     {
         if (_applying) return;
         // Ô số bị xóa trắng hoặc về 0: muốn bỏ hàng thì bấm nút xóa dòng
         if (double.IsNaN(value) || value <= 0) { Apply(_line); return; }
-        if ((decimal)value != _line.Quantity) _ = _owner.ChangeLineAsync(this, (decimal)value, null);
+        if ((decimal)value != _line.Quantity) _ = _owner.ChangeLineAsync(this, (decimal)value);
     }
 }
 
 /// <summary>
-/// Hàng vừa quét: đã nằm trong giỏ với số lượng 1 (máy chủ đã ghi nhật ký), chờ sửa số lượng nếu khách mua nhiều hơn.
+/// Hàng vừa quét, hiện ở khung chờ dưới ô quét mã. Máy chủ đã giữ hàng này trong giỏ và ghi nhật ký ngay lúc quét,
+/// nhưng danh sách hàng chưa hiện nó cho tới khi thu ngân Enter hoặc quét hàng khác.
 /// </summary>
-/// <param name="lineId">Dòng trong giỏ chứa hàng này.</param>
-/// <param name="before">Số lượng của dòng trước khi quét, để số vừa gõ cộng thêm vào.</param>
-public sealed partial class ScannedItem(ProductSearchItem product, ProductUnitDto unit, CartLineDto line, decimal before) : ObservableObject
+/// <param name="held">Số lượng đang chờ mà máy chủ đã cộng vào dòng.</param>
+/// <param name="before">Số lượng đã có trong danh sách trước khi quét, để số vừa gõ cộng thêm vào.</param>
+public sealed partial class ScannedItem(ProductSearchItem product, ProductUnitDto unit, CartLineDto line, decimal held, decimal before) : ObservableObject
 {
+    private CartLineDto _line = line;
+
     public ProductSearchItem Product { get; } = product;
-    public Guid LineId { get; } = line.Id;
-    public decimal Before { get; } = before;
-    public string PriceText => line.Problem ?? $"{Format.Money(line.UnitPrice)} / {unit.Name}";
+    public Guid ProductUnitId => unit.Id;
+    public Guid LineId => _line.Id;
+    public decimal Held { get; } = held;
+    public decimal Before { get; set; } = before;
+    public string PriceText => _line.Problem ?? $"{Format.Money(_line.UnitPrice)} / {unit.Name}";
+
+    /// <summary>Nhận lại dòng mới nhất của máy chủ, ví dụ giá đổi theo khách vừa chọn.</summary>
+    internal void Update(CartLineDto line)
+    {
+        _line = line;
+        OnPropertyChanged(nameof(PriceText));
+    }
+
+    /// <summary>Phần của dòng này đã nằm trong danh sách, không tính số đang chờ; null là chưa có gì.</summary>
+    internal CartLineDto? ShownPart(CartLineDto line) =>
+        Before <= 0 ? null
+        : line with { Quantity = Before, Amount = (long)Math.Round(line.UnitPrice * Before, MidpointRounding.AwayFromZero) };
     public string StockText => $"Tồn {Format.Quantity(Product.OnHand)} {Product.BaseUnit}";
 
     /// <summary>Số lượng đang gõ; để trống thì tính là 1.</summary>
-    [ObservableProperty] public partial string QuantityText { get; set; } = "";
+    [ObservableProperty] public partial string QuantityText { get; set; } = held == 1 ? "" : held.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
     public decimal QuantityOrOne => TryParseQuantity(QuantityText, out var q) ? q : 1;
 
@@ -146,9 +151,12 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     public ObservableCollection<CustomerProjectDto> Projects { get; } = [];
     public ObservableCollection<HeldOrder> HeldOrders { get; } = [];
 
+    /// <summary>Số dòng trong giỏ ở máy chủ, tính cả hàng đang chờ ở khung quét.</summary>
+    public int CartLineCount => _cart.Lines.Count;
+
     public override string? UnfinishedWork =>
         IsPaying ? "Bán hàng: đang ở màn hình thanh toán"
-        : Lines.Count > 0 ? $"Bán hàng: giỏ hàng đang có {Lines.Count} dòng chưa thanh toán"
+        : CartLineCount > 0 ? $"Bán hàng: giỏ hàng đang có {CartLineCount} dòng chưa thanh toán"
         : !string.IsNullOrWhiteSpace(ScanText) ? "Bán hàng: đang nhập mã hàng chưa đưa vào giỏ"
         : HeldOrders.Count > 0 ? $"Bán hàng: đang treo {HeldOrders.Count} đơn"
         : base.UnfinishedWork;
@@ -316,13 +324,16 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
 
         var product = chosen ?? (await api.SearchProductsAsync(text, 1)).FirstOrDefault();
         if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
-        await MutateCartAsync(() => api.AddCartItemAsync(product.Id, DefaultUnit(product).Id, qty));
+        await CommitScannedAsync(focusScan: false);
+        await AddScannedAsync(product, DefaultUnit(product), qty);
         ProductSearchText = "";
         ProductSuggestions.Clear();
+        FocusRequested?.Invoke("quantity");
     });
 
     /// <summary>
-    /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng vào giỏ ngay với số lượng 1 và hiện lên để sửa số lượng.
+    /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng hiện ở khung chờ để sửa số lượng.
+    /// Enter lần nữa, hoặc quét hàng khác, thì hàng đang chờ lên danh sách.
     /// Muốn xem giá mà không bán thì dùng màn hình Tra cứu giá.
     /// </summary>
     [RelayCommand]
@@ -341,16 +352,24 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         }
         var product = match.Product;
         var unit = product.Units.FirstOrDefault(u => u.Id == match.UnitId) ?? DefaultUnit(product);
-        var before = FindLine(product.Id, unit.Id)?.Quantity ?? 0;
-        await MutateCartAsync(() => api.AddCartItemAsync(product.Id, unit.Id, 1));
-        if (FindLine(product.Id, unit.Id) is { } line) Scanned = new ScannedItem(product, unit, line, before);
+        await AddScannedAsync(product, unit, 1);
         ScanText = "";
         FocusRequested?.Invoke("quantity");
     });
 
-    private CartLineDto? FindLine(Guid productId, Guid unitId) => _cart.Lines.FirstOrDefault(l => l.ProductId == productId && l.ProductUnitId == unitId);
+    /// <summary>Gửi hàng lên giỏ ở máy chủ để có giá và nhật ký, rồi để ở khung chờ.</summary>
+    private Task AddScannedAsync(ProductSearchItem product, ProductUnitDto unit, decimal quantity) => MutateCartAsync(async () =>
+    {
+        var before = FindLine(_cart, unit.Id)?.Quantity ?? 0;
+        var cart = await api.AddCartItemAsync(product.Id, unit.Id, quantity);
+        // Đặt trước khi vẽ lại danh sách để hàng đang chờ không nháy lên đó
+        if (FindLine(cart, unit.Id) is { } line) Scanned = new ScannedItem(product, unit, line, quantity, before);
+        return cart;
+    });
 
-    /// <summary>Xong hàng vừa quét: số lượng đã gõ thì cập nhật vào giỏ, chưa gõ thì giữ 1.</summary>
+    private static CartLineDto? FindLine(CartDto cart, Guid unitId) => cart.Lines.FirstOrDefault(l => l.ProductUnitId == unitId);
+
+    /// <summary>Đưa hàng đang chờ lên danh sách với số lượng đã gõ; chưa gõ thì là 1.</summary>
     [RelayCommand]
     private Task CommitScannedAsync() => RunAsync(() => CommitScannedAsync(focusScan: true));
 
@@ -362,6 +381,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
             var quantity = item.Before + item.QuantityOrOne;
             if (_cart.Lines.FirstOrDefault(l => l.Id == item.LineId) is { } line && line.Quantity != quantity)
                 await MutateCartAsync(() => api.ChangeCartLineAsync(item.LineId, quantity));
+            else ShowLines(_cart);
         }
         if (focusScan) FocusRequested?.Invoke("scan");
     }
@@ -375,8 +395,8 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     }
 
     /// <summary>
-    /// Enter ở ô số lượng. Trống hoặc là số lượng: hàng vào giỏ. Là mã hàng (máy quét gõ vào ô này): hàng đang chờ
-    /// vào giỏ với số lượng 1 rồi hiện hàng mới quét.
+    /// Enter ở ô số lượng. Trống hoặc là số lượng: hàng lên danh sách. Là mã hàng (máy quét gõ vào ô này): hàng đang chờ
+    /// lên danh sách với số lượng 1 rồi hiện hàng mới quét.
     /// </summary>
     [RelayCommand]
     private Task SubmitQuantityAsync()
@@ -401,8 +421,12 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     private Task DiscardScannedAsync() => RunAsync(async () =>
     {
         if (Scanned is not { } item) return;
-        await MutateCartAsync(() => item.Before > 0 ? api.ChangeCartLineAsync(item.LineId, item.Before) : api.RemoveCartLineAsync(item.LineId));
-        Scanned = null;
+        await MutateCartAsync(async () =>
+        {
+            var cart = await (item.Before > 0 ? api.ChangeCartLineAsync(item.LineId, item.Before) : api.RemoveCartLineAsync(item.LineId));
+            Scanned = null;
+            return cart;
+        });
         FocusRequested?.Invoke("scan");
     });
 
@@ -449,8 +473,12 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     {
         var customerChanged = cart.CustomerId != Customer?.Id;
         _cart = cart;
+        if (Scanned is { } scanned)
+        {
+            if (FindLine(cart, scanned.ProductUnitId) is { } line) scanned.Update(line);
+            else Scanned = null;
+        }
         ShowLines(cart);
-        if (Scanned is { } s && cart.Lines.All(l => l.Id != s.LineId)) Scanned = null;
         if (customerChanged) await ShowCustomerAsync(cart.CustomerId);
 
         _applyingCart = true;
@@ -460,12 +488,15 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         Recalculate();
     }
 
-    /// <summary>Cập nhật tại chỗ từng dòng để ô đang chọn trên màn hình không bị dựng lại.</summary>
+    /// <summary>
+    /// Hiện giỏ lên danh sách, trừ phần hàng còn ở khung chờ. Cập nhật tại chỗ từng dòng để ô đang chọn trên màn hình không bị dựng lại.
+    /// </summary>
     private void ShowLines(CartDto cart)
     {
+        var lines = cart.Lines.Select(l => Scanned is { } s && s.LineId == l.Id ? s.ShownPart(l) : l).OfType<CartLineDto>().ToList();
         for (var i = Lines.Count - 1; i >= 0; i--)
-            if (cart.Lines.All(l => l.Id != Lines[i].Id)) Lines.RemoveAt(i);
-        foreach (var line in cart.Lines)
+            if (lines.All(l => l.Id != Lines[i].Id)) Lines.RemoveAt(i);
+        foreach (var line in lines)
         {
             if (Lines.FirstOrDefault(l => l.Id == line.Id) is { } shown) shown.Apply(line);
             else Lines.Add(new CartLineViewModel(this, line));
@@ -486,11 +517,27 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     private static ProductUnitDto DefaultUnit(ProductSearchItem product) =>
         product.Units.FirstOrDefault(u => u.RetailPrice is not null) ?? product.Units[0];
 
-    internal Task ChangeLineAsync(CartLineViewModel line, decimal? quantity, Guid? unitId) =>
-        RunAsync(() => MutateCartAsync(() => api.ChangeCartLineAsync(line.Id, quantity, unitId)));
+    /// <summary>Đổi số lượng trên danh sách; mặt hàng này đang có thêm ở khung chờ thì phần chờ giữ nguyên.</summary>
+    internal Task ChangeLineAsync(CartLineViewModel line, decimal quantity) => RunAsync(() => MutateCartAsync(async () =>
+    {
+        var waiting = WaitingIn(line);
+        var cart = await api.ChangeCartLineAsync(line.Id, quantity + (waiting?.Held ?? 0));
+        if (waiting is not null) waiting.Before = quantity;
+        return cart;
+    }));
 
+    /// <summary>Xóa cả dòng để nhật ký ghi đúng là xóa, rồi thêm lại phần còn ở khung chờ nếu có.</summary>
     [RelayCommand]
-    private Task RemoveLineAsync(CartLineViewModel line) => RunAsync(() => MutateCartAsync(() => api.RemoveCartLineAsync(line.Id)));
+    private Task RemoveLineAsync(CartLineViewModel line) => RunAsync(() => MutateCartAsync(async () =>
+    {
+        var waiting = WaitingIn(line);
+        var cart = await api.RemoveCartLineAsync(line.Id);
+        if (waiting is null) return cart;
+        waiting.Before = 0;
+        return await api.AddCartItemAsync(waiting.Product.Id, waiting.ProductUnitId, waiting.Held);
+    }));
+
+    private ScannedItem? WaitingIn(CartLineViewModel line) => Scanned is { } s && s.LineId == line.Id ? s : null;
 
     // ---------- Khách hàng ----------
 

@@ -71,8 +71,8 @@ public sealed partial class PosPage : Page
     private void OnScanBoxFocus(object sender, RoutedEventArgs e) => _keypadOnQuantity = false;
     private void OnQuantityFocus(object sender, RoutedEventArgs e) => _keypadOnQuantity = true;
 
-    // Enter ở ô số lượng: đưa hàng vào giỏ rồi quay lại ô quét. Chỉ tính phím Enter nhấn khi đang ở ô này
-    // (Enter của máy quét ở ô mã không được làm hàng vừa quét vào giỏ luôn).
+    // Enter ở ô số lượng: đưa hàng lên danh sách rồi quay lại ô quét. Chỉ tính phím Enter nhấn khi đang ở ô này
+    // (Enter của máy quét ở ô mã không được làm hàng vừa quét lên danh sách luôn).
     private void OnQuantityKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == Windows.System.VirtualKey.Enter) _quantityEnterDown = true;
@@ -221,8 +221,8 @@ public sealed partial class PosPage : Page
     /// <summary>Xóa hết mọi giá trị trên màn hình bán; giỏ còn hàng thì hỏi lại trước.</summary>
     private async void OnClearAll(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Lines.Count > 0 && !await App.Services.GetRequiredService<IDialogService>()
-                .ConfirmAsync("Xóa hết", $"Xóa {ViewModel.Lines.Count} dòng hàng, khách và các ô đang nhập?", "Xóa hết"))
+        if (ViewModel.CartLineCount > 0 && !await App.Services.GetRequiredService<IDialogService>()
+                .ConfirmAsync("Xóa hết", $"Xóa {ViewModel.CartLineCount} dòng hàng, khách và các ô đang nhập?", "Xóa hết"))
             return;
         ViewModel.ClearAllCommand.Execute(null);
         ScanBox.Focus(FocusState.Programmatic);

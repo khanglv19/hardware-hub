@@ -24,6 +24,14 @@ $service = 'HardwareHubApi'
 $account = "NT SERVICE\$service"
 $url = 'http://127.0.0.1:5180'
 
+# Node cài bằng nvm có khi chỉ có npm.exe. Không gọi "npm" trơn vì có thể trúng npm.ps1, bị chính sách chạy script chặn.
+function Find-Tool([string]$Name) {
+    $tool = Get-Command "$Name.cmd", "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $tool) { throw "Không tìm thấy $Name. Cài Node.js 22.18 trở lên rồi mở lại PowerShell." }
+    $tool.Source
+}
+if (-not $Uninstall) { $npm = Find-Tool 'npm' } # thiếu Node thì dừng ở đây, khi dịch vụ cũ còn đang chạy
+
 $existing = Get-Service $service -ErrorAction SilentlyContinue
 if ($existing -and $existing.Status -ne 'Stopped') {
     Stop-Service $service
@@ -38,9 +46,9 @@ if ($Uninstall) {
 Write-Host 'Đóng gói web quản trị...'
 Push-Location (Join-Path $PSScriptRoot '..\web')
 try {
-    & npm.cmd ci
+    & $npm ci
     if ($LASTEXITCODE -ne 0) { throw 'Không tải được thư viện cho web. Máy cần Node.js 22.18 trở lên và có mạng.' }
-    & npm.cmd run build
+    & $npm run build
     if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại.' }
 }
 finally { Pop-Location }
