@@ -15,7 +15,7 @@ public sealed class SettingsService(StoreOptions store, PrintingOptions printing
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    /// <summary>Thông tin cửa hàng để in chứng từ và tiền dự phòng để đối chiếu.</summary>
+    /// <summary>Thông tin cửa hàng để in chứng từ, tiền dự phòng để đối chiếu và mức làm tròn tổng đơn.</summary>
     public StoreOptions Store => store;
     public PrintingOptions Printing => printing;
 
@@ -27,6 +27,7 @@ public sealed class SettingsService(StoreOptions store, PrintingOptions printing
         store.BankInfo = profile.BankInfo;
         store.InvoiceFooter = profile.InvoiceFooter;
         store.CashFloat = profile.CashFloat;
+        store.RoundingUnit = profile.RoundingUnit;
     }
 
     /// <summary>Ghi phần máy in, giữ nguyên các mục khác đang có trong file.</summary>

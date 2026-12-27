@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HardwareHub.App.Helpers;
 using HardwareHub.App.Services;
+using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Documents;
 using HardwareHub.Application.Partners;
@@ -140,7 +141,7 @@ public sealed record HeldOrder(CartDto Order)
     internal static string ShortNumberOf(CartDto order) => order.Number is { } n ? n[(n.LastIndexOf('.') + 1)..] : "";
 }
 
-public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing) : ViewModelBase
+public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing, StoreOptions store) : ViewModelBase
 {
     private readonly RetryKey _checkoutKey = new();
     /// <summary>Các thao tác trên giỏ gửi lần lượt, đúng thứ tự thu ngân bấm.</summary>
@@ -266,7 +267,6 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     /// <summary>
     /// Tính lại tổng đơn, phần khách trả và tiền thối. Tổng đơn lấy nguyên của máy chủ; riêng lúc còn hàng ở khung chờ thì
     /// chỉ cộng những dòng đang hiện trên danh sách. Thanh toán luôn đưa hàng chờ lên trước nên số thu tiền là của máy chủ.
-    /// Mức làm tròn tổng hiện không có chỗ đổi trên web, nên số tạm ở đây dùng mức mặc định.
     /// </summary>
     private void Recalculate()
     {
@@ -274,7 +274,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
         else
         {
             Subtotal = ShownLines(_cart).Sum(l => l.Amount);
-            Total = PriceRounding.Default.Total(new Money(Subtotal)).Amount;
+            Total = store.Rounding().Total(new Money(Subtotal)).Amount;
         }
         var rounding = Total - Subtotal;
         RoundingText = rounding > 0 ? "+" + Format.Money(rounding) : Format.Money(rounding);

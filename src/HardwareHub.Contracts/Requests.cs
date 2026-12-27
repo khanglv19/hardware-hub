@@ -91,7 +91,8 @@ public sealed record RecordExpenseRequest(long Amount, string Note);
 public sealed record CloseShiftRequest(IReadOnlyList<CashCountLine> Count);
 
 /// <summary>Thông tin cửa hàng in trên hóa đơn và tiền dự phòng mỗi ca.</summary>
-public sealed record StoreProfile(string Name, string? Address, string? Phone, string? BankInfo, string InvoiceFooter, long CashFloat);
+public sealed record StoreProfile(string Name, string? Address, string? Phone, string? BankInfo, string InvoiceFooter, long CashFloat,
+    long RoundingUnit = 1_000);
 
 /// <summary>Hàng tìm theo mã, kèm giá đang bán của mọi đơn vị cho khách đang chọn.</summary>
 /// <param name="UnitId">Đơn vị gắn với mã vạch; null = mã chung của mặt hàng.</param>
