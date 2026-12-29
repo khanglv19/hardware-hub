@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type GoodsLine, GoodsLines, goodsTotal, toLineRequest } from "@/components/goods-lines";
 import { type MoneyChoice, MoneyChoiceField, moneyShift, moneySource } from "@/components/money-choice";
-import { BackLink, Button, ErrorNote, keepEnter, PageHeader, Panel, SelectField, TextField } from "@/components/ui";
+import { ActionBar, BackLink, Button, ErrorNote, keepEnter, PageHeader, Panel, SelectField, TextField } from "@/components/ui";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { money } from "@/lib/format";
 import { STOCK_KEYS } from "@/lib/refresh";
@@ -83,11 +83,12 @@ export function NewReturn() {
             {cash && <MoneyChoiceField legend="Tiền mặt để ở đâu?" incoming value={source} onChange={setSource} />}
           </div>
         </Panel>
-        <ErrorNote error={save.error} />
-        <Button type="submit" disabled={save.isPending || save.isSuccess || lines.length === 0}>
-          {save.isPending ? "Đang lưu…" : "Lưu phiếu trả"}
-        </Button>
-        {lines.length === 0 && <p className="text-sm text-muted">Thêm ít nhất một mặt hàng để lưu được.</p>}
+        <ActionBar notes={<ErrorNote error={save.error} />}>
+          <Button type="submit" disabled={save.isPending || save.isSuccess || lines.length === 0}>
+            {save.isPending ? "Đang lưu…" : "Lưu phiếu trả"}
+          </Button>
+          {lines.length === 0 && <p className="text-muted">Thêm ít nhất một mặt hàng để lưu được.</p>}
+        </ActionBar>
       </form>
     </>
   );

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Checkbox, ErrorNote, MoneyField, PageHeader, Panel, SuccessNote, TextField } from "@/components/ui";
+import { ActionBar, Button, Checkbox, ErrorNote, MoneyField, PageHeader, Panel, SuccessNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Settings } from "@/lib/types";
 import { useUnsavedWarning } from "@/lib/unsaved";
@@ -93,11 +93,12 @@ function SettingsForm({ saved }: { saved: Settings }) {
           <TextField label="Giữ bản cũ bao nhiêu ngày" inputMode="numeric" required value={String(backup.keepDays)} onChange={(v) => setCopies({ keepDays: count(v) })} />
         </div>
       </Panel>
-      <ErrorNote error={save.error} />
-      <SuccessNote>{save.isSuccess && "Đã lưu cài đặt."}</SuccessNote>
-      <Button type="submit" disabled={!dirty || save.isPending}>
-        {save.isPending ? "Đang lưu…" : "Lưu cài đặt"}
-      </Button>
+      <ActionBar notes={<ErrorNote error={save.error} />}>
+        <Button type="submit" disabled={!dirty || save.isPending}>
+          {save.isPending ? "Đang lưu…" : "Lưu cài đặt"}
+        </Button>
+        {dirty ? <p>Có thay đổi chưa lưu.</p> : save.isSuccess ? <SuccessNote>Đã lưu cài đặt.</SuccessNote> : <p className="text-muted">Sửa ô nào cũng chỉ áp dụng sau khi lưu.</p>}
+      </ActionBar>
     </form>
   );
 }

@@ -34,7 +34,7 @@ export function ProductFinder({ onPick }: { onPick: (product: ProductItem) => vo
       <SearchBox label="Tìm hàng để thêm" value={search} onChange={setSearch} />
       <ErrorNote error={found.error ?? scan.error} />
       {text !== "" && found.data && (
-        <ul className="rounded border border-line text-sm">
+        <ul className="glass-control overflow-hidden rounded-xl border border-line text-sm">
           {found.data.length === 0 && <li className="px-3 py-2 text-muted">Không tìm thấy mặt hàng nào.</li>}
           {found.data.map((p) => (
             <li key={p.id}>

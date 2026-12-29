@@ -6,7 +6,7 @@ import { useState } from "react";
 import { DataTable, RowButton } from "@/components/data-table";
 import { Badge, Button, Checkbox, PageHeader, Panel, SearchBox, SuccessNote } from "@/components/ui";
 import { api } from "@/lib/api";
-import { money, tierName } from "@/lib/format";
+import { money, moneyOrDash, tierName } from "@/lib/format";
 import { useDebounced } from "@/lib/hooks";
 import type { Customer } from "@/lib/types";
 import { CustomerSheet } from "./customer-sheet";
@@ -33,9 +33,9 @@ export function Customers() {
           Thêm khách
         </Button>
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo tên, mã hoặc số điện thoại" value={search} onChange={setSearch} />
-        <Checkbox label="Kể cả khách ngừng giao dịch" checked={includeInactive} onChange={setIncludeInactive} />
+        <Checkbox boxed label="Kể cả khách ngừng giao dịch" checked={includeInactive} onChange={setIncludeInactive} />
       </div>
       <div className="space-y-4">
         <SuccessNote>{saved && `Đã lưu khách ${saved}.`}</SuccessNote>
@@ -61,7 +61,7 @@ export function Customers() {
               { header: "Điện thoại", hideBelow: "sm", cell: (c) => c.phone },
               { header: "Nhóm giá", hideBelow: "sm", cell: (c) => tierName(c.tier) },
               { header: "Hạn mức nợ", right: true, hideBelow: "md", cell: (c) => (c.isWalkIn || c.creditLimit === 0 ? "Không cho nợ" : money(c.creditLimit)) },
-              { header: "Đang nợ", right: true, cell: (c) => <span className={c.currentDebt > c.creditLimit ? "font-medium text-oxide" : ""}>{money(c.currentDebt)}</span> },
+              { header: "Đang nợ", right: true, cell: (c) => <span className={c.currentDebt > c.creditLimit ? "font-medium text-oxide" : ""}>{moneyOrDash(c.currentDebt)}</span> },
             ]}
           />
         </Panel>

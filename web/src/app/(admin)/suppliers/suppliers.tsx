@@ -4,9 +4,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { DataTable, RowButton } from "@/components/data-table";
-import { Badge, Button, Checkbox, ErrorNote, PageHeader, Panel, SearchBox, Sheet, SuccessNote, TextField } from "@/components/ui";
+import { ActionBar, Badge, Button, Checkbox, ErrorNote, PageHeader, Panel, SearchBox, Sheet, SuccessNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { money } from "@/lib/format";
+import { moneyOrDash } from "@/lib/format";
 import { useDebounced } from "@/lib/hooks";
 import type { Supplier } from "@/lib/types";
 
@@ -30,9 +30,9 @@ export function Suppliers() {
           Thêm nhà cung cấp
         </Button>
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo tên, mã hoặc số điện thoại" value={search} onChange={setSearch} />
-        <Checkbox label="Kể cả nơi ngừng giao dịch" checked={includeInactive} onChange={setIncludeInactive} />
+        <Checkbox boxed label="Kể cả nơi ngừng giao dịch" checked={includeInactive} onChange={setIncludeInactive} />
       </div>
       <div className="space-y-4">
         <SuccessNote>{saved && `Đã lưu nhà cung cấp ${saved}.`}</SuccessNote>
@@ -57,7 +57,7 @@ export function Suppliers() {
               },
               { header: "Điện thoại", hideBelow: "sm", cell: (s) => s.phone },
               { header: "Địa chỉ", hideBelow: "lg", wrap: true, cell: (s) => s.address },
-              { header: "Cửa hàng còn nợ", right: true, cell: (s) => money(s.payable) },
+              { header: "Cửa hàng còn nợ", right: true, cell: (s) => moneyOrDash(s.payable) },
             ]}
           />
         </Panel>
@@ -115,10 +115,11 @@ function SupplierSheet({ supplier, onClose, onSaved }: { supplier: Supplier | nu
         <TextField label="Địa chỉ" value={form.address} onChange={(address) => set({ address })} />
         <TextField label="Ghi chú" maxLength={1000} value={form.note} onChange={(note) => set({ note })} />
         {supplier && <Checkbox label="Đang giao dịch" checked={form.isActive} onChange={(isActive) => set({ isActive })} />}
-        <ErrorNote error={save.error} />
-        <Button type="submit" disabled={form === initial || save.isPending}>
-          {save.isPending ? "Đang lưu…" : "Lưu nhà cung cấp"}
-        </Button>
+        <ActionBar notes={<ErrorNote error={save.error} />}>
+          <Button type="submit" disabled={form === initial || save.isPending}>
+            {save.isPending ? "Đang lưu…" : "Lưu nhà cung cấp"}
+          </Button>
+        </ActionBar>
       </form>
     </Sheet>
   );

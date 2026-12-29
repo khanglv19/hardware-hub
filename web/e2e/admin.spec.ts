@@ -27,7 +27,14 @@ async function signIn(page: Page) {
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 }
 
-const open = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+/** Menu gập theo nhóm: trang nằm trong nhóm đang đóng thì mở nhóm đó trước. */
+async function open(page: Page, name: string) {
+  const menu = page.getByRole("navigation");
+  const link = page.getByRole("link", { name, exact: true, includeHidden: true });
+  const group = menu.locator("div", { has: link }).getByRole("button", { expanded: false });
+  if ((await group.count()) > 0) await group.click();
+  await menu.getByRole("link", { name, exact: true }).click();
+}
 
 test.beforeAll(async ({ playwright }) => {
   const setup = await playwright.request.newContext();

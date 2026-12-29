@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { DataTable } from "@/components/data-table";
+import { DataTable, RowLink } from "@/components/data-table";
 import { Badge, buttonClass, Checkbox, PageHeader, Panel, SearchBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, quantity } from "@/lib/format";
@@ -27,9 +27,9 @@ export function Products() {
           Thêm mặt hàng
         </Link>
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo mã, tên hoặc tên gọi tắt" value={search} onChange={setSearch} />
-        <Checkbox label="Kể cả hàng ngừng bán" checked={includeDiscontinued} onChange={setIncludeDiscontinued} />
+        <Checkbox boxed label="Kể cả hàng ngừng bán" checked={includeDiscontinued} onChange={setIncludeDiscontinued} />
       </div>
       <Panel>
         {products.data?.length === LIMIT && <p className="mb-3 text-sm text-muted">Đang hiện {LIMIT} mặt hàng đầu tiên. Gõ tên hoặc mã để tìm hàng khác.</p>}
@@ -47,10 +47,10 @@ export function Products() {
               wrap: true,
               cell: (p) => (
                 <>
-                  <Link href={`/products/edit/?id=${p.id}`} className="font-medium text-steel underline-offset-4 hover:underline">
-                    {p.name}
-                  </Link>{" "}
-                  {p.isDiscontinued && <Badge>Ngừng bán</Badge>}
+                  <RowLink href={`/products/edit/?id=${p.id}`}>{p.name}</RowLink> {p.isDiscontinued && <Badge>Ngừng bán</Badge>}
+                  <span className="block text-muted sm:hidden">
+                    {p.code}, còn {quantity(p.onHand)} {p.baseUnit}
+                  </span>
                 </>
               ),
             },

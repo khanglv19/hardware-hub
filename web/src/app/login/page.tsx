@@ -6,15 +6,12 @@ export const metadata: Metadata = { title: "Đăng nhập" };
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1fr_28rem]">
-      <div className="flex flex-col justify-between bg-steel-deep text-white">
-        <div className="px-8 py-10 lg:px-14 lg:py-16">
-          <p className="narrow text-4xl font-semibold lg:text-6xl">HardwareHub</p>
-          <p className="mt-4 max-w-sm text-white/80">Quản trị cửa hàng vật tư điện nước và kim khí: báo cáo, giá bán, khuyến mãi, công nợ khách và nhật ký tại quầy.</p>
-        </div>
-        <div className="ruler h-6 lg:h-14" aria-hidden />
+    <main className="mx-auto grid min-h-dvh max-w-5xl content-center items-center gap-8 px-4 py-8 lg:grid-cols-[1fr_25rem] lg:gap-16">
+      <div>
+        <p className="narrow text-5xl font-semibold text-steel-deep lg:text-8xl">HardwareHub</p>
+        <p className="mt-3 max-w-xs text-balance text-steel-deep lg:text-lg">Trang quản trị cửa hàng vật tư điện nước và kim khí.</p>
       </div>
-      <div className="flex items-center bg-white px-8 py-10">
+      <div className="glass flex min-h-80 items-center rounded-3xl p-6 sm:p-8">
         <Suspense>
           <LoginForm />
         </Suspense>

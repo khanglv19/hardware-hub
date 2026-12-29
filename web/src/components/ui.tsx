@@ -7,21 +7,21 @@ import { errorMessage } from "@/lib/api";
 import { confirmLeave, useUnsavedWarning } from "@/lib/unsaved";
 
 const buttonStyles = {
-  primary: "bg-steel text-white hover:bg-steel-deep",
-  secondary: "border border-line bg-white text-ink hover:bg-steel-wash",
-  danger: "bg-oxide text-white hover:bg-[#842817]",
+  primary: "bg-steel text-white shadow-sm shadow-steel-deep/30 hover:bg-steel-deep",
+  secondary: "glass-control border border-edge/50 text-ink hover:bg-white",
+  danger: "bg-oxide text-white shadow-sm hover:bg-[#7d2413]",
   quiet: "text-steel hover:bg-steel-wash",
 };
 
 export const buttonClass = (kind: keyof typeof buttonStyles = "primary") =>
-  `inline-flex min-h-10 items-center justify-center gap-2 rounded px-4 py-2 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[kind]}`;
+  `inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[kind]}`;
 
 export function Button({ kind = "primary", className = "", type = "button", ...props }: React.ComponentProps<"button"> & { kind?: keyof typeof buttonStyles }) {
   return <button type={type} className={`${buttonClass(kind)} ${className}`} {...props} />;
 }
 
 export const inputClass =
-  "min-h-10 w-full rounded border border-[#9aa7af] bg-white px-3 py-2 text-base sm:text-sm placeholder:text-muted disabled:bg-zinc disabled:text-muted";
+  "glass-control min-h-10 w-full rounded-xl border border-edge px-3 py-2 text-base sm:text-sm placeholder:text-muted hover:border-steel disabled:border-edge/40 disabled:bg-white/35 disabled:text-muted aria-invalid:border-oxide";
 
 export function Field({ label, hint, className = "", children }: { label: string; hint?: string; className?: string; children: (id: string) => React.ReactNode }) {
   const id = useId();
@@ -87,9 +87,10 @@ export function SelectField({ label, hint, className, options, value, onChange, 
   );
 }
 
-export function Checkbox({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+/** `boxed`: đứng cạnh ô tìm kiếm, ngoài tấm kính, nên tự có nền để đọc được. */
+export function Checkbox({ label, checked, onChange, disabled, boxed }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; boxed?: boolean }) {
   return (
-    <label className="flex min-h-10 items-center gap-2 text-sm">
+    <label className={`flex min-h-10 items-center gap-2 text-sm ${boxed ? "glass-control rounded-xl border border-edge/50 px-3" : ""}`}>
       <input type="checkbox" className="size-4 accent-steel" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
@@ -99,7 +100,7 @@ export function Checkbox({ label, checked, onChange, disabled }: { label: string
 export function SearchBox({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
   return (
     <div className="relative min-w-56 flex-1">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted" />
       <input type="search" aria-label={label} placeholder={label} className={`${inputClass} pl-9`} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
@@ -108,7 +109,7 @@ export function SearchBox({ value, onChange, label }: { value: string; onChange:
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="flex items-start gap-2 rounded bg-oxide-wash px-3 py-2 text-sm text-oxide">
+    <p role="alert" className="flex items-start gap-2 rounded-xl bg-oxide-wash px-3 py-2 text-sm text-oxide">
       <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       {typeof error === "string" ? error : errorMessage(error)}
     </p>
@@ -118,7 +119,7 @@ export function ErrorNote({ error }: { error: unknown }) {
 export function SuccessNote({ children }: { children: React.ReactNode }) {
   if (!children) return null;
   return (
-    <p role="status" className="flex items-start gap-2 rounded bg-good-wash px-3 py-2 text-sm text-good">
+    <p role="status" className="flex items-start gap-2 rounded-xl bg-good-wash px-3 py-2 text-sm text-good">
       <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
       {children}
     </p>
@@ -131,14 +132,14 @@ export function keepEnter(event: React.KeyboardEvent) {
 }
 
 const badgeStyles = {
-  neutral: "bg-zinc text-muted",
+  neutral: "bg-steel-deep/8 text-muted",
   good: "bg-good-wash text-good",
   warning: "bg-tape-wash text-[#6b4e00]",
   danger: "bg-oxide-wash text-oxide",
 };
 
 export function Badge({ kind = "neutral", children }: { kind?: keyof typeof badgeStyles; children: React.ReactNode }) {
-  return <span className={`inline-block rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${badgeStyles[kind]}`}>{children}</span>;
+  return <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${badgeStyles[kind]}`}>{children}</span>;
 }
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
@@ -146,7 +147,7 @@ export function PageHeader({ title, description, children }: { title: string; de
     <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
         <h1 className="narrow text-3xl font-semibold">{title}</h1>
-        {description && <p className="mt-1 max-w-prose text-sm text-muted">{description}</p>}
+        {description && <p className="mt-1 max-w-2xl text-sm text-pretty text-[#2f424c]">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
@@ -155,7 +156,7 @@ export function PageHeader({ title, description, children }: { title: string; de
 
 export function Panel({ title, action, className = "", children }: { title?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section className={`rounded border border-line bg-white p-4 sm:p-5 ${className}`}>
+    <section className={`glass rounded-2xl p-4 sm:p-5 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="narrow text-lg font-semibold">{title}</h2>}
@@ -185,7 +186,7 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
     <dialog
       ref={ref}
       aria-labelledby={headingId}
-      className="sheet bg-white text-ink"
+      className="sheet rounded-2xl border border-white/80 text-ink shadow-2xl"
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -195,17 +196,27 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
       }}
     >
       <div className="flex min-h-full flex-col">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-white px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 glass-edge border-b border-line px-5 py-3">
           <h2 id={headingId} className="narrow text-xl font-semibold">
             {title}
           </h2>
-          <button type="button" onClick={close} aria-label="Đóng" className="grid size-10 place-items-center rounded text-muted hover:bg-steel-wash">
+          <button type="button" onClick={close} aria-label="Đóng" className="grid size-10 place-items-center rounded-xl text-muted hover:bg-steel-wash">
             <X aria-hidden className="size-5" />
           </button>
         </div>
         <div className="flex-1 px-5 py-4">{children}</div>
       </div>
     </dialog>
+  );
+}
+
+/** Nút lưu của biểu mẫu dài: luôn nằm trong tầm mắt ở mép dưới, kèm lỗi hoặc lời báo của lần lưu. */
+export function ActionBar({ children, notes }: { children: React.ReactNode; notes?: React.ReactNode }) {
+  return (
+    <div className="action-bar glass-edge sticky z-10 space-y-2 border-line px-4 py-3 sm:px-5">
+      {notes}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">{children}</div>
+    </div>
   );
 }
 

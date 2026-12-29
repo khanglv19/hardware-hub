@@ -18,9 +18,9 @@ export function Shifts() {
   return (
     <>
       <PageHeader title="Các ca bán hàng" description="Kết quả kết toán và số lần xóa hàng của từng ca. Ca được đánh dấu khi lệch tiền nhiều, xóa đơn nhiều hoặc trả hàng ngay sau khi bán." />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRange value={range} onChange={setRange} />
-        <Checkbox label={`Chỉ ca cần xem lại (${flagged.length})`} checked={onlyFlagged} onChange={setOnlyFlagged} />
+        <Checkbox boxed label={`Chỉ ca cần xem lại (${flagged.length})`} checked={onlyFlagged} onChange={setOnlyFlagged} />
       </div>
       <Panel>
         <ShiftsTable

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { date, dateTime, money, quantity } from "@/lib/format";
+import { date, dateTime, money, moneyOrDash, quantity } from "@/lib/format";
 import { shiftFlags } from "@/lib/shift-flags";
 import type { DebtAging, ProductSales, SalesDay, ShiftReview, StockRow } from "@/lib/types";
-import { type Column, DataTable } from "./data-table";
+import { type Column, DataTable, RowLink } from "./data-table";
 import { Badge } from "./ui";
 
 // Các bảng báo cáo dùng chung cho trang quản trị (số liệu trực tiếp) và trang bản sao (số liệu gửi lên cloud).
@@ -25,10 +25,10 @@ export function SalesDaysTable({ days, showProfit, ...state }: State & { days: S
         { header: "Hóa đơn", right: true, hideBelow: "sm", cell: (d) => d.invoices },
         { header: "Doanh thu", right: true, cell: (d) => money(d.revenue) },
         ...profit,
-        { header: "Tiền mặt", right: true, hideBelow: "md", cell: (d) => money(d.cash) },
-        { header: "Chuyển khoản, ví", right: true, hideBelow: "md", cell: (d) => money(d.transfer) },
-        { header: "Ghi nợ", right: true, hideBelow: "md", cell: (d) => money(d.debt) },
-        { header: "Khách trả hàng", right: true, hideBelow: "lg", cell: (d) => money(d.returns) },
+        { header: "Tiền mặt", right: true, hideBelow: "md", cell: (d) => moneyOrDash(d.cash) },
+        { header: "Chuyển khoản, ví", right: true, hideBelow: "md", cell: (d) => moneyOrDash(d.transfer) },
+        { header: "Ghi nợ", right: true, hideBelow: "md", cell: (d) => moneyOrDash(d.debt) },
+        { header: "Khách trả hàng", right: true, hideBelow: "lg", cell: (d) => moneyOrDash(d.returns) },
       ]}
     />
   );
@@ -117,9 +117,7 @@ export function AgingTable({ rows, debtHref, ...state }: State & { rows: DebtAgi
           cell: (a) => (
             <>
               {debtHref ? (
-                <Link href={debtHref(a)} className="font-medium text-steel underline-offset-4 hover:underline">
-                  {a.name}
-                </Link>
+                <RowLink href={debtHref(a)}>{a.name}</RowLink>
               ) : (
                 <span className="font-medium">{a.name}</span>
               )}
@@ -128,11 +126,11 @@ export function AgingTable({ rows, debtHref, ...state }: State & { rows: DebtAgi
           ),
         },
         { header: "Tổng nợ", right: true, cell: (a) => <span className="font-medium">{money(a.total)}</span> },
-        { header: "Quá hạn", right: true, cell: (a) => <span className={a.overdue > 0 ? "text-oxide" : ""}>{money(a.overdue)}</span> },
-        { header: "Đến 30 ngày", right: true, hideBelow: "md", cell: (a) => money(a.current) },
-        { header: "31 đến 60", right: true, hideBelow: "md", cell: (a) => money(a.days31To60) },
-        { header: "61 đến 90", right: true, hideBelow: "md", cell: (a) => money(a.days61To90) },
-        { header: "Trên 90", right: true, hideBelow: "md", cell: (a) => money(a.over90) },
+        { header: "Quá hạn", right: true, cell: (a) => <span className={a.overdue > 0 ? "text-oxide" : ""}>{moneyOrDash(a.overdue)}</span> },
+        { header: "Đến 30 ngày", right: true, hideBelow: "md", cell: (a) => moneyOrDash(a.current) },
+        { header: "31 đến 60", right: true, hideBelow: "md", cell: (a) => moneyOrDash(a.days31To60) },
+        { header: "61 đến 90", right: true, hideBelow: "md", cell: (a) => moneyOrDash(a.days61To90) },
+        { header: "Trên 90", right: true, hideBelow: "md", cell: (a) => moneyOrDash(a.over90) },
       ]}
     />
   );

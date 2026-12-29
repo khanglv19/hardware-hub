@@ -67,7 +67,7 @@ export function SalesChart({ days, from, to, showProfit }: { days: SalesDay[]; f
           </ul>
           {selected && active !== null && (
             <div
-              className="pointer-events-none absolute top-0 z-10 rounded border border-line bg-white px-3 py-2 text-sm whitespace-nowrap shadow-md"
+              className="pointer-events-none absolute top-0 z-10 glass-edge rounded-xl border border-white px-3 py-2 text-sm whitespace-nowrap shadow-lg"
               style={active < dates.length / 2 ? { left: `calc(${((active + 1) / dates.length) * 100}% + 6px)` } : { right: `calc(${(1 - active / dates.length) * 100}% + 6px)` }}
             >
               <p className="font-semibold tabular-nums">{money(day?.revenue ?? 0)}</p>
