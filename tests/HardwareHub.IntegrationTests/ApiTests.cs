@@ -187,12 +187,13 @@ public sealed partial class ApiTests : IAsyncLifetime
     public async Task Search_puts_names_that_start_with_the_typed_words_first()
     {
         using var web = await WebAsync();
-        foreach (var (code, name) in new[] { ("A21", "Xi phông chậu rửa"), ("B1", "Ống PVC 21") })
-            (await PostAsync(web, "products", new { code, name, baseUnit = "cái" })).EnsureSuccessStatusCode();
+        foreach (var (code, name, aliases) in new[] { ("210008", "Xi phông chậu rửa", "ống xả"), ("300001", "Ống PVC 21", ""), ("300002", "Kìm 210008 mm", "") })
+            (await PostAsync(web, "products", new { code, name, aliases, baseUnit = "cái" })).EnsureSuccessStatusCode();
 
-        // "phông" cũng có chữ "ong", mã A21 cũng có số 21, nhưng người tìm "ong 21" cần ống 21
-        (await _cashier.LookupProductsAsync("ong 21")).Select(p => p.Product.Code).ShouldBe(["B1", "A21"]);
-        (await _cashier.LookupProductsAsync("")).Select(p => p.Product.Code).ShouldBe(["A21", "B1", "LED9"]);
+        // Mã 210008 bắt đầu bằng 21 và xi phông có tên gọi khác là ống xả, nhưng người tìm "ong 21" cần ống 21
+        (await _cashier.LookupProductsAsync("ong 21")).Select(p => p.Product.Code).ShouldBe(["300001", "210008"]);
+        (await _cashier.LookupProductsAsync("210008")).Select(p => p.Product.Code).ShouldBe(["210008", "300002"], "gõ đúng mã thì món đó đứng đầu");
+        (await _cashier.LookupProductsAsync("")).Select(p => p.Product.Code).ShouldBe(["210008", "300001", "300002", "LED9"]);
     }
 
     [Fact]

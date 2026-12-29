@@ -17,7 +17,9 @@ public sealed partial class DebtsPage : Page
     /// <summary>Phần mềm đọc màn hình đọc tên khách và số nợ cho cả dòng.</summary>
     private void OnDebtorShown(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (args.Item is DebtorDto d) AutomationProperties.SetName(args.ItemContainer, $"{d.Name}, còn nợ {Format.Money(d.Outstanding)}");
+        if (args.Item is not DebtorDto d) return;
+        var overdue = d.Overdue > 0 ? $", quá hạn {Format.Money(d.Overdue)}" : "";
+        AutomationProperties.SetName(args.ItemContainer, $"{d.Name}, còn nợ {Format.Money(d.Outstanding)}{overdue}");
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadCommand.ExecuteAsync(null);
