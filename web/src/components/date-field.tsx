@@ -40,7 +40,7 @@ export function DateInput({ value, onChange, min, max, className = "", ...props 
           // Đang gõ "05/12/20" thì chưa biết là năm 2020 hay 2026, nên chờ đủ bốn số
           if (/\d{4}$/.test(e.target.value)) take(e.target.value);
         }}
-        onKeyDown={(e) => e.key === "Enter" && typing !== null && take(typing)}
+        onKeyDown={(e) => e.key === "Enter" && typing !== null && take(typing) && setTyping(null)}
         onBlur={() => typing !== null && take(typing) && setTyping(null)}
         {...props}
       />

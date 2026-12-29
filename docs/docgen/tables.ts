@@ -79,7 +79,7 @@ export const TABLES: TableInfo[] = [
     about: "Mã vạch của mặt hàng, gắn với một đơn vị.",
     stores: "Mã vạch, mỗi mã gắn một đơn vị (quét mã thùng ra đơn vị thùng).",
     writtenBy: "Web: Hàng và giá bán, nhập Excel.",
-    usedBy: "Quét mã ở Bán hàng, Tra cứu giá, Nhập hàng.",
+    usedBy: "Quét mã ở Bán hàng, Tra cứu, Nhập hàng.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Code", "nvarchar(64)", "Mã"],
@@ -106,7 +106,7 @@ export const TABLES: TableInfo[] = [
     about: "Mặt hàng.",
     stores: "Mỗi dòng là một mặt hàng: mã 6 số, tên, tên gọi tắt, quy cách, nhóm, thương hiệu, tồn tối thiểu, vị trí, cách bán (theo cân, cắt lẻ), ngưng bán, chuỗi tìm kiếm không dấu.",
     writtenBy: "Thêm/sửa ở Hàng và giá bán; nhập từ Excel; dữ liệu mẫu.",
-    usedBy: "Tìm hàng ở Bán hàng, Tra cứu giá, Nhập hàng, Trả hàng, Kiểm kho, Khuyến mãi; báo cáo.",
+    usedBy: "Tìm hàng ở Bán hàng, Tra cứu, Nhập hàng, Trả hàng, Kiểm kho, Khuyến mãi; báo cáo.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Code", "nvarchar(50)", "Mã"],
@@ -259,7 +259,7 @@ export const TABLES: TableInfo[] = [
     about: "Tồn hiện tại và giá vốn bình quân của mỗi mặt hàng.",
     stores: "Tồn hiện tại (theo đơn vị gốc) và giá vốn bình quân của từng mặt hàng. Là số dư tính sẵn để đọc nhanh.",
     writtenBy: "Mọi thao tác làm đổi kho: bán, hủy, nhập, trả, kiểm kho, tồn đầu kỳ.",
-    usedBy: "Số tồn ở Bán hàng/Tra cứu giá, chặn bán âm (nếu tắt), báo cáo tồn.",
+    usedBy: "Số tồn ở Bán hàng/Tra cứu, chặn bán âm (nếu tắt), báo cáo tồn.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -347,7 +347,7 @@ export const TABLES: TableInfo[] = [
     about: "Bảng giá có hiệu lực theo ngày (cũng là lịch sử giá).",
     stores: "Giá bán của một đơn vị: theo nhóm (Lẻ/Thợ/Nhà thầu/Đại lý) hoặc riêng một khách, kèm ngày hiệu lực, lý do, người đổi. Không sửa đè: mỗi lần đổi giá thêm dòng mới, dòng mới nhất có hiệu lực là giá hiện hành.",
     writtenBy: "Lưu giá ở Hàng và giá bán, Đổi giá hàng loạt, nhập Excel.",
-    usedBy: "Tính giá khi bán, Tra cứu giá, Lịch sử giá.",
+    usedBy: "Tính giá khi bán, Tra cứu, Lịch sử giá.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -366,7 +366,7 @@ export const TABLES: TableInfo[] = [
     about: "Mặt hàng thuộc chương trình khuyến mãi.",
     stores: "Mặt hàng nào thuộc chương trình nào.",
     writtenBy: "Web: Khuyến mãi.",
-    usedBy: "Bán hàng và Tra cứu giá áp giá khuyến mãi.",
+    usedBy: "Bán hàng và Tra cứu áp giá khuyến mãi.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -378,7 +378,7 @@ export const TABLES: TableInfo[] = [
     about: "Chương trình khuyến mãi.",
     stores: "Chương trình khuyến mãi: tên, từ ngày đến ngày, cách giảm (% hoặc số tiền/đơn vị gốc), mức giảm, bật/tắt.",
     writtenBy: "Web: Khuyến mãi.",
-    usedBy: "Bán hàng và Tra cứu giá áp giá khuyến mãi.",
+    usedBy: "Bán hàng và Tra cứu áp giá khuyến mãi.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Name", "nvarchar(200)", "Tên"],

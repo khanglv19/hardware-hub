@@ -32,7 +32,7 @@ Giai đoạn 3, phần quản trị còn lại lên web, app chỉ còn việc �
 - Trang mới: phiếu nhập hàng, trả nhà cung cấp, kiểm kho, công nợ khách, công nợ nhà cung cấp, nhập/xuất Excel (kèm nạp dữ liệu mẫu),
   người dùng và phân quyền, nhật ký thao tác, sao lưu, cài đặt cửa hàng
 - App bỏ các màn hình đó cùng hóa đơn, hàng hóa, khuyến mãi, khách hàng, nhà cung cấp, báo cáo. Còn: bán hàng, khách trả hàng,
-  tra cứu giá, thu nợ, kết toán, cài đặt (máy in, đổi mật khẩu). App không còn nối vào SQL Server, không cập nhật CSDL
+  tra cứu hàng, thu nợ, kết toán, cài đặt (máy in, đổi mật khẩu). App không còn nối vào SQL Server, không cập nhật CSDL
 - Trả tiền nhập hàng, trả nhà cung cấp, nhận tiền nhà cung cấp hoàn lại phải chọn tiền từ két của ca đang mở hay nguồn khác
 - Người được cấp quyền quản lý người dùng nhưng không phải admin thì không đặt lại được mật khẩu của người có quyền cao hơn mình
 - PDF trên web in đúng tên cửa hàng đã đặt; sao kê ghi đúng "Trả hàng, trừ vào nợ"; nhật ký đăng nhập ghi tên người đăng nhập
@@ -67,6 +67,15 @@ Rà soát toàn dự án 30/12/2026, lỗi đã sửa:
   thu nợ hoặc kết toán đã lưu mà in lỗi thì báo rõ là đã lưu
 - Web: ô số lẻ gõ sai kiểu (như 1.234,5) thì báo, trước đây âm thầm hiểu là để trống hoặc 0
 - Test lấy ngày theo giờ Việt Nam (`ShopTime`), chạy đúng cả sau nửa đêm trên máy ở múi giờ khác
+
+Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
+- Web theo phong cách Glassmorphism: menu gom 6 nhóm, mỗi lúc mở một nhóm; Tổng quan có doanh thu lớn, "Cần để ý", bán chạy trong tháng;
+  bảng dài giữ tiêu đề khi cuộn và hiện 50 dòng một lần; bấm cả dòng để mở; ngày luôn là ngày/tháng/năm; nút lưu ghim ở đáy form dài.
+  Máy tắt hiệu ứng trong suốt hoặc trình duyệt cũ thì khung chuyển sang nền đặc
+- App, màn hình Tra cứu (trước là Tra cứu giá): tìm theo tên không dấu, tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng, xem mã 6 số, giá từng đơn vị,
+  khuyến mãi, tồn kho, quy cách, vị trí, mã vạch. Hàng ngừng bán vẫn tra được. Thu ngân không thấy giá vốn, máy chủ không gửi xuống
+- App, các màn khác: menu trái có chữ dưới biểu tượng; màu nhấn trùng web và chỉ dành cho nút chính; Thu nợ có tiêu đề cột, lời nhắc chọn khách và
+  vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
 
 ## Đã xong
 

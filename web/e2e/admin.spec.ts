@@ -124,6 +124,28 @@ test("hủy hóa đơn phải chọn nguồn tiền hoàn, báo cáo và nhật 
   await expect(page.getByRole("region", { name: "Các ca bán hàng" })).toContainText("Dì Hoa");
 });
 
+test("menu mở từng nhóm, ngày gõ kiểu ngày/tháng/năm, bấm cả dòng để xem", async ({ page }) => {
+  const menu = page.getByRole("navigation");
+  const [sales, stock] = ["Bán ra", "Hàng và kho"].map((name) => menu.getByRole("button", { name }));
+  await sales.click();
+  await stock.click();
+  await expect(stock).toHaveAttribute("aria-expanded", "true");
+  await expect(sales).toHaveAttribute("aria-expanded", "false");
+
+  await open(page, "Hóa đơn");
+  await expect(sales).toHaveAttribute("aria-expanded", "true");
+  const from = page.getByLabel("Từ ngày");
+  await from.fill("31/02/2026");
+  await expect(from).toHaveAttribute("aria-invalid", "true"); // không có ngày này
+  await from.fill("1/2/2026");
+  await from.press("Enter");
+  await expect(from).toHaveValue("01/02/2026");
+
+  const row = page.getByRole("row", { name: /Đã hủy/ });
+  await row.getByText("Đã hủy").click();
+  await expect(page.getByRole("dialog")).toContainText("Dì Hoa đã hủy lúc");
+});
+
 test("khuyến mãi đặt trên web thì quầy bán đúng giá giảm", async ({ page }) => {
   await open(page, "Khuyến mãi");
   await page.getByRole("button", { name: "Thêm chương trình" }).click();

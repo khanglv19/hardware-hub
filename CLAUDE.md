@@ -19,10 +19,14 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 
 - Clean architecture: Domain không phụ thuộc gì; Application không biết EF Core/WinUI (test kiến trúc sẽ đỏ nếu sai).
 - Ghi dữ liệu qua command (pipeline log → quyền → kiểm tra → transaction → nhật ký); đọc qua query + read service.
-- App chỉ có việc ở quầy (bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu giá, đổi mật khẩu, máy in) và chỉ gọi `HardwareHubClient`, không tham chiếu Infrastructure hay CSDL (test kiến trúc giữ). Việc quản trị thêm vào web, không thêm vào app.
+- App chỉ có việc ở quầy (bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu hàng, đổi mật khẩu, máy in) và chỉ gọi `HardwareHubClient`, không tham chiếu Infrastructure hay CSDL (test kiến trúc giữ). Việc quản trị thêm vào web, không thêm vào app.
   Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
 - Web chỉ gọi API qua `web/src/lib/api.ts`: phiên nằm trong cookie HttpOnly, yêu cầu phải kèm header `X-HardwareHub-Web`. Web là trang tĩnh, không dùng tính năng cần máy chủ Next.js.
 - Web chỉ viết TypeScript. Form trên web báo sửa dở qua `web/src/lib/unsaved.ts`.
+- Giao diện web: kính mờ (`.glass`, `.glass-tinted`, `.sheet` trong `globals.css`) chỉ cho khung và menu; bảng, ô nhập gần như đặc để dễ đọc. Màu lấy từ `@theme`, không viết mã màu trong trang.
+  Bảng dùng `DataTable`, ngày dùng `DateInput`, tiền 0đ trong bảng dùng `moneyOrDash`, nút lưu của form dài nằm trong `ActionBar`.
+- Giao diện app: màu nhấn (đặt trong `App.xaml`, trùng web) chỉ dành cho nút chính của màn hình. Menu trái luôn có chữ dưới biểu tượng.
+- Màn hình Tra cứu ở quầy đọc `products/lookup` và `products/{id}/info`: hai chỗ này không bao giờ trả giá vốn hay giá của nhóm khách khác.
 - Tiền chi hoặc hoàn trên web phải chọn nguồn (`MoneySource`): chỉ tiền lấy từ két của ca đang mở mới tính vào kết toán.
 - App không bao giờ gửi giá hay giảm giá; máy chủ tính giá (`OrderPricer`). Mọi thao tác giỏ hàng phải để lại `CounterAction`.
 - Trước khi kết toán xong, API không trả tiền lý thuyết hay doanh thu cho thu ngân (đếm mù).
