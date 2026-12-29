@@ -11,6 +11,6 @@ internal static class StoreEndpoints
         api.MapGet("/store", async (IDispatcher app, CancellationToken ct) =>
         {
             var s = (await app.QueryAsync(new GetStoreSettingsQuery(), ct)).Store;
-            return new StoreProfile(s.Name, s.Address, s.Phone, s.BankInfo, s.InvoiceFooter, s.CashFloat);
+            return new StoreProfile(s.Name, s.Address, s.Phone, s.BankInfo, s.InvoiceFooter, s.CashFloat, s.RoundingUnit);
         });
 }

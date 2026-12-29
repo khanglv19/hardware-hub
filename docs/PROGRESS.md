@@ -48,7 +48,9 @@ Giai đoạn 4, truy cập từ xa (`cloud/`, `deploy/setup-cloud.ps1`, hướng
 
 Màn hình bán hàng, theo góp ý của chủ dự án 27/12/2026:
 - Hàng vừa quét, nhập mã hoặc tìm theo tên nằm ở khung chờ; Enter lần nữa hoặc quét hàng khác thì mới lên danh sách.
-  Máy chủ vẫn giữ và ghi nhật ký ngay lúc quét, nên bỏ hàng đang chờ cũng để lại dấu vết; tổng tiền tính cả hàng đang chờ
+  Máy chủ vẫn giữ và ghi nhật ký ngay lúc quét, nên bỏ hàng đang chờ cũng để lại dấu vết.
+  Tiền hàng, làm tròn, tổng cộng chỉ tính hàng đã lên danh sách
+- Danh sách đơn đang treo hiện mã đơn, chỉ lấy phần số phía sau (DQ20261227.0012 → 0012)
 - Bỏ ô chọn đơn vị trong danh sách. Hàng nhiều đơn vị: quét mã vạch ra đúng đơn vị của mã đó, nhập mã 6 số ra đơn vị đầu tiên có giá
 
 Giai đoạn 5, cài đặt và tài liệu:

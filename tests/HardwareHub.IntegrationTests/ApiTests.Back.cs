@@ -205,9 +205,14 @@ public sealed partial class ApiTests
         var settings = await GetAsync<StoreSettingsDto>(web, "settings");
         settings.Store.Name = "Vật tư Dì Hoa";
         settings.Store.PriceUnitBelow = 500;
+        settings.Store.RoundingUnit = 500;
         settings.Backup.Folder = TestDatabase.BackupFolder;
         (await PutAsync(web, "settings", settings)).EnsureSuccessStatusCode();
-        (await _cashier.GetStoreAsync()).Name.ShouldBe("Vật tư Dì Hoa");
+        var store = await _cashier.GetStoreAsync();
+        store.Name.ShouldBe("Vật tư Dì Hoa");
+        store.RoundingUnit.ShouldBe(500);
+        settings.Store.RoundingUnit = 1_000; // các bài thử khác tính theo mức mặc định
+        (await PutAsync(web, "settings", settings)).EnsureSuccessStatusCode();
         settings.Store.RoundingUnit = 0;
         (await PutAsync(web, "settings", settings)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
