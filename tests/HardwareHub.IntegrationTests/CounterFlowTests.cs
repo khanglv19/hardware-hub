@@ -194,6 +194,16 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
     }
 
     [Fact]
+    public async Task Close_out_rejects_a_count_that_does_not_match_real_banknotes()
+    {
+        await OpenCounterAsync();
+        await Should.ThrowAsync<ValidationException>(() => Send(new CloseOutShiftCommand([new CashCountLine(500_000, 1), new CashCountLine(500_000, 2)])));
+        await Should.ThrowAsync<ValidationException>(() => Send(new CloseOutShiftCommand([new CashCountLine(1_765_000, 1)])));
+        await Should.ThrowAsync<ValidationException>(() => Send(new CloseOutShiftCommand(null!)));
+        (await Query(new GetOpenShiftQuery())).ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Account_locks_after_five_wrong_passwords_and_password_change_ends_other_sessions()
     {
         await OpenCounterAsync();

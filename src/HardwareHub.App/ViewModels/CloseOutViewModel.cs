@@ -159,13 +159,22 @@ public sealed partial class CloseOutViewModel : ViewModelBase
 
         var result = await _saveKey.SendAsync(key => _api.CloseShiftAsync(Rows.Select(r => r.ToLine()).ToList(), key));
         // Chưa có máy in: xuất phiếu kết toán ra PDF khổ A5 (lưu trong Documents\HardwareHub) và mở ra xem.
-        var pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A5, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}");
+        // Ca đã chốt ở máy chủ nên xuất phiếu lỗi thì chỉ báo, vẫn phải sang ca mới.
+        string? pdf = null, pdfError = null;
+        try { pdf = _printer.SavePdf(new CloseOutPrint(result, _session.DisplayName), PaperSize.A5, $"KetToan_{DateTime.Now:yyyyMMdd_HHmmss}"); }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Không xuất được phiếu kết toán");
+            pdfError = "Đã kết toán nhưng xuất phiếu PDF lỗi: " + ex.Message;
+        }
 
         // Lưu xong vẫn ở màn hình kết toán: xóa số đã đếm, mở ca mới với tiền dự phòng.
         foreach (var r in Rows) r.CountText = "";
         Shift = null;
         await LoadAsync();
-        InfoMessage = $"Đã kết toán ca. {(result.Variance is { } v and not 0 ? "Chênh lệch " + Signed(v) : "Tiền khớp")}. Phiếu lưu tại {pdf}";
+        InfoMessage = $"Đã kết toán ca. {(result.Variance is { } v and not 0 ? "Chênh lệch " + Signed(v) : "Tiền khớp")}."
+            + (pdf is null ? "" : $" Phiếu lưu tại {pdf}");
+        ErrorMessage = pdfError;
         Completed?.Invoke();
     });
 

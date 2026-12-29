@@ -172,16 +172,23 @@ internal sealed class GetOpenShiftHandler(IShiftRepository shifts, ICurrentUser 
 
 /// <summary>Kết toán ca đang mở: lưu số tờ từng mệnh giá, chốt ca, trả về số liệu để in phiếu kết toán.</summary>
 public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? Note = null, string? IdempotencyKey = null)
-    : ICommand<CloseOutDto>, IRequirePermission, IIdempotentCommand
+    : ICommand<CloseOutDto>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ManageShift;
+
+    public IEnumerable<string> Validate()
+    {
+        if (Count is null) { yield return "Chưa nhập số tiền đếm được."; yield break; }
+        if (Count.Any(l => l.Count < 0)) yield return "Số tờ không được âm.";
+        if (Count.Any(l => !CashCounts.Denominations.Contains(l.Denomination))) yield return "Có mệnh giá không dùng để kết toán.";
+        if (Count.DistinctBy(l => l.Denomination).Count() != Count.Count) yield return "Mỗi mệnh giá chỉ được nhập một lần.";
+    }
 }
 
 internal sealed class CloseOutShiftHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<CloseOutShiftCommand, CloseOutDto>
 {
     public async Task<CloseOutDto> HandleAsync(CloseOutShiftCommand cmd, CancellationToken ct)
     {
-        if (cmd.Count.Any(l => l.Count < 0)) throw new DomainException("Số tờ không được âm.");
         var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Không có ca đang mở để kết toán.");
         shift.Close(new Money(cmd.Count.Sum(l => l.Amount)), cmd.Note, clock.Now, CashCounts.Format(cmd.Count));
         return shift.ToCloseOut();

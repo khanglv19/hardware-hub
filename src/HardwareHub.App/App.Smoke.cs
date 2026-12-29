@@ -4,6 +4,8 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using HardwareHub.App.Helpers;
 using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
+using HardwareHub.Application.Catalog;
+using HardwareHub.Application.Sales;
 using HardwareHub.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +50,7 @@ public partial class App
             await SaveScreenshotAsync("Login");
             window.RootFrame.Navigate(typeof(Views.ShellPage));
             await Task.Delay(2500);
+            CheckReturnLines();
             await SellOnceAsync(Services.GetRequiredService<PosViewModel>());
 
             var shell = (Views.ShellPage)window.RootFrame.Content;
@@ -129,6 +132,29 @@ public partial class App
         await pos.CheckoutCommand.ExecuteAsync(null);
         Expect(pos, pos.LastResult is { Total: 180_000, Debt: 0 } && pos.Lines.Count == 0, "thanh toán");
         Expect(pos, (await pos.GetOpenOrdersAsync()).Count == 0, "hết đơn thì tắt app được");
+    }
+
+    /// <summary>Phiếu trả hàng: xóa trống ô số không làm sập app, đổi đơn vị thì đổi giá theo.</summary>
+    private static void CheckReturnLines()
+    {
+        var sold = new ReturnLineViewModel(new ReturnableLineDto(Guid.NewGuid(), Guid.NewGuid(), "Hàng thử", "cái", 5, 0, 5, 45_000), () => { }) { Quantity = 2, Damaged = 1 };
+        sold.Quantity = double.NaN;
+        Check(sold is { Quantity: 0, Damaged: 0, Amount: 0 }, "xóa trống số lượng trả");
+
+        var piece = new ProductUnitDto(Guid.NewGuid(), "cái", 1, true, 45_480) { CounterPrice = 45_500 };
+        var box = new ProductUnitDto(Guid.NewGuid(), "thùng", 10, false, 400_300) { CounterPrice = 400_000 };
+        var free = new FreeReturnLineViewModel(new ProductSearchItem(Guid.NewGuid(), "T1", "Hàng thử", "cái", 0, false, new[] { piece, box }), () => { });
+        Check(free.UnitPrice == 45_500, "trả không hóa đơn lấy đúng giá quầy");
+        free.SelectedUnit = box;
+        Check(free.Amount == 400_000, "đổi đơn vị trả thì đổi giá");
+        free.Quantity = double.NaN;
+        Check(free.Amount == 0, "xóa trống số lượng trả không hóa đơn");
+    }
+
+    private static void Check(bool ok, string step)
+    {
+        if (!ok) throw new InvalidOperationException($"Bước \"{step}\" sai.");
+        Log.Information("SMOKE ok {Step}", step);
     }
 
     private static void Expect(PosViewModel pos, bool ok, string step)

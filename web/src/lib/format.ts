@@ -33,6 +33,9 @@ export function addDays(iso: string, days: number): string {
 
 export const monthStart = (iso: string) => iso.slice(0, 8) + "01";
 
+/** Thuộc tính cho ô nhập số lẻ: gõ sai kiểu thì trình duyệt báo ngay, thay vì số bị hiểu thành trống hoặc 0. */
+export const decimalInput = { inputMode: "decimal", pattern: "\\s*-?\\d+([.,]\\d+)?\\s*", title: "Gõ số, không tách hàng nghìn. Phần lẻ gõ dấu phẩy, ví dụ 1234,5" } as const;
+
 /** Đọc số người Việt hay gõ: "7,21" hoặc "7.21" là số lẻ. Không phải số thì trả null. */
 export function parseDecimal(text: string): number | null {
   const value = Number(text.trim().replace(",", "."));

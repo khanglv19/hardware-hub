@@ -26,7 +26,7 @@ Giai đoạn 2, web quản trị (`web/`, Next.js xuất trang tĩnh, API phục
 - Trang hàng và giá bán ghi rõ "Quầy bán ..." khi giá làm tròn khác giá đã đặt; báo cáo ghi rõ mặt hàng bán khi chưa có giá vốn
 - Đã thử trên Windows 26/12/2026: build, 111 test, `--smoke`, kịch bản trình duyệt đều đạt. Next.js build trên Windows đặt sai tên tệp tải trước,
   `web/scripts/fix-windows-export.mts` sửa lại sau mỗi lần build
-- Chưa thử: `deploy/install-api.ps1`, in ra máy in thật
+- Chưa thử: in ra máy in thật
 
 Giai đoạn 3, phần quản trị còn lại lên web, app chỉ còn việc ở quầy:
 - Trang mới: phiếu nhập hàng, trả nhà cung cấp, kiểm kho, công nợ khách, công nợ nhà cung cấp, nhập/xuất Excel (kèm nạp dữ liệu mẫu),
@@ -56,8 +56,17 @@ Màn hình bán hàng, theo góp ý của chủ dự án 27/12/2026:
 Giai đoạn 5, cài đặt và tài liệu:
 - File Word viết lại theo bản tách app và web, tạo từ `docs/docgen` (sửa ở đó rồi `npm run build`); đã bỏ mật khẩu quản trị khỏi tài liệu
 - `install-api.ps1`: `-BackupDir` giờ là thư mục sao lưu mặc định của máy chủ, cài lại với `-InstallDir` khác thì dịch vụ chạy đúng bản mới
-- Chưa làm, cần chủ dự án vì phải có quyền quản trị Windows và tài khoản Cloudflare: chạy `install-api.ps1`, thử dịch vụ tự chạy lại
+- Chưa làm, cần chủ dự án vì phải có quyền quản trị Windows và tài khoản Cloudflare (`install-api.ps1` đã chạy được 27/12/2026): thử dịch vụ tự chạy lại
   khi mở máy, chạy `setup-cloud.ps1`, thử tắt máy với địa chỉ thật; in ra máy in thật
+
+Rà soát toàn dự án 30/12/2026, lỗi đã sửa:
+- Hai việc cùng lúc: phiếu chi hoặc tiền bán không lọt vào ca vừa đếm tiền xong, một thu ngân không mở được hai ca, một hóa đơn không vừa trả hàng
+  vừa hủy. Hóa đơn, ca, phiếu kiểm kho được khóa theo từng chứng từ khi ghi (`ExclusiveRepository`); luôn khóa hóa đơn trước rồi mới tới ca
+- Kết toán: bảng đếm tiền sai mệnh giá hoặc trùng mệnh giá thì báo lỗi rõ ràng. Trạng thái khuyến mãi theo ngày của cửa hàng
+- App: xóa trống ô số ở màn trả hàng không còn làm tắt app; trả không hóa đơn đổi đơn vị thì đổi giá theo;
+  thu nợ hoặc kết toán đã lưu mà in lỗi thì báo rõ là đã lưu
+- Web: ô số lẻ gõ sai kiểu (như 1.234,5) thì báo, trước đây âm thầm hiểu là để trống hoặc 0
+- Test lấy ngày theo giờ Việt Nam (`ShopTime`), chạy đúng cả sau nửa đêm trên máy ở múi giờ khác
 
 ## Đã xong
 

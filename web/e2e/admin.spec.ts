@@ -165,6 +165,10 @@ test("nhập hàng, trả hàng và trả nợ nhà cung cấp, chọn tiền c�
   await line.getByLabel("Giá nhập").fill("300000");
   await line.getByLabel("Giá nhập").press("Enter");
   await expect(line).toContainText("Để trống thì lấy 20 cây theo quy đổi");
+  // Số cân gõ sai kiểu thì phải báo, không âm thầm lấy theo quy đổi
+  await line.getByLabel("Số cây thực tế").fill("1.234,5");
+  expect(await line.getByLabel("Số cây thực tế").evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false);
+  await line.getByLabel("Số cây thực tế").fill("");
   await page.getByLabel("Trả ngay").fill("100000");
   await page.getByLabel(/két ca của Dì Hoa/).check();
   await page.getByRole("button", { name: "Lưu và nhập kho" }).click();

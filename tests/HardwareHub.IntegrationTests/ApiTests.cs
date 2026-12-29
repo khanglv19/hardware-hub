@@ -96,7 +96,7 @@ public sealed partial class ApiTests : IAsyncLifetime
 
     private static string NewKey() => Guid.NewGuid().ToString("N");
     private static CheckoutRequest Pay(CartDto cart, long amount, PaymentMethod method = PaymentMethod.Cash) => new(cart.Total, [new CheckoutPayment(method, amount)]);
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private static DateOnly Today => DateOnly.FromDateTime(ShopTime.Now);
 
     [Fact]
     public async Task Counter_day_over_http()

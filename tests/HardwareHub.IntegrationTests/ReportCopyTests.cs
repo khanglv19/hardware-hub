@@ -116,7 +116,7 @@ public sealed partial class ApiTests
         cloud.Sections.Clear();
         await SendUntilAsync(() => Task.FromResult(cloud.Sections.Count == 17));
         await SendUntilAsync(async () => (await StatusAsync()).GetProperty("error").ValueKind == JsonValueKind.Null);
-        (await StatusAsync()).GetProperty("lastSentAt").GetDateTime().ShouldBeGreaterThan(DateTime.Now.AddMinutes(-2));
+        (await StatusAsync()).GetProperty("lastSentAt").GetDateTime().ShouldBeGreaterThan(ShopTime.Now.AddMinutes(-2));
     }
 
     [Fact]

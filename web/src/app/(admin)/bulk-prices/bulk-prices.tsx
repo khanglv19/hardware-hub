@@ -5,7 +5,7 @@ import { useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { Button, Checkbox, ErrorNote, MoneyField, PageHeader, Panel, SelectField, SuccessNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { money, parseDecimal, tierName, TIERS } from "@/lib/format";
+import { decimalInput, money, parseDecimal, tierName, TIERS } from "@/lib/format";
 import type { Catalog, PriceChangePreview, PriceTier } from "@/lib/types";
 import { useUnsavedWarning } from "@/lib/unsaved";
 
@@ -82,7 +82,7 @@ export function BulkPrices() {
                 ]}
               />
               {byPercent ? (
-                <TextField label="Tăng bao nhiêu %" hint="Giảm giá thì gõ dấu trừ ở trước: -5" required value={percent} onChange={change(setPercent)} />
+                <TextField label="Tăng bao nhiêu %" hint="Giảm giá thì gõ dấu trừ ở trước: -5" {...decimalInput} inputMode="text" required value={percent} onChange={change(setPercent)} />
               ) : (
                 <MoneyField label="Tăng bao nhiêu đồng" hint="Ví dụ 200 là tăng 200đ mỗi kg. Giảm giá thì gõ dấu trừ ở trước" required allowNegative value={amount} onChange={change(setAmount)} />
               )}

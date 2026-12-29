@@ -2,6 +2,7 @@ using HardwareHub.Application.Abstractions;
 using HardwareHub.Application.Abstractions.Messaging;
 using HardwareHub.Application.Abstractions.Persistence;
 using HardwareHub.Application.Behaviors;
+using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Pricing;
 
@@ -13,7 +14,10 @@ public sealed record PromotionDto(Guid Id, string Name, DateOnly StartDate, Date
     bool IsActive, IReadOnlyList<PromotionProductDto> Products)
 {
     public string DiscountText => Kind == PromotionKind.Percent ? $"giảm {Value:0.##}%" : $"giảm {Value:#,0}đ/đơn vị gốc".Replace(',', '.');
-    public string StatusText => !IsActive ? "Đã tắt" : EndDate < DateOnly.FromDateTime(DateTime.Today) ? "Đã hết hạn" : StartDate > DateOnly.FromDateTime(DateTime.Today) ? "Sắp chạy" : "Đang chạy";
+    /// <summary>Ngày ở cửa hàng, không phải ngày của máy chủ: hai nơi có thể khác múi giờ.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateOnly Today { get; init; }
+    public string StatusText => !IsActive ? "Đã tắt" : EndDate < Today ? "Đã hết hạn" : StartDate > Today ? "Sắp chạy" : "Đang chạy";
     public string ProductCountText => $"{Products.Count} mặt hàng";
     public string PeriodText => $"{StartDate:dd/MM/yyyy} - {EndDate:dd/MM/yyyy}";
 }
@@ -27,9 +31,10 @@ public interface IPromotionReadService
 
 public sealed record ListPromotionsQuery : IQuery<IReadOnlyList<PromotionDto>>;
 
-internal sealed class ListPromotionsHandler(IPromotionReadService reader) : IQueryHandler<ListPromotionsQuery, IReadOnlyList<PromotionDto>>
+internal sealed class ListPromotionsHandler(IPromotionReadService reader, IClock clock) : IQueryHandler<ListPromotionsQuery, IReadOnlyList<PromotionDto>>
 {
-    public Task<IReadOnlyList<PromotionDto>> HandleAsync(ListPromotionsQuery q, CancellationToken ct) => reader.ListAsync(ct);
+    public async Task<IReadOnlyList<PromotionDto>> HandleAsync(ListPromotionsQuery q, CancellationToken ct) =>
+        (await reader.ListAsync(ct)).Select(p => p with { Today = clock.Today }).ToList();
 }
 
 public sealed record GetCategoryProductsQuery(Guid CategoryId) : IQuery<IReadOnlyList<PromotionProductDto>>;

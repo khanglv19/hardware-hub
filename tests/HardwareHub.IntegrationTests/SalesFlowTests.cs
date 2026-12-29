@@ -76,7 +76,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var receipt = await Send(new ReceiveGoodsCommand(supplierId,
             [new ReceiveLine(productId, product.Units.Single(u => u.IsBase).Id, 1000, 14_000)],
             FreightCost: 200_000, PaidAmount: 4_000_000, PaymentMethod: PaymentMethod.Cash, PaidFrom: MoneySource.Drawer, PaidShiftId: drawer));
-        receipt.Number.ShouldBe($"PN-{DateTime.Now.Year}-0001");
+        receipt.Number.ShouldBe($"PN-{ShopTime.Now.Year}-0001");
         receipt.Payable.ShouldBe(10_200_000);
 
         // Bán 10 cây cho thợ: giá Thợ 110.000 → 1.100.000, trả 300.000, nợ 800.000
@@ -93,10 +93,10 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         // Khách lẻ mua 1 cây, trả đủ
         var retail = await Sell(null, [(productId, bar.Id, 1)],
             [new CheckoutPayment(PaymentMethod.BankTransfer, 115_000)]);
-        retail.Number.ShouldBe($"{DateTime.Now:yyyyMMdd}.0002"); // hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày
+        retail.Number.ShouldBe($"{ShopTime.Now:yyyyMMdd}.0002"); // hóa đơn chỉ có số: nămthángngày.số thứ tự trong ngày
 
         // Khuyến mãi: giảm 5% và giảm 1.000đ/kg cùng lúc → lấy giá thấp nhất; thợ có giá nhóm 110.000
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateOnly.FromDateTime(ShopTime.Today);
         await Send(new SavePromotionCommand(null, "Giảm 5% thép", today, today.AddDays(3), PromotionKind.Percent, 5, true, [productId]));
         var perKg = await Send(new SavePromotionCommand(null, "Thép giảm 1.000đ/kg", today, today, PromotionKind.AmountPerBaseUnit, 1_000, true, [productId]));
         var prices = await Query(new GetSalePricesQuery(null, [bar.Id]));
@@ -263,7 +263,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
             PaidFrom: MoneySource.Drawer, PaidShiftId: drawer));
         (await Query(new GetLastPurchaseCostQuery(roll.Id))).ShouldBe(660_000);
         (await Query(new GetPurchaseQuery(r2.ReceiptId)))!.Payable.ShouldBe(1_000_000);
-        (await Query(new SearchPurchasesQuery(DateOnly.FromDateTime(DateTime.Now), DateOnly.FromDateTime(DateTime.Now)))).Count.ShouldBe(2);
+        (await Query(new SearchPurchasesQuery(DateOnly.FromDateTime(ShopTime.Now), DateOnly.FromDateTime(ShopTime.Now)))).Count.ShouldBe(2);
 
         var debtor = (await Query(new GetDebtorsQuery(HardwareHub.Domain.Debts.PartyType.Supplier))).ShouldHaveSingleItem();
         debtor.Outstanding.ShouldBe(2_950_000);
@@ -274,7 +274,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         paid.Number.ShouldStartWith("PC-");
         paid.Allocations.Select(a => a.Amount).ShouldBe([1_950_000, 50_000]);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(ShopTime.Now);
         var statement = await Query(new GetDebtStatementQuery(HardwareHub.Domain.Debts.PartyType.Supplier, supplierId, today, today));
         statement.OpeningBalance.ShouldBe(0);
         statement.Lines.Count.ShouldBe(3);
@@ -410,7 +410,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await Sell(worker, [(productId, unitId, 10)], [new CheckoutPayment(PaymentMethod.BankTransfer, 50_000)]);
         await Send(new RecordExpenseCommand(20_000, "Nước uống"));
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(ShopTime.Now);
         var sales = await Query(new SalesReportQuery(today, today));
         sales.Revenue.ShouldBe(100_000 + 450_000);
         sales.Cost.ShouldBe(12 * 30_000);
@@ -472,7 +472,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         (await SignIn("lan", "matkhau3")).Id.ShouldBe(cashierId);
 
         Current.SignIn(owner.User);
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(ShopTime.Now);
         var log = await Query(new SearchAuditQuery(today, today));
         log.Count(a => a.Action == "SignIn").ShouldBe(3); // chỉ ghi lần đăng nhập đúng
         log.Count(a => a.Action != "SignIn").ShouldBe(5); // tạo chủ, 3 lần lưu người dùng thành công, đổi mật khẩu; lỗi thì không ghi
@@ -509,7 +509,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 60_000)], PaidAmount: 0));
 
         // Bán nợ 10 cái lúc đang khuyến mãi 5% → mỗi cái hoàn 95k, dù sau đó khuyến mãi đã hết
-        var now = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateOnly.FromDateTime(ShopTime.Today);
         await Send(new SavePromotionCommand(null, "Giảm 5%", now, now, PromotionKind.Percent, 5, true, [productId]));
         var sale = await Sell(customer, [(productId, unitId, 10)], []);
         await Db(db => db.Promotions.ExecuteDeleteAsync());
@@ -551,7 +551,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         // Báo cáo: doanh thu 950k + 100k − 285k − 180k − 90k; giá vốn chỉ trừ phần nhập lại kho
         Current.SignIn(owner.User);
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(ShopTime.Now);
         var report = await Query(new SalesReportQuery(today, today));
         report.Revenue.ShouldBe(950_000 + 100_000 - 285_000 - 180_000 - 90_000);
         report.Cost.ShouldBe(11 * 60_000 - 5 * 60_000);

@@ -94,15 +94,18 @@ internal sealed class CreateSalesReturnHandler(
     {
         var now = clock.Now;
         var walkIn = await customers.GetWalkInAsync(ct);
+        // Lấy hóa đơn trước rồi mới tới ca, cùng thứ tự với hủy hóa đơn, để hai thao tác không khóa chéo nhau
+        var invoice = cmd.InvoiceId is { } invoiceId
+            ? await invoices.FindAsync(invoiceId, ct) ?? throw new NotFoundException("hóa đơn", invoiceId)
+            : null;
         var shift = await shifts.GetOpenShiftAsync(user.UserId, ct);
         if (cmd.Method != RefundMethod.DebtCredit && shift is null)
             throw new DomainException("Cần mở ca để ghi khoản hoàn tiền trả hàng.");
 
         var number = await numbers.NextAsync(DocumentType.SalesReturn, now, ct);
         SalesReturn ret;
-        if (cmd.InvoiceId is { } invoiceId)
+        if (invoice is not null)
         {
-            var invoice = await invoices.FindAsync(invoiceId, ct) ?? throw new NotFoundException("hóa đơn", invoiceId);
             // Thu ngân nhận trả trong ngày; hóa đơn ngày trước cần chủ duyệt
             var sameDay = invoice.CompletedAt?.Date == now.Date;
             if (!sameDay) await RequireApprovalAsync(cmd.Approval, "Hóa đơn của ngày trước, cần chủ cửa hàng duyệt trả hàng.", ct);

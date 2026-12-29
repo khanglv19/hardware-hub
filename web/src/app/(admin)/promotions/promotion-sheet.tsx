@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ProductFinder } from "@/components/product-finder";
 import { Button, Checkbox, ErrorNote, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { addDays, parseDecimal, todayIso } from "@/lib/format";
+import { decimalInput, addDays, parseDecimal, todayIso } from "@/lib/format";
 import type { Catalog, Promotion, PromotionKind, PromotionProduct } from "@/lib/types";
 
 export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Promotion | null; onClose: () => void; onSaved: (name: string) => void }) {
@@ -63,7 +63,7 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
             ]}
           />
           {form.kind === "Percent" ? (
-            <TextField label="Giảm bao nhiêu %" inputMode="decimal" required value={form.percent} onChange={(percent) => set({ percent })} />
+            <TextField label="Giảm bao nhiêu %" {...decimalInput} required value={form.percent} onChange={(percent) => set({ percent })} />
           ) : (
             <MoneyField label="Giảm bao nhiêu đồng" required value={form.amount} onChange={(amount) => set({ amount })} />
           )}
