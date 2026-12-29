@@ -19,7 +19,7 @@
             <TextBlock Text="{x:Bind ViewModel.TotalText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
 
-        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Debtors}" SelectedItem="{x:Bind ViewModel.Selected, Mode=TwoWay}"
+        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Debtors}" SelectedItem="{x:Bind ViewModel.Selected, Mode=TwoWay}" ContainerContentChanging="OnDebtorShown"
                   AutomationProperties.Name="Khách đang nợ" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8">
             <ListView.Header>
                 <Grid Padding="16,8,12,8" ColumnSpacing="10">

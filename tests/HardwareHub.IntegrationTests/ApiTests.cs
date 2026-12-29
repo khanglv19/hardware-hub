@@ -184,6 +184,18 @@ public sealed partial class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Search_puts_names_that_start_with_the_typed_words_first()
+    {
+        using var web = await WebAsync();
+        foreach (var (code, name) in new[] { ("A21", "Xi phông chậu rửa"), ("B1", "Ống PVC 21") })
+            (await PostAsync(web, "products", new { code, name, baseUnit = "cái" })).EnsureSuccessStatusCode();
+
+        // "phông" cũng có chữ "ong", mã A21 cũng có số 21, nhưng người tìm "ong 21" cần ống 21
+        (await _cashier.LookupProductsAsync("ong 21")).Select(p => p.Product.Code).ShouldBe(["B1", "A21"]);
+        (await _cashier.LookupProductsAsync("")).Select(p => p.Product.Code).ShouldBe(["A21", "B1", "LED9"]);
+    }
+
+    [Fact]
     public async Task Credit_sale_quick_customer_and_debt_collection()
     {
         // Khách thêm nhanh có hạn mức 0: không cho nợ, kể cả có người duyệt

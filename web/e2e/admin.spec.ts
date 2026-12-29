@@ -285,7 +285,7 @@ test("nhập Excel phải xem trước, nhập lại không thêm trùng", async
   await choose();
   await expect(page.getByRole("button", { name: "Nhập 0 dòng" })).toBeDisabled();
   await page.getByLabel("File Excel (.xlsx)").setInputFiles({ name: "hong.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("không phải excel") });
-  await expect(page.getByRole("alert").filter({ hasText: "Excel" })).toBeVisible();
+  await expect(page.getByText("Không đọc được file")).toBeVisible();
   const report = page.waitForEvent("download");
   await page.getByRole("button", { name: "Doanh thu và lãi" }).click();
   expect((await report).suggestedFilename()).toMatch(/\.xlsx$/);

@@ -13,6 +13,9 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = false;
+        // Thanh tiêu đề sáng tối theo Windows như phần còn lại của app
+        if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
+            AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1366, 820)); // cỡ khi bỏ phóng to
         // Mở ứng dụng là phóng to toàn màn hình (vẫn còn thanh tiêu đề để thu nhỏ/đóng).
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Maximize();

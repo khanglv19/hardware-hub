@@ -9,7 +9,11 @@ using HardwareHub.Domain.Pricing;
 namespace HardwareHub.App.ViewModels;
 
 /// <summary>Một hàng trong danh sách tìm được.</summary>
-public sealed record LookupItem(Guid Id, string Code, string Name, string PriceText, string StockText);
+public sealed record LookupItem(Guid Id, string Code, string Name, string PriceText, string StockText)
+{
+    /// <summary>Lời phần mềm đọc màn hình đọc cho cả dòng.</summary>
+    public override string ToString() => $"{Name}, mã {Code}, {PriceText}, {StockText}";
+}
 
 /// <summary>Một đơn vị bán của hàng đang xem.</summary>
 public sealed record LookupUnitRow(string Unit, string FactorText, string PriceText, string RegularText);

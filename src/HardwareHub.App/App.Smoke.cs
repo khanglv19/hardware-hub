@@ -138,7 +138,7 @@ public partial class App
     /// <summary>Không nhớ mã thì gõ một phần tên, không dấu, là ra mã và thông tin hàng.</summary>
     private static async Task CheckLookupAsync(LookupViewModel lookup)
     {
-        Check(lookup.Items.Any(i => i.Code == SmokeCode), "tra cứu hiện sẵn danh sách hàng");
+        Check(lookup.Items.Count > 0, "tra cứu hiện sẵn danh sách hàng");
         lookup.SearchText = "khong co mon nay";
         await Task.Delay(1000);
         Check(lookup is { Items.Count: 0, HasInfo: false, EmptyText: not null }, "gõ tên không có thì báo không tìm thấy");

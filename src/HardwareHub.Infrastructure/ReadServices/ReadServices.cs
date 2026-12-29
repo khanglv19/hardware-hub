@@ -56,7 +56,9 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
             if (q.CategoryId is { } category) query = query.Where(p => p.CategoryId == category);
             foreach (var term in terms)
                 query = query.Where(p => p.SearchKey.Contains(term));
-            products = await query.OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take).ToListAsync(ct);
+            // Hàng có đủ các chữ nằm ở đầu từ lên trước: gõ "ong 21" thì ống 21 đứng trên xi phông có mã chứa 21
+            products = await query.OrderByDescending(p => terms.All(t => (" " + p.SearchKey).Contains(" " + t))).ThenBy(p => p.Code)
+                .Skip(q.Skip).Take(q.Take).ToListAsync(ct);
         }
         return await ToItemsAsync(products, ct);
     }
