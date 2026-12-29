@@ -58,6 +58,7 @@ public partial class App
             {
                 shell.Select(tag);
                 await Task.Delay(1500);
+                if (shell.CurrentPage is Views.LookupPage lookup) await CheckLookupAsync(lookup.ViewModel);
                 await SaveScreenshotAsync(tag);
                 Log.Information("SMOKE ok {Page}", tag);
             }
@@ -132,6 +133,18 @@ public partial class App
         await pos.CheckoutCommand.ExecuteAsync(null);
         Expect(pos, pos.LastResult is { Total: 180_000, Debt: 0 } && pos.Lines.Count == 0, "thanh toán");
         Expect(pos, (await pos.GetOpenOrdersAsync()).Count == 0, "hết đơn thì tắt app được");
+    }
+
+    /// <summary>Không nhớ mã thì gõ một phần tên, không dấu, là ra mã và thông tin hàng.</summary>
+    private static async Task CheckLookupAsync(LookupViewModel lookup)
+    {
+        Check(lookup.Items.Any(i => i.Code == SmokeCode), "tra cứu hiện sẵn danh sách hàng");
+        lookup.SearchText = "khong co mon nay";
+        await Task.Delay(1000);
+        Check(lookup is { Items.Count: 0, HasInfo: false, EmptyText: not null }, "gõ tên không có thì báo không tìm thấy");
+        await lookup.SubmitCommand.ExecuteAsync("bong den 9w");
+        await Task.Delay(1000);
+        Check(lookup.Info is { Code: SmokeCode } && lookup is { PriceText: "45.000đ", Selected: not null } && lookup.Facts.Count > 0, "tìm theo tên ra mã và thông tin hàng");
     }
 
     /// <summary>Phiếu trả hàng: xóa trống ô số không làm sập app, đổi đơn vị thì đổi giá theo.</summary>

@@ -7,6 +7,7 @@ using HardwareHub.Application.Cash;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
+using HardwareHub.Application.Pricing;
 using HardwareHub.Application.Purchasing;
 using HardwareHub.Application.Sales;
 using HardwareHub.Contracts;
@@ -133,6 +134,53 @@ public sealed partial class ApiTests : IAsyncLifetime
         var result = await _cashier.CloseShiftAsync([new CashCountLine(50_000, 1)], NewKey());
         result.ShiftId.ShouldBe(shift.ShiftId);
         result.Variance.ShouldBe(50_000 - (shift.Float + 135_000 - 45_000 - 10_000));
+    }
+
+    [Fact]
+    public async Task Cashier_finds_a_product_code_by_name_and_sees_everything_but_the_cost()
+    {
+        using var web = await WebAsync();
+        var category = (await ReadAsync<Saved>(await PostAsync(web, "categories", new { name = "Ống nước" }))).Id;
+        var brand = (await ReadAsync<Saved>(await PostAsync(web, "brands", new { name = "Bình Minh" }))).Id;
+        var pipe = await ReadAsync<ProductDetailDto>(await PostAsync(web, "products", new
+        {
+            code = "", name = "Ống PVC 21", baseUnit = "cây", categoryId = category, brandId = brand, units = new[] { new { name = "bó", factor = 10 } },
+            prices = new[] { new { unitName = "cây", tier = "Retail", price = 30_000 }, new { unitName = "cây", tier = "Dealer", price = 26_000 } },
+        }));
+        ProductUpdateRequest Pipe(bool discontinued) => new("Ống PVC 21", "ống nhựa 21", "dày 1,6mm", category, brand, 8, "Kệ 3", true, true, discontinued,
+            pipe.Units.Select(u => new UnitEdit(u.Id, u.Name, u.Factor)).ToList(), discontinued ? [] : ["8930001"]);
+        (await PutAsync(web, $"products/{pipe.Id}", Pipe(discontinued: false))).EnsureSuccessStatusCode();
+        await PostAsync(web, "promotions", new PromotionRequest("Khai trương", Today, Today, PromotionKind.Percent, 10, true, [pipe.Id]));
+
+        // Không nhớ mã: gõ tên không dấu, tên gọi khác, quét mã vạch hoặc lọc theo nhóm đều ra
+        foreach (var text in new[] { "ong 21", "nhua 21", "8930001", pipe.Code })
+            (await _cashier.LookupProductsAsync(text)).ShouldHaveSingleItem().Product.Code.ShouldBe(pipe.Code, text);
+        var found = (await _cashier.LookupProductsAsync("", category)).ShouldHaveSingleItem();
+        found.Prices[pipe.Units.Single(u => u.IsBase).Id].Price.ShouldBe(27_000);
+        (await _cashier.LookupProductsAsync("8930001", Guid.NewGuid())).ShouldHaveSingleItem("quét mã vạch thì bỏ qua nhóm đang lọc");
+        (await _cashier.LookupProductsAsync("")).Count.ShouldBe(2);
+        (await _cashier.LookupProductsAsync("", skip: 1, take: 1)).ShouldHaveSingleItem().Product.Code.ShouldBe("LED9");
+        (await _cashier.GetCategoriesAsync()).ShouldHaveSingleItem().Id.ShouldBe(category);
+
+        var info = await _cashier.GetProductInfoAsync(pipe.Id);
+        (info.Code, info.Name, info.Aliases, info.Specification).ShouldBe((pipe.Code, "Ống PVC 21", "ống nhựa 21", "dày 1,6mm"));
+        (info.Category, info.Brand, info.Location, info.MinStock).ShouldBe(("10 · Ống nước", "Bình Minh", "Kệ 3", 8));
+        (info.SoldByWeight, info.AllowCutting, info.IsDiscontinued, info.OnHand).ShouldBe((true, true, false, 0));
+        info.Barcodes.ShouldBe(["8930001"]);
+        info.Units.Select(u => (u.Name, u.Factor, u.Price?.RegularPrice, u.Price?.Price, u.Price?.PromotionName))
+            .ShouldBe([("cây", 1, 30_000L, 27_000L, "Khai trương"), ("bó", 10, null, null, null)]);
+
+        // Giá vốn và giá của nhóm khách khác không được gửi xuống quầy
+        using var counter = await WebAsync("lan", "thungan1");
+        var raw = await counter.GetStringAsync($"/api/v1/products/{pipe.Id}/info");
+        raw.ShouldNotContain("cost", Case.Insensitive);
+        raw.ShouldNotContain("26000");
+        (await counter.GetAsync($"/api/v1/products/{Guid.NewGuid()}/info")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        // Hàng ngừng bán vẫn tra được và có ghi rõ
+        (await PutAsync(web, $"products/{pipe.Id}", Pipe(discontinued: true))).EnsureSuccessStatusCode();
+        (await _cashier.LookupProductsAsync("ong 21")).ShouldHaveSingleItem().Product.IsDiscontinued.ShouldBeTrue();
+        (await _cashier.SearchProductsAsync("ong 21")).ShouldBeEmpty();
     }
 
     [Fact]

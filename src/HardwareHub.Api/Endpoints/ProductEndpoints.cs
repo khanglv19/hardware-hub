@@ -9,7 +9,7 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Api.Endpoints;
 
-/// <summary>Tìm hàng và xem giá (Tra cứu giá đi qua đây nên không ghi gì vào giỏ hàng), sửa hàng hóa và bảng giá trên web.</summary>
+/// <summary>Tìm hàng và xem giá (Tra cứu đi qua đây nên không ghi gì vào giỏ hàng), sửa hàng hóa và bảng giá trên web.</summary>
 internal static class ProductEndpoints
 {
     private static async Task<ProductDetailDto> DetailAsync(Guid id, IDispatcher app, CancellationToken ct) =>
@@ -28,6 +28,16 @@ internal static class ProductEndpoints
             var prices = await app.QueryAsync(new GetSalePricesQuery(customerId, match.Product.Units.Select(u => u.Id).ToList()), ct);
             return new ProductPrices(match.Product, match.UnitId, prices);
         });
+        // Màn hình Tra cứu ở quầy: ai đăng nhập cũng xem được nên không bao giờ kèm giá vốn hay giá của nhóm khách khác
+        products.MapGet("/lookup", async (string? search, Guid? categoryId, int? skip, int? take, IDispatcher app, CancellationToken ct) =>
+        {
+            var found = await app.QueryAsync(new SearchProductsQuery(search ?? "", take ?? 50, IncludeDiscontinued: true, categoryId, skip ?? 0), ct);
+            var prices = await app.QueryAsync(new GetSalePricesQuery(null, found.SelectMany(p => p.Units).Select(u => u.Id).ToList()), ct);
+            return found.Select(p => new ProductPrices(p, null, p.Units.Where(u => prices.ContainsKey(u.Id)).ToDictionary(u => u.Id, u => prices[u.Id])));
+        });
+        products.MapGet("/categories", async (IDispatcher app, CancellationToken ct) => (await app.QueryAsync(new GetCatalogListsQuery(), ct)).Categories);
+        products.MapGet("/{id:guid}/info", async (Guid id, IDispatcher app, CancellationToken ct) =>
+            await app.QueryAsync(new GetProductInfoQuery(id), ct) ?? throw new NotFoundException("mặt hàng", id));
 
         products.MapGet("/{id:guid}", (Guid id, IDispatcher app, CancellationToken ct) => DetailAsync(id, app, ct))
             .Require(Permission.ManageProducts, Permission.ChangePrices);

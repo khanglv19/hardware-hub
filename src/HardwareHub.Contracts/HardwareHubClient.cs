@@ -88,6 +88,13 @@ public sealed class HardwareHubClient(HttpClient http)
         catch (RemoteNotFoundException) { return null; }
     }
 
+    /// <summary>Tra cứu ở quầy: tìm theo mã, tên, tên gọi khác hoặc mã vạch, kèm giá bán và cả hàng ngừng bán. Bỏ trống thì liệt kê hết.</summary>
+    public Task<IReadOnlyList<ProductPrices>> LookupProductsAsync(string text, Guid? categoryId = null, int skip = 0, int take = 50, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ProductPrices>>($"products/lookup?search={Escape(text)}&skip={skip}&take={take}{(categoryId is { } id ? $"&categoryId={id}" : "")}", ct);
+
+    public Task<ProductInfoDto> GetProductInfoAsync(Guid id, CancellationToken ct = default) => GetAsync<ProductInfoDto>($"products/{id}/info", ct);
+    public Task<IReadOnlyList<NamedItem>> GetCategoriesAsync(CancellationToken ct = default) => GetAsync<IReadOnlyList<NamedItem>>("products/categories", ct);
+
     public Task<IReadOnlyList<CustomerDto>> SearchCustomersAsync(string text, int take = 15, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<CustomerDto>>($"customers?search={Escape(text)}&take={take}", ct);
 

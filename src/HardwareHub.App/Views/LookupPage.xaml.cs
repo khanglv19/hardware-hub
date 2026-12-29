@@ -5,19 +5,28 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.System;
 
 namespace HardwareHub.App.Views;
 
-public sealed partial class PriceLookupPage : Page
+public sealed partial class LookupPage : Page
 {
-    public PriceLookupViewModel ViewModel { get; } = App.Services.GetRequiredService<PriceLookupViewModel>();
+    public LookupViewModel ViewModel { get; } = App.Services.GetRequiredService<LookupViewModel>();
     private CameraBarcodeScanner? _camera;
 
-    public PriceLookupPage()
+    public LookupPage()
     {
         InitializeComponent();
-        Loaded += (_, _) => ScanBox.Focus(FocusState.Programmatic);
+        Loaded += (_, _) =>
+        {
+            // Màn hình thấp thì dành chỗ cho danh sách, cần mới bật phím số
+            KeypadToggle.IsChecked = ActualHeight >= 760;
+            OnKeypadToggle(this, new RoutedEventArgs());
+            SearchInput.Focus(FocusState.Programmatic);
+        };
     }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadAsync();
 
     protected override async void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -25,24 +34,40 @@ public sealed partial class PriceLookupPage : Page
         await StopCameraAsync();
     }
 
-    private void OnFocusScan(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ScanBox.Focus(FocusState.Programmatic); e.Handled = true; }
-
-    private void OnScanKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnFocusSearch(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e)
     {
-        if (e.Key != Windows.System.VirtualKey.Enter) return;
+        SearchInput.Focus(FocusState.Programmatic);
+        SearchInput.SelectAll();
         e.Handled = true;
-        ViewModel.LookupCommand.Execute(ScanBox.Text);
     }
 
-    private void OnLookup(object sender, RoutedEventArgs e) => ViewModel.LookupCommand.Execute(ViewModel.Code);
+    private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter) Submit();
+        else if (e.Key == VirtualKey.Down && ViewModel.Items.Count > 0) Results.Focus(FocusState.Keyboard);
+        else return;
+        e.Handled = true;
+    }
+
+    /// <summary>Tìm xong bôi đen chữ vừa gõ để quét hoặc gõ món kế tiếp thì thay luôn.</summary>
+    private void Submit()
+    {
+        ViewModel.SubmitCommand.Execute(SearchInput.Text);
+        SearchInput.SelectAll();
+    }
+
+    private void OnKeypadToggle(object sender, RoutedEventArgs e) =>
+        Keypad.Visibility = KeypadToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnKeypad(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: string key }) return;
-        if (key == "enter") { ViewModel.LookupCommand.Execute(ViewModel.Code); return; }
-        var t = ViewModel.Code;
-        ViewModel.Code = key switch { "back" => t.Length > 0 ? t[..^1] : "", "clear" => "", _ => t + key };
-        ScanBox.SelectionStart = ViewModel.Code.Length;
+        if (key == "enter") { Submit(); return; }
+        // Chữ đang bôi đen (vừa tìm xong) thì số mới thay chữ cũ
+        var text = SearchInput.SelectionLength > 0 && SearchInput.SelectionLength == SearchInput.Text.Length ? "" : ViewModel.SearchText;
+        ViewModel.SearchText = key switch { "back" => text.Length > 0 ? text[..^1] : "", "clear" => "", _ => text + key };
+        SearchInput.SelectionStart = ViewModel.SearchText.Length;
+        SearchInput.SelectionLength = 0;
     }
 
     private async void OnCameraToggle(object sender, RoutedEventArgs e)
@@ -68,7 +93,7 @@ public sealed partial class PriceLookupPage : Page
     private void OnCameraDetected(string code)
     {
         CameraStatus.Text = $"Đã đọc: {code}";
-        ViewModel.LookupCommand.Execute(code);
+        ViewModel.SubmitCommand.Execute(code);
     }
 
     private async Task StopCameraAsync()

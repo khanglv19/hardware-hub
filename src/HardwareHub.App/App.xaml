@@ -9,6 +9,40 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Nút bật tắt (Camera, Phím số) khi đang bật chỉ tô nhạt: màu nhấn đậm để dành cho nút chính của màn hình -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#D3E4ED" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#C5DBE7" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#D3E4ED" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#0D3D59" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#0D3D59" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#0D3D59" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#12587F" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#12587F" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#1F4659" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#28556B" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#1F4659" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#6BB8E0" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#6BB8E0" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Màu nhấn dùng chung với web quản trị (steel, steel-deep, bar trong globals.css), không theo màu của Windows -->
+            <Color x:Key="SystemAccentColor">#1A7AB3</Color>
+            <Color x:Key="SystemAccentColorDark1">#12587F</Color>
+            <Color x:Key="SystemAccentColorDark2">#0D3D59</Color>
+            <Color x:Key="SystemAccentColorDark3">#08283B</Color>
+            <Color x:Key="SystemAccentColorLight1">#3D95C6</Color>
+            <Color x:Key="SystemAccentColorLight2">#6BB8E0</Color>
+            <Color x:Key="SystemAccentColorLight3">#A5D6EF</Color>
+
             <h:NotNullConverter x:Key="NotNull" />
             <h:InverseBoolVisibilityConverter x:Key="InverseBoolVisibility" />
         </ResourceDictionary>

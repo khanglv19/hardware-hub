@@ -26,22 +26,37 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
         return new ScanMatch((await ToItemsAsync([product], ct))[0], unitId);
     }
 
-    public async Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, string rawText, int take, bool includeDiscontinued, CancellationToken ct)
+    public async Task<ProductInfoDto?> GetInfoAsync(Guid id, CancellationToken ct)
+    {
+        var p = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
+        var category = await db.Categories.AsNoTracking().Where(c => c.Id == p.CategoryId)
+            .Select(c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name).FirstOrDefaultAsync(ct);
+        var brand = await db.Brands.AsNoTracking().Where(b => b.Id == p.BrandId).Select(b => b.Name).FirstOrDefaultAsync(ct);
+        var stock = await db.StockItems.AsNoTracking().FirstOrDefaultAsync(s => s.ProductId == id, ct);
+        return new ProductInfoDto(p.Id, p.Code, p.Name, p.Aliases, p.Specification, category, brand, p.Location,
+            p.SoldByWeight, p.AllowCutting, p.IsDiscontinued, p.BaseUnit.Name, stock?.OnHand.Value ?? 0, p.MinStock.Value,
+            p.Units.OrderBy(u => u.Factor).Select(u => new ProductInfoUnit(u.Id, u.Name, u.Factor, u.IsBase, null)).ToList(),
+            p.Barcodes.Select(b => b.Code).ToList());
+    }
+
+    public async Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, SearchProductsQuery q, CancellationToken ct)
     {
         var query = db.Products.AsNoTracking();
-        if (!includeDiscontinued) query = query.Where(p => !p.IsDiscontinued);
+        if (!q.IncludeDiscontinued) query = query.Where(p => !p.IsDiscontinued);
 
         // Quét mã vạch: khớp tuyệt đối thì trả ngay.
-        var byBarcode = rawText.Length > 0
-            ? await query.Where(p => p.Barcodes.Any(b => b.Code == rawText)).OrderBy(p => p.Code).Take(take).ToListAsync(ct)
+        var byBarcode = q.Text.Length > 0
+            ? await query.Where(p => p.Barcodes.Any(b => b.Code == q.Text)).OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take).ToListAsync(ct)
             : [];
 
         var products = byBarcode;
         if (products.Count == 0)
         {
+            if (q.CategoryId is { } category) query = query.Where(p => p.CategoryId == category);
             foreach (var term in terms)
                 query = query.Where(p => p.SearchKey.Contains(term));
-            products = await query.OrderBy(p => p.Code).Take(take).ToListAsync(ct);
+            products = await query.OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take).ToListAsync(ct);
         }
         return await ToItemsAsync(products, ct);
     }

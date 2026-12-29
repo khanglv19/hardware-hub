@@ -108,7 +108,7 @@
                         <TextBlock Text="Khách đang nợ thì nên trừ vào công nợ." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    Visibility="{x:Bind h:Format.Visible(ViewModel.CanCreditDebt), Mode=OneWay}" />
                         <TextBox Header="Lý do" Text="{x:Bind ViewModel.Reason, Mode=TwoWay}" PlaceholderText="Dư hàng, hàng lỗi, đổi mẫu..." />
-                        <Button Content="Lập phiếu trả hàng" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.SaveCustomerReturnCommand}" />
+                        <Button Content="Lập phiếu trả hàng" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="56" FontSize="18" Command="{x:Bind ViewModel.SaveCustomerReturnCommand}" />
                     </StackPanel>
                 </Grid>
             </PivotItem>

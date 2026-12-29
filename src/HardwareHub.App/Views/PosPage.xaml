@@ -106,8 +106,8 @@
                                      PlaceholderText="Quét / nhập mã (F2)"
                                      Text="{x:Bind ViewModel.ScanText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      KeyDown="OnScanKeyDown" GotFocus="OnScanBoxFocus" />
-                            <Button Grid.Column="1" Content="OK" FontSize="18" MinWidth="72" MinHeight="52"
-                                    Style="{StaticResource AccentButtonStyle}" Click="OnScanOk" />
+                            <!-- Màu nhấn trên màn hình này chỉ dành cho hai bước chính: đưa hàng lên danh sách và THANH TOÁN -->
+                            <Button Grid.Column="1" Content="OK" FontSize="18" MinWidth="72" MinHeight="52" Click="OnScanOk" />
                             <ToggleButton x:Name="CameraToggle" Grid.Column="2" MinHeight="52" Click="OnCameraToggle"
                                           ToolTipService.ToolTip="Quét mã vạch bằng camera laptop">
                                 <StackPanel Orientation="Horizontal" Spacing="6"><SymbolIcon Symbol="Camera" /><TextBlock Text="Camera" /></StackPanel>
@@ -192,8 +192,7 @@
                         <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Content="1" Tag="1" Click="OnKeypad" />
                         <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="1" Content="2" Tag="2" Click="OnKeypad" />
                         <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="2" Content="3" Tag="3" Click="OnKeypad" />
-                        <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="3" Grid.RowSpan="2" Content="OK" Tag="enter" Click="OnKeypad"
-                                Background="{ThemeResource AccentFillColorDefaultBrush}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" ToolTipService.ToolTip="Như phím Enter" />
+                        <Button Style="{StaticResource KeypadButton}" Grid.Row="2" Grid.Column="3" Grid.RowSpan="2" Content="OK" Tag="enter" Click="OnKeypad" ToolTipService.ToolTip="Như phím Enter" />
                         <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Content="0" Tag="0" Click="OnKeypad" />
                         <Button Style="{StaticResource KeypadButton}" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Content="00" Tag="00" Click="OnKeypad" />
                     </Grid>
@@ -370,9 +369,13 @@
                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock Grid.Row="5" Text="Khách đã trả" FontSize="18" />
                         <TextBlock Grid.Row="5" Grid.Column="1" HorizontalAlignment="Right" Text="{x:Bind h:Format.Money(ViewModel.PaidTotal), Mode=OneWay}" FontSize="18" />
-                        <TextBlock Grid.Row="6" Text="{x:Bind ViewModel.ShortfallLabel, Mode=OneWay}" FontSize="20" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        <!-- Còn thiếu thì màu cảnh báo, đủ rồi thì chữ thường -->
+                        <TextBlock Grid.Row="6" Text="{x:Bind ViewModel.ShortfallLabel, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                   Visibility="{x:Bind h:Format.VisibleIfAny(ViewModel.DebtAmount), Mode=OneWay}" />
                         <TextBlock Grid.Row="6" Grid.Column="1" HorizontalAlignment="Right" Text="{x:Bind h:Format.Money(ViewModel.DebtAmount), Mode=OneWay}" FontSize="22" FontWeight="SemiBold"
-                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind h:Format.VisibleIfAny(ViewModel.DebtAmount), Mode=OneWay}" />
+                        <TextBlock Grid.Row="6" Text="Đã đủ tiền" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Visibility="{x:Bind h:Format.VisibleIfNone(ViewModel.DebtAmount), Mode=OneWay}" />
                         <TextBlock Grid.Row="7" Text="TIỀN THỐI" FontSize="24" FontWeight="Bold" />
                         <TextBlock Grid.Row="7" Grid.Column="1" HorizontalAlignment="Right" Text="{x:Bind h:Format.Money(ViewModel.Change), Mode=OneWay}" FontSize="28" FontWeight="Bold"
                                    Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
@@ -401,7 +404,8 @@
                         <!-- Bỏ độ rộng tối thiểu 120 mặc định để 4 cách thanh toán nằm gọn một hàng -->
                         <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
                             <Setter Property="MinWidth" Value="0" />
-                            <Setter Property="Padding" Value="6,0,8,0" />
+                            <!-- 4 phía trên để chữ cỡ 18 ngang giữa với nút tròn -->
+                            <Setter Property="Padding" Value="6,4,12,0" />
                         </Style>
                     </RadioButtons.Resources>
                 </RadioButtons>
