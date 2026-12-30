@@ -178,9 +178,11 @@ const content: Block[] = [
     ["F4", "Treo đơn"],
     ["F9", "Thanh toán, rồi hoàn tất"],
     ["Ctrl + Delete", "Xóa cả giỏ hàng, có hỏi lại"],
+    ["F11", "Bật hoặc tắt toàn màn hình"],
     ["F12", "Mở máy tính của Windows"],
   ], [1, 3]),
   p("Menu bên trái luôn hiện tên từng màn hình dưới biểu tượng. Màn hình cảm ứng có bàn phím số ngay trên màn hình bán hàng, tra cứu và kết toán; các màn hình khác mở “Bàn phím ảo” ở cuối menu. Webcam quét được mã vạch và mã QR."),
+  p("App mở toàn màn hình, che cả thanh taskbar của Windows. Bấm F11 để thu lại thành cửa sổ thường. Màn đăng nhập có nút thoát ứng dụng; đang bán mà bấm Alt + F4 thì vẫn bị chặn khi còn giỏ hàng hoặc đơn treo."),
   p("Thanh dưới cùng có ở mọi màn hình, xếp hàng ngang: tên tài khoản, giờ mở ca, Caps Lock (khi đang bật), máy chủ, máy in, pin (nếu máy có pin), ngày và giờ. Máy chủ mất kết nối, máy in có vấn đề hoặc pin yếu thì chữ đổi sang đỏ kèm dấu cảnh báo. Thanh này không hiện doanh thu, vì thu ngân phải đếm tiền trước rồi mới biết số lý thuyết."),
   h2("3.3. Khi có sự cố"),
   ...table(["Chuyện gì xảy ra", "App xử lý thế nào"], [

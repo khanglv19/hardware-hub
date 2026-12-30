@@ -42,6 +42,13 @@ public sealed partial class LoginPage : Page
             ((Control)(UsernameInput.Text.Length == 0 ? UsernameInput : PasswordInput)).Focus(FocusState.Programmatic);
     }
 
+    private static MainWindow Window => (MainWindow)((App)Microsoft.UI.Xaml.Application.Current).MainWindow!;
+
+    private void OnToggleFullScreen(object sender, RoutedEventArgs e) => Window.SetFullScreen(!Window.IsFullScreen);
+
+    /// <summary>Chưa đăng nhập thì không có giỏ hàng nào đang mở, nên thoát luôn được.</summary>
+    private void OnExit(object sender, RoutedEventArgs e) => Window.Close();
+
     /// <summary>Enter ở ô tên thì qua ô kế tiếp.</summary>
     private void OnFieldKeyDown(object sender, KeyRoutedEventArgs e)
     {

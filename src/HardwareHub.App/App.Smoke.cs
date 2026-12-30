@@ -50,6 +50,10 @@ public partial class App
             if (await api.ScanAsync(SmokeCode) is null) await CreateProductAsync(server);
 
             var window = (MainWindow)_window!;
+            Check(window.IsFullScreen, "app mở toàn màn hình");
+            window.SetFullScreen(false);
+            Check(!window.IsFullScreen, "thu lại thành cửa sổ");
+            window.SetFullScreen(true);
             window.ShowLogin();
             await Task.Delay(1500);
             await SaveScreenshotAsync("Login");
