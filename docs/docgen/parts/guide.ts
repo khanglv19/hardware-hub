@@ -28,6 +28,7 @@ export const guide = (): Block[] => [
     ["Khách mua thiếu", "Chọn khách trước, nhập số tiền khách trả, phần còn lại thành nợ. Khách mới thì thêm nhanh bằng tên và số điện thoại, nhưng phải chờ quản trị đặt hạn mức mới mua nợ được"],
     ["App báo cần duyệt", "Gọi chủ cửa hàng tới nhập tài khoản ngay trên màn hình đó"],
     ["Mất kết nối đúng lúc thanh toán", "Bấm lại HOÀN TẤT khi máy chủ có lại. Không sợ bị tính hai lần"],
+    ["Lấy tiền két đổ xăng, mua đồ, thuê bốc vác", "Mở Kết toán, bấm Chi vặt, nhập số tiền và nội dung rồi bấm Ghi khoản chi. Ghi ngay lúc chi, đừng để cuối ca"],
     ["Quên mã hàng", "Mở Tra cứu, gõ tên, hoặc bấm Toàn bộ hàng rồi lọc theo nhóm"],
     ["Cần bảng tính", "Bấm F12"],
   ], [1.2, 2.8]),
@@ -48,7 +49,8 @@ export const guide = (): Block[] => [
   h3("Cuối ca"),
   ...steps([
     "Xử lý hết đơn treo: bán nốt hoặc bỏ.",
-    "Mở Kết toán, đếm tiền trong két và gõ số tờ từng mệnh giá.",
+    "Mở Kết toán. Có khoản chi vặt nào chưa ghi thì bấm Chi vặt để ghi trước.",
+    "Đếm tiền trong két và gõ số tờ từng mệnh giá.",
     "Kiểm lại rồi bấm Lưu. Sau khi lưu không sửa được.",
     "App báo chênh lệch và số tiền cần nộp. Phiếu PDF nằm trong thư mục `Documents\\HardwareHub`.",
     "Để lại tiền dự phòng trong két, nộp phần còn lại, rồi đăng xuất.",
@@ -57,7 +59,7 @@ export const guide = (): Block[] => [
   h3("Việc nên làm mỗi ngày"),
   ...bullets([
     "Mở **Tổng quan**, xem khung Cần để ý: hàng sắp hết, nợ quá hạn, ca cần xem lại.",
-    "Mở **Các ca bán hàng**, xem ca có dấu đỏ. Bấm vào ca để xem từng thao tác tại quầy.",
+    "Mở **Các ca bán hàng**, xem ca có dấu đỏ. Bấm vào ca để xem từng thao tác tại quầy, bấm vào số ở cột Chi vặt để xem đã chi việc gì.",
     "Mở **Khách hàng**, đặt hạn mức cho khách mới thêm ở quầy nếu đồng ý cho nợ.",
   ]),
   h3("Thêm mặt hàng mới"),

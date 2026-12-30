@@ -96,7 +96,9 @@ export const ENDPOINTS: [group: string, rows: Endpoint[]][] = [
   ]],
   ["Ca bán hàng", [
     ["PUT", "/shifts/current", "Lấy ca đang mở, chưa có thì mở", "ManageShift", SHOP],
-    ["POST", "/shifts/current/expenses", "Ghi chi vặt. Chưa có màn hình nào gọi", "ManageShift", BOTH],
+    ["GET", "/shifts/current/expenses", "Các khoản chi vặt mình đã ghi trong ca", "ManageShift", SHOP],
+    ["POST", "/shifts/current/expenses", "Ghi chi vặt", "ManageShift", BOTH],
+    ["POST", "/shifts/current/expenses/{number}/cancel", "Hủy khoản chi ghi nhầm, bắt buộc có lý do", "ManageShift", BOTH],
     ["POST", "/shifts/current/close", "Kết toán, trả về phiếu kết toán", "ManageShift", BOTH],
   ]],
   ["Nhập hàng và kiểm kho", [
@@ -122,6 +124,7 @@ export const ENDPOINTS: [group: string, rows: Endpoint[]][] = [
     ["GET", "/reports/debt-aging", "Tuổi nợ khách hoặc nhà cung cấp", "ViewReports"],
     ["GET", "/counter-actions", "Nhật ký tại quầy", "ViewAuditLog"],
     ["GET", "/shift-reviews", "Các ca và dấu hiệu cần xem lại", "ViewAuditLog"],
+    ["GET", "/shift-reviews/{shiftId}/expenses", "Từng khoản chi vặt của một ca, cả khoản đã hủy", "ViewAuditLog"],
     ["GET", "/audit-log", "Nhật ký thao tác", "ViewAuditLog"],
   ]],
   ["Hệ thống", [

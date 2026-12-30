@@ -11,6 +11,7 @@ rectangle "App tính tiền tại quầy" {
   usecase "UC-06 Khách trả hàng" as U6
   usecase "UC-07 Thu nợ khách" as U7
   usecase "UC-08 Kết toán" as U8
+  usecase "UC-33 Ghi chi vặt" as U33
   usecase "UC-09 In lại hóa đơn" as U9
   usecase "UC-10 Đổi mật khẩu" as U10
   usecase "Duyệt tại quầy" as AP #FDF3D3
@@ -22,6 +23,7 @@ C -- U5
 C -- U6
 C -- U7
 C -- U8
+C -- U33
 C -- U9
 C -- U10
 U3 .> U2 : <<extend>>

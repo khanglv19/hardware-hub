@@ -24,6 +24,7 @@ export const REQUIREMENTS: [group: string, rows: Requirement[]][] = [
     { id: "FR-10", text: "Nhận hàng khách trả theo hóa đơn hoặc không có hóa đơn, có hàng hỏng, phí trả hàng, ba cách hoàn tiền.", uses: "UC-06", rules: "BR-21 đến BR-24", tests: ["SalesReturnTests", "Customer_and_supplier_returns_adjust_stock_debt_cash_and_revenue"] },
     { id: "FR-11", text: "Thu nợ khách, in phiếu thu.", uses: "UC-07", rules: "BR-33", tests: ["DebtTests", "Purchase_sell_on_credit_collect_debt_and_close_shift"] },
     { id: "FR-12", text: "Ca tự mở. Kết toán theo từng mệnh giá, đếm mù, có phiếu PDF.", uses: "UC-08", rules: "BR-36 đến BR-40", tests: ["ShiftTests", "Close_out_counts_denominations_compares_with_theoretical_cash_and_prints", "Close_out_rejects_a_count_that_does_not_match_real_banknotes"] },
+    { id: "FR-35", text: "Ghi tiền lấy từ két để chi vặt, xem lại và hủy khoản ghi nhầm trong ca. Phiếu kết toán và web liệt kê từng khoản.", uses: "UC-33", rules: "BR-37, BR-40, BR-46", tests: ["ShiftTests", "Petty_cash_is_listed_can_be_cancelled_and_shows_on_the_close_out", "Petty_cash_needs_an_amount_and_a_short_note", "Counter_day_over_http", "App: --smoke"] },
     { id: "FR-13", text: "Mỗi người tự đổi mật khẩu của mình trên app hoặc web.", uses: "UC-10", rules: "BR-43", tests: ["Cashier_changes_own_password_and_owner_reviews_the_counter_log"] },
     { id: "FR-14", text: "Không đăng xuất, không tắt app khi còn giỏ hàng, đơn treo hoặc việc nhập dở.", uses: "UC-01", rules: "BR-11", tests: ["App: --smoke"] },
   ]],
@@ -111,8 +112,15 @@ const COUNTER: UseCase[] = [
     id: "UC-08", name: "Kết toán ca", actor: "Thu ngân", permission: "Kết toán, chi vặt",
     before: "Có ca đang mở, chưa có thì app tự mở.",
     main: ["Vào Kết toán, đếm tiền trong két và nhập số tờ từng mệnh giá.", "Bấm Lưu và xác nhận.", "Máy chủ chốt ca, lúc này mới tính tiền lý thuyết và chênh lệch.", "App lưu phiếu kết toán PDF, báo lệch bao nhiêu và số tiền phải nộp.", "Ca mới tự mở với tiền dự phòng. Bản sao báo cáo được gửi lên cloud."],
-    other: ["Muốn đếm thử tiền dự phòng: bấm Đếm dự phòng, không lưu gì.", "Còn giỏ hàng hoặc đơn treo: vẫn kết toán được, đơn chuyển sang ca mới.", "Bấm hai lần: chỉ chốt một ca."],
+    other: ["Muốn đếm thử tiền dự phòng: bấm Đếm dự phòng, không lưu gì.", "Có khoản lấy tiền két đi chi mà chưa ghi: bấm Chi vặt để ghi trước khi lưu (UC-33). Số tờ đã đếm vẫn giữ nguyên.", "Còn giỏ hàng hoặc đơn treo: vẫn kết toán được, đơn chuyển sang ca mới.", "Bấm hai lần: chỉ chốt một ca."],
     after: "Ca đã đóng, không nhận thêm tiền. Ca lệch nhiều được đánh dấu trên web.", rules: "BR-36 đến BR-40",
+  },
+  {
+    id: "UC-33", name: "Ghi chi vặt", actor: "Thu ngân", permission: "Kết toán, chi vặt",
+    before: "Có ca đang mở. Thu ngân lấy tiền trong két để chi việc của cửa hàng.",
+    main: ["Ở màn hình Kết toán, bấm Chi vặt.", "Nhập số tiền bằng bàn phím số.", "Bấm một việc có sẵn (tiền xăng, ăn uống, thuê bốc vác, gửi xe, mua đồ dùng, tiền rác) hoặc gõ nội dung khác.", "Bấm Ghi khoản chi. Khoản chi có số dạng CV-2026-0001 và hiện trong danh sách của ca."],
+    other: ["Ghi nhầm: bấm Hủy ở khoản đó và ghi lý do. Khoản cũ vẫn còn trong danh sách, có gạch ngang.", "Thiếu số tiền hoặc nội dung: không ghi.", "Ca đã kết toán: không ghi, không hủy được nữa.", "Bấm hai lần hoặc mạng chập chờn: chỉ ghi một khoản."],
+    after: "Tiền phải có trong két giảm đúng số đã chi. Phiếu kết toán liệt kê từng khoản, chủ xem được ở trang Các ca bán hàng.", rules: "BR-37, BR-40, BR-46",
   },
   {
     id: "UC-09", name: "In lại hóa đơn", actor: "Thu ngân, người xem hóa đơn trên web", permission: "Bán hàng hoặc Xem hóa đơn",
@@ -232,9 +240,9 @@ const ADMIN: UseCase[] = [
   {
     id: "UC-25", name: "Soi ca và nhật ký", actor: "Chủ cửa hàng", permission: "Xem nhật ký, các ca bán hàng",
     before: "",
-    main: ["Mở Các ca bán hàng, xem ca có dấu cần xem lại.", "Bấm vào ca để sang nhật ký tại quầy của ca đó.", "Mở Nhật ký thao tác để xem mọi việc ghi dữ liệu trên app và web."],
+    main: ["Mở Các ca bán hàng, xem ca có dấu cần xem lại.", "Bấm vào ca để sang nhật ký tại quầy của ca đó.", "Bấm vào số ở cột Chi vặt để xem từng khoản chi, kể cả khoản đã hủy.", "Mở Nhật ký thao tác để xem mọi việc ghi dữ liệu trên app và web."],
     other: ["Dấu hiệu gồm lệch tiền, xóa đơn nhiều, trả hàng ngay sau khi bán."],
-    after: "Không thay đổi gì. Không có nút sửa hay xóa nhật ký.", rules: "BR-10, BR-39",
+    after: "Không thay đổi gì. Không có nút sửa hay xóa nhật ký.", rules: "BR-10, BR-39, BR-46",
   },
   {
     id: "UC-26", name: "Người dùng và quyền", actor: "Chủ cửa hàng", permission: "Người dùng và phân quyền",
@@ -264,7 +272,7 @@ const REMOTE: UseCase[] = [
     id: "UC-29", name: "Vào web từ xa", actor: "Chủ cửa hàng, người có email được phép", permission: "Email nằm trong danh sách Cloudflare Access, và có tài khoản HardwareHub",
     before: "Đã cài phần Cloudflare. Máy cửa hàng đang bật và có Internet.",
     main: ["Mở địa chỉ workers.dev trên điện thoại hoặc máy tính.", "Nhập email, nhận mã 6 số trong hộp thư, nhập mã.", "Đăng nhập bằng tài khoản HardwareHub.", "Dùng web như ở cửa hàng."],
-    other: ["Email không có trong danh sách: Cloudflare không cho vào.", "Việc của quầy (bán hàng, thu nợ, khách trả hàng, kết toán): từ chối vì chỉ làm tại cửa hàng.", "Máy cửa hàng tắt: chuyển sang UC-30."],
+    other: ["Email không có trong danh sách: Cloudflare không cho vào.", "Việc của quầy (bán hàng, thu nợ, khách trả hàng, chi vặt, kết toán): từ chối vì chỉ làm tại cửa hàng.", "Máy cửa hàng tắt: chuyển sang UC-30."],
     after: "Nhật ký thao tác vẫn ghi đúng tên người làm.", rules: "BR-44",
   },
   {
@@ -371,8 +379,7 @@ export const requirements = (): Block[] => [
     [2, 1.9, 0.7, 0.75, 0.7]),
   ...bullets([
     "Những quyền chưa giao cho vai trò mẫu nào là việc nhạy cảm: duyệt vượt hạn mức, hủy hóa đơn, xóa nợ, duyệt kiểm kho, xem giá vốn, xem nhật ký, người dùng, sao lưu và cài đặt.",
-    "Quyền lưu dạng bit trong cột `Users.GrantedPermissions`. Để trống nghĩa là theo vai trò mẫu. Bit 18 và 20 đã bỏ, không dùng lại.",
-    "`ApproveOverLimitDiscount` và `ConfirmShift` còn tên trong code nhưng không màn hình nào dùng nữa.",
+    "Quyền lưu dạng bit trong cột `Users.GrantedPermissions`. Để trống nghĩa là theo vai trò mẫu. Bit 2, 12, 18 và 20 đã bỏ, không dùng lại.",
   ]),
   ...note("Bán vượt hạn mức và trả hàng của ngày trước được duyệt ngay tại quầy: người duyệt nhập tài khoản của mình, thu ngân vẫn giữ phiên của mình. Nhật ký thao tác ghi cả hai tài khoản, mật khẩu được che."),
 ];

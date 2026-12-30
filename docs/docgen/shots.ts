@@ -35,6 +35,7 @@ const pages: Record<string, { path: string; open?: (page: Page) => Promise<unkno
   product: { path: "/products/", open: (page) => page.locator("tbody tr").nth(4).getByRole("link").first().click().then(() => page.getByLabel("Tên hàng").waitFor()) },
   purchase: { path: "/purchases/new/" },
   shifts: { path: "/shifts/" },
+  "shift-expenses": { path: "/shifts/", open: (page) => page.locator("tbody").getByRole("button", { name: /^\d[\d.]*đ$/ }).first().click() },
   "counter-actions": { path: "/counter-actions/", open: (page) => page.getByRole("button", { name: "30 ngày" }).click() },
   user: { path: "/users/", open: (page) => page.locator("tbody tr").nth(1).getByRole("button").first().click() },
   settings: { path: "/settings/" },

@@ -7,13 +7,13 @@ export const testing = (): Block[] => [
   ...table(["Loại", "Số lượng", "Kiểm tra gì", "Cần gì để chạy"], [
     ["Domain", "75", "Quy đổi đơn vị, làm tròn, chọn giá, giá vốn, công nợ, ca, giỏ hàng, quyền", "Không cần gì"],
     ["Kiến trúc", "9", "Lớp phụ thuộc sai chiều, app chạm cơ sở dữ liệu, module gọi chéo, setter công khai", "Không cần gì"],
-    ["Tích hợp", "48", "Nghiệp vụ và API thật chạy trên SQL Server thật: bấm hai lần, hai việc cùng lúc, phân quyền, đếm mù, bản sao", "SQL Server"],
+    ["Tích hợp", "50", "Nghiệp vụ và API thật chạy trên SQL Server thật: bấm hai lần, hai việc cùng lúc, phân quyền, đếm mù, bản sao", "SQL Server"],
     ["Cloud", "6", "Cổng từ chối người lạ và danh tính giả, máy cửa hàng tắt, gửi thiếu phần", "Node.js"],
     ["Trình duyệt", "13 kịch bản", "12 kịch bản quản trị trên web và 1 kịch bản mở từ xa khi máy cửa hàng bật rồi tắt", "Máy chủ với cơ sở dữ liệu thử trống"],
-    ["App (`--smoke`)", "34 bước", "Mở app thật, bán thử một đơn, mở lần lượt mọi màn hình, chụp hình", "Windows, máy chủ thử"],
+    ["App (`--smoke`)", "40 bước", "Mở app thật, bán thử một đơn, mở lần lượt mọi màn hình, chụp hình", "Windows, máy chủ thử"],
     ["Tài liệu", "3 phép đối chiếu", "Từ điển dữ liệu khớp mô hình, endpoint khớp code, hình đủ", "Node.js"],
   ], [0.9, 0.7, 2.6, 1.2]),
-  p("Kết quả gần nhất, 30/12/2026: Domain, kiến trúc, tích hợp và cloud đều đạt; kịch bản trình duyệt và `--smoke` đạt trên Windows ở bản trước khi viết tài liệu này."),
+  p("Kết quả gần nhất, 30/12/2026: 134 kiểm thử Domain, kiến trúc và tích hợp đạt trên cả Linux và Windows; cloud và 13 kịch bản trình duyệt đạt trên Linux; `--smoke` đạt đủ 40 bước trên Windows."),
   h2("12.2. Cách chạy"),
   ...code([
     "dotnet build HardwareHub.slnx -p:Platform=x64",

@@ -84,12 +84,19 @@ Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
   vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
 
 Tài liệu dự án viết lại 30/12/2026 (`docs/HardwareHub-tai-lieu-du-an.docx`, nguồn ở `docs/docgen`):
-- Có phân tích nghiệp vụ, 45 quy tắc (BR), 32 use case, 34 yêu cầu (FR) nối tới kiểm thử, 35 sơ đồ, 38 bảng, 110 endpoint, giao diện,
+- Có phân tích nghiệp vụ, 46 quy tắc (BR), 33 use case, 35 yêu cầu (FR) nối tới kiểm thử, 35 sơ đồ, 38 bảng, 113 endpoint, giao diện,
   cài đặt, hướng dẫn, bảo mật, kiểm thử, công thức sửa code. Lúc sinh tệp, từ điển dữ liệu và danh sách endpoint được đối chiếu với code
 - Đối chiếu ra hai lỗi phân quyền, đã sửa: lập phiếu trả hàng và thêm công trình đòi thêm quyền Bán hàng dù đã có đúng quyền
-- Hạn chế tìm được, chưa sửa (mục 13.3 của tài liệu): chi vặt có API nhưng chưa có màn hình nên kết toán sẽ thiếu tiền; tiền khách trả dư
-  không tự trừ vào nợ sau; giá riêng từng khách chưa có chỗ đặt; ca mới mở ngay sau kết toán; thư mục sao lưu ai dùng máy cũng xóa được;
-  chưa có script cài app
+- Hạn chế tìm được, chưa sửa (mục 13.3 của tài liệu): tiền khách trả dư không tự trừ vào nợ sau;
+  giá riêng từng khách chưa có chỗ đặt; ca mới mở ngay sau kết toán; thư mục sao lưu ai dùng máy cũng xóa được; chưa có script cài app
+
+Chi vặt và dọn code thừa, theo yêu cầu của chủ dự án 30/12/2026:
+- App, màn hình Kết toán có nút "Chi vặt": nhập số tiền, chọn nhanh hoặc gõ nội dung, xem các khoản trong ca, hủy khoản ghi nhầm kèm lý do.
+  Đang đếm tiền mà mở Chi vặt thì số tờ đã đếm vẫn còn
+- Mỗi khoản có số CV-2026-0001. Hủy thì sổ quỹ thêm dòng ngược lại, dòng cũ giữ nguyên. Không cần duyệt
+- Phiếu kết toán liệt kê từng khoản. Web, trang Các ca bán hàng có cột Chi vặt, bấm vào để xem từng khoản. Bản sao trên cloud chỉ có tổng
+- Dọn code: hai bàn phím số giống nhau ở Bán hàng và Tra cứu gộp thành `Controls/NumberPad`; bỏ lệnh, trường, quyền, trạng thái không ai dùng ở
+  app, web và máy chủ. Không xóa cột nào của CSDL; phần giữ lại có chủ ý ghi ở mục 13.3 của tài liệu
 
 ## Đã xong
 

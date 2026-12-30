@@ -4,7 +4,7 @@
 *Hệ thống Quản lý Vật tư Điện nước & Kim khí*
 
 App tính tiền **WinUI 3** → máy chủ **ASP.NET Core (.NET 10)** → **SQL Server**, chạy offline trên máy tại quầy: bán hàng, kho, công nợ, quỹ ca, báo cáo.
-App ở quầy chỉ có việc của thu ngân: bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu hàng, đổi mật khẩu và chọn máy in.
+App ở quầy chỉ có việc của thu ngân: bán hàng, khách trả hàng, thu nợ, ghi chi vặt, kết toán, tra cứu hàng, đổi mật khẩu và chọn máy in.
 Mọi việc quản trị nằm trên web **Next.js + TypeScript**: báo cáo, hóa đơn, hàng và giá, khuyến mãi, nhập hàng, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt.
 
 Tài liệu đầy đủ, từ nghiệp vụ, use case, sơ đồ tới cài đặt và hướng dẫn: [docs/HardwareHub-tai-lieu-du-an.docx](docs/HardwareHub-tai-lieu-du-an.docx).

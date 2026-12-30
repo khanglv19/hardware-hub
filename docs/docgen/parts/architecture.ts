@@ -62,7 +62,7 @@ export const architecture = (): Block[] => [
   h2("4.7. Trạng thái"),
   ...diagram("state-order", "Đơn tại quầy (CounterOrder)"),
   ...diagram("state-invoice", "Hóa đơn (SalesInvoice)"),
-  lead("Domain có sẵn trạng thái Nháp và Giữ tạm cho hóa đơn, nhưng trong thực tế hóa đơn được tạo và chốt trong cùng một transaction. Đơn đang bán hay đang treo là CounterOrder."),
+  lead("Hóa đơn được tạo và chốt trong cùng một transaction, nên trạng thái Nháp chỉ có trong bộ nhớ lúc tính tiền. Đơn đang bán hay đang treo là CounterOrder."),
   ...diagram("state-shift", "Ca bán hàng (Shift)"),
   ...diagram("state-count", "Phiếu kiểm kho (StockCount)"),
   ...diagram("state-debt", "Khoản nợ (DebtItem)"),

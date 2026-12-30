@@ -53,7 +53,6 @@ export const future = (): Block[] => [
   h2("13.3. Hạn chế đã biết"),
   lead("Tìm thấy khi đối chiếu tài liệu với code ngày 30/12/2026, xếp theo mức ảnh hưởng."),
   ...table(["Hạn chế", "Hệ quả", "Hướng xử lý"], [
-    ["**Chi vặt chưa có màn hình.** API và phần tính tiền đã có, nhưng app và web đều không có chỗ nhập", "Thu ngân lấy tiền két mua đồ lặt vặt thì kết toán bị thiếu mà không ghi được lý do", "Thêm nút Chi vặt ở màn hình Kết toán của app"],
     ["**Tiền khách trả dư không tự trừ vào nợ sau.** App nói giữ làm tiền trả trước, nhưng phần dư chỉ nằm trên phiếu thu và sao kê", "Số dư trên sao kê và danh sách khoản nợ lệch nhau", "Không nhận quá số nợ, hoặc làm tính năng khách đặt cọc rồi tự trừ"],
     ["**Giá riêng của từng khách chưa có chỗ đặt.** Phần chọn giá đã hiểu, nhưng web chỉ đặt giá theo nhóm khách", "Khách quen muốn giá riêng thì phải xếp vào nhóm khác", "Thêm phần giá riêng ở trang Khách hàng"],
     ["Ca mới mở ngay sau khi kết toán", "Ca hôm sau có giờ mở là tối hôm trước. Người khác bán hôm sau thì ca trống đó cứ mở", "Mở ca ở lần bán đầu tiên thay vì khi vào màn hình"],
@@ -64,7 +63,7 @@ export const future = (): Block[] => [
     ["Vài nút của app chưa có tên cho phần mềm đọc màn hình", "Người khiếm thị khó dùng", "Thêm `AutomationProperties.Name`"],
   ], [1.7, 1.5, 1.4]),
   h3("Code còn nhưng không dùng"),
-  p("Không gây lỗi, có thể dọn khi tiện: xác nhận ca (`Shift.Confirm`), quyền `ConfirmShift` và `ApproveOverLimitDiscount`, mức giảm giá tối đa của người dùng, trạng thái Nháp và Giữ tạm của hóa đơn, nhánh thu ngân tự hủy hóa đơn trong ca của mình, chọn khoản nợ để thu trước, tiền tố chứng từ DC, đổi đơn vị trong giỏ hàng."),
+  p("Đã dọn ngày 30/12/2026. Phần còn lại được giữ có chủ ý: ba cột cũ không còn ghi (`Users.MaxDiscountPercent`, `Shifts.ConfirmedBy`, `Shifts.VarianceNote`) vì xóa cột là mất dữ liệu cũ; giảm giá trên hóa đơn (`SalesInvoice.ApplyOrderDiscount` và cột `Discount`) để hóa đơn cũ hiện đúng; giá riêng theo khách (`PriceEntry.ForCustomer`) để làm màn hình sau này."),
   h2("13.4. Việc còn lại"),
   ...table(["Việc", "Ai làm", "Ghi chú"], [
     ["Đổi mật khẩu quản trị cũ", "Chủ dự án", "Làm trước khi mở web ra ngoài"],

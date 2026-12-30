@@ -2,6 +2,7 @@
 !include _style.puml
 |Thu ngân|
 start
+:Ghi nốt khoản chi vặt chưa ghi;
 :Đếm tiền trong két theo từng mệnh giá,
 gồm cả tiền dự phòng;
 note right

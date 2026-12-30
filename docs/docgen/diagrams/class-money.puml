@@ -6,6 +6,7 @@ class Shift {
   /ExpectedCash, /Variance
   --
   Record(), Close()
+  RecordExpense(), CancelExpense()
 }
 class CashTransaction {
   Direction, Category, Method

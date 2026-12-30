@@ -46,7 +46,7 @@ Chạy lại script bao nhiêu lần cũng được, ví dụ sau khi cập nh�
 |---|---|
 | Cloudflare Access | Chỉ email trong danh sách mới tới được web. Cổng tự kiểm lại chữ ký của Access, thiếu là từ chối. |
 | Tài khoản HardwareHub | Kiểm tra quyền ở mọi yêu cầu. Sai mật khẩu 5 lần khóa 15 phút. |
-| Chỉ làm tại cửa hàng | Bán hàng, thu nợ, khách trả hàng, kết toán và tạo tài khoản chủ lần đầu không làm được từ xa. |
+| Chỉ làm tại cửa hàng | Bán hàng, thu nợ, khách trả hàng, chi vặt, kết toán và tạo tài khoản chủ lần đầu không làm được từ xa. |
 | Bản sao báo cáo | Chỉ email chủ xem được. Không có số điện thoại, tài khoản hay mật khẩu. |
 
 ## Tắt đi

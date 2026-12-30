@@ -77,7 +77,7 @@ App không có chuỗi kết nối CSDL và không tham chiếu Infrastructure; 
   - `PurchaseReceipt`: phân bổ phí vận chuyển theo giá trị, cân thực tế vs barem.
   - `StockItem` + `StockMovement`: tồn kho theo đơn vị gốc, giá vốn **bình quân gia quyền**; sổ kho chỉ ghi thêm.
   - `DebtItem` + `DebtPayment`: khoản nợ mở theo chứng từ, thu nợ phân bổ **FIFO** (khoản cũ nhất trước), xóa nợ có lý do.
-  - `Shift`: quỹ ca, tiền mặt lý thuyết = dự phòng đầu ca + thu − chi. Vào Bán hàng hoặc Kết toán mà chưa có ca thì ca tự mở với tiền dự phòng; kết toán lưu số tờ từng mệnh giá, chênh lệch in trên phiếu kết toán.
+  - `Shift`: quỹ ca, tiền mặt lý thuyết = dự phòng đầu ca + thu − chi. Vào Bán hàng hoặc Kết toán mà chưa có ca thì ca tự mở với tiền dự phòng; kết toán lưu số tờ từng mệnh giá, chênh lệch in trên phiếu kết toán. Chi vặt là một dòng chi có số CV và nội dung; hủy thì thêm dòng ngược lại.
   - `User`: nhiều vai trò, bảng quyền theo tài liệu nghiệp vụ.
 - **Domain service**: `PriceResolver` (giá riêng → giá nhóm → giá lẻ, rồi khuyến mãi nếu thấp hơn), `PriceRounding`, `PriceAdjustment` (đổi giá thép hàng loạt), `FifoAllocator`.
 

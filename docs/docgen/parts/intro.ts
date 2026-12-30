@@ -5,7 +5,7 @@ export const intro = (): Block[] => [
   h2("1.1. HardwareHub là gì"),
   p("HardwareHub quản lý một cửa hàng bán sắt thép, vật tư điện nước và kim khí: bán hàng, kho, công nợ, tiền mặt theo ca và báo cáo. Hệ thống có hai phần, dùng chung một máy chủ và một cơ sở dữ liệu:"),
   ...bullets([
-    "**App tính tiền** trên Windows, đặt ở quầy. Chỉ có việc của thu ngân: bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu hàng, đổi mật khẩu và chọn máy in.",
+    "**App tính tiền** trên Windows, đặt ở quầy. Chỉ có việc của thu ngân: bán hàng, khách trả hàng, thu nợ, ghi chi vặt, kết toán, tra cứu hàng, đổi mật khẩu và chọn máy in.",
     "**Web quản trị** cho chủ cửa hàng, quản lý và thủ kho: báo cáo, hóa đơn, hàng và giá, khuyến mãi, nhập hàng, kiểm kho, công nợ, người dùng, nhật ký, sao lưu, cài đặt. Mở được ở cửa hàng hoặc từ xa.",
   ]),
   p("Máy chủ và dữ liệu nằm trên máy ở cửa hàng, nên **mất Internet vẫn bán hàng bình thường**. Khi máy cửa hàng tắt, chủ vẫn xem được bản sao báo cáo trên Cloudflare."),
