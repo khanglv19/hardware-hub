@@ -237,6 +237,13 @@ public partial class App
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(_window!.Content);
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
+        // Nền cửa sổ (Mica) không vào hình, chỗ trống sẽ thành đen: tô nền sáng phía sau
+        const int background = 243;
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var behind = background * (255 - pixels[i + 3]) / 255;
+            for (var c = 0; c < 3; c++) pixels[i + c] = (byte)Math.Min(255, pixels[i + c] + behind);
+        }
         await using var file = File.Create(Path.Combine(folder, name + ".png"));
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, pixels);

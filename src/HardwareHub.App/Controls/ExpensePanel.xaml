@@ -84,10 +84,14 @@
             <c:NumberPad x:Name="Pad" Grid.Row="2" Grid.Column="1" Height="360" VerticalAlignment="Bottom" />
 
             <StackPanel Grid.Row="2" Grid.Column="2" Spacing="12" VerticalAlignment="Bottom">
-                <TextBox x:Name="AmountBox" Header="Số tiền" FontSize="28" TextAlignment="Right" InputScope="Number" PlaceholderText="0đ" MaxLength="13"
-                         Text="{x:Bind ViewModel.AmountText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnAmountKeyDown" LostFocus="OnAmountLostFocus" />
-                <TextBox x:Name="NoteBox" Header="Chi vào việc gì" FontSize="18" MaxLength="200" PlaceholderText="Chọn ở dưới hoặc gõ"
-                         Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNoteKeyDown" />
+                <TextBox x:Name="AmountBox" AutomationProperties.Name="Số tiền" FontSize="28" TextAlignment="Right" InputScope="Number" PlaceholderText="0đ" MaxLength="13"
+                         Text="{x:Bind ViewModel.AmountText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnAmountKeyDown" LostFocus="OnAmountLostFocus">
+                    <TextBox.Header><TextBlock Text="Số tiền" FontSize="14" /></TextBox.Header>
+                </TextBox>
+                <TextBox x:Name="NoteBox" AutomationProperties.Name="Chi vào việc gì" FontSize="18" MaxLength="200" PlaceholderText="Chọn ở dưới hoặc gõ"
+                         Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNoteKeyDown">
+                    <TextBox.Header><TextBlock Text="Chi vào việc gì" FontSize="14" /></TextBox.Header>
+                </TextBox>
                 <Grid ColumnSpacing="8" RowSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>

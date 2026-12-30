@@ -128,7 +128,7 @@
                     </Button>
                     <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.OpenExpensesCommand}" AutomationProperties.Name="Chi vặt" Margin="0,24,0,0"
                             IsEnabled="{x:Bind ViewModel.HasShift, Mode=OneWay}" ToolTipService.ToolTip="Ghi tiền lấy từ két để chi việc của cửa hàng">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE9F9;" FontSize="20" /><TextBlock Text="Chi vặt" /></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE70F;" FontSize="20" /><TextBlock Text="Chi vặt" /></StackPanel>
                     </Button>
                     <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.StartFloatCountCommand}" AutomationProperties.Name="Đếm dự phòng"
                             ToolTipService.ToolTip="Đếm tiền dự phòng trong két để đối chiếu, không lưu">
