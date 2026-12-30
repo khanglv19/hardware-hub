@@ -153,6 +153,9 @@ test("menu trái cách đều ba mép cả khi trang ngắn, nhóm dài nhất m
   const box = await page.getByRole("banner").boundingBox();
   expect(box).toMatchObject({ x: 12, y: 12, height: 640 - 24 });
   expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await page.setViewportSize({ width: 1240, height: 640 }); // thu cửa sổ lại một chút thì tiêu đề bảng vẫn ghim
+  await open(page, "Hàng và giá bán");
+  await expect(page.getByRole("columnheader", { name: "Tên hàng" })).toHaveCSS("position", "sticky");
 });
 
 test("khuyến mãi đặt trên web thì quầy bán đúng giá giảm", async ({ page }) => {

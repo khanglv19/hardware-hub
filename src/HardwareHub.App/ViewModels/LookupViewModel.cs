@@ -162,7 +162,7 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
             foreach (var p in more) Items.Add(ToItem(p));
             HasMore = more.Count == FullPageSize;
         }
-        CountText = $"{Format.Quantity(Items.Count)} mặt hàng";
+        CountText = $"{Format.Quantity(Items.Count)} mặt hàng.";
     });
 
     [RelayCommand]

@@ -69,16 +69,17 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Spacing="8">
-                <Grid ColumnSpacing="8">
+                <!-- Khoảng cách nằm ở nút, không dùng ColumnSpacing: nút ẩn thì ô tìm dài ra hết hàng -->
+                <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBox x:Name="SearchInput" FontSize="20" MinHeight="52" VerticalContentAlignment="Center" PlaceholderText="Tên hàng, mã hoặc mã vạch (F2)"
                              AutomationProperties.Name="Tìm hàng theo tên, mã hoặc mã vạch"
                              Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnSearchKeyDown" />
-                    <ToggleButton x:Name="CameraToggle" Grid.Column="1" MinHeight="52" MinWidth="52" Click="OnCameraToggle" Visibility="{x:Bind h:Format.Collapsed(ViewModel.ShowingAll), Mode=OneWay}"
+                    <ToggleButton x:Name="CameraToggle" Grid.Column="1" Margin="8,0,0,0" MinHeight="52" MinWidth="52" Click="OnCameraToggle" Visibility="{x:Bind h:Format.Collapsed(ViewModel.ShowingAll), Mode=OneWay}"
                                   ToolTipService.ToolTip="Quét mã vạch bằng camera laptop" AutomationProperties.Name="Camera">
                         <SymbolIcon Symbol="Camera" />
                     </ToggleButton>
-                    <ToggleButton x:Name="KeypadToggle" Grid.Column="2" MinHeight="52" MinWidth="52" Click="OnKeypadToggle" Visibility="{x:Bind h:Format.Collapsed(ViewModel.ShowingAll), Mode=OneWay}"
+                    <ToggleButton x:Name="KeypadToggle" Grid.Column="2" Margin="8,0,0,0" MinHeight="52" MinWidth="52" Click="OnKeypadToggle" Visibility="{x:Bind h:Format.Collapsed(ViewModel.ShowingAll), Mode=OneWay}"
                                   ToolTipService.ToolTip="Phím số trên màn hình" AutomationProperties.Name="Phím số">
                         <SymbolIcon Symbol="Keyboard" />
                     </ToggleButton>

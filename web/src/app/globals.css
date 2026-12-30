@@ -17,6 +17,8 @@
   --color-tape-wash: #fdeebb;
   --color-good: #17603f;
   --color-good-wash: rgb(214 238 225 / 0.85);
+  /* Màn hình 1920 đặt cỡ chữ 150% chỉ còn rộng 1279, nên mức "màn hình rộng" thấp hơn mức có sẵn (1280) */
+  --breakpoint-xl: 76rem;
   --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
@@ -162,7 +164,7 @@
   }
 
   /* Tiêu đề cột ghim ở mép trên khi cuộn bảng dài. Chỉ hiện nền kính lúc đang ghim, trình duyệt cũ thì luôn có nền. */
-  @media (min-width: 80rem) {
+  @media (width >= theme(--breakpoint-xl)) {
     .pinned th {
       position: sticky;
       top: 0;

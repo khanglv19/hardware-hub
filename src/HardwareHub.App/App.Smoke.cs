@@ -144,7 +144,7 @@ public partial class App
         Check(lookup is { Items.Count: 0, HasInfo: false, EmptyText: not null }, "gõ tên không có thì báo không tìm thấy");
         lookup.ShowingAll = true;
         await Task.Delay(2000);
-        Check(lookup is { SearchText: "", HasMore: false, CountText: var count } && count == $"{Format.Quantity(lookup.Items.Count)} mặt hàng" && lookup.Items.Any(i => i.Code == SmokeCode),
+        Check(lookup is { SearchText: "", HasMore: false, CountText: var count } && count == $"{Format.Quantity(lookup.Items.Count)} mặt hàng." && lookup.Items.Any(i => i.Code == SmokeCode),
             "sổ ra bảng toàn bộ hàng");
         await SaveScreenshotAsync("Tra-cuu-toan-bo-hang");
         lookup.Open(lookup.Items[0]);
