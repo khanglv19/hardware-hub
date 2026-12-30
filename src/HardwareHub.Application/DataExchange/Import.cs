@@ -249,7 +249,7 @@ internal sealed class ImportDataHandler(
                     // Mã hàng 6 số: nhóm mới nhận đầu mã theo 2 số đầu của mã hàng đầu tiên (nếu đầu mã còn trống).
                     var prefix = Category.PrefixOf(p.Code);
                     var categoryId = Named(p.Category, categoryIds,
-                        n => Category.Create(n, codePrefix: prefix is not null && usedPrefixes.Add(prefix) ? prefix : null),
+                        n => Category.Create(n, prefix is not null && usedPrefixes.Add(prefix) ? prefix : null),
                         e => categories.Add((Category)e));
                     var brandId = Named(p.Brand, brandIds, n => Brand.Create(n), e => brands.Add((Brand)e));
                     var product = Product.Create(p.Code, p.Name, p.Units[0].Name, categoryId, brandId);

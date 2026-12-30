@@ -29,6 +29,7 @@ builder.Services.AddHostedService<AutoBackup>();
 builder.AddReportCopy();
 
 builder.Services.ConfigureHttpJsonOptions(o => ApiProtocol.Configure(o.SerializerOptions));
+builder.Services.AddResponseCompression();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddAuthentication(SessionAuthentication.Scheme)
@@ -39,6 +40,8 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
 
 var app = builder.Build();
 app.UseExceptionHandler();
+// Mạng cửa hàng tải lên chậm nên nén dữ liệu gửi ra ngoài; trong máy thì nén chỉ tốn công
+app.UseWhen(RemoteAccess.IsRemote, remote => remote.UseResponseCompression());
 app.UseWebPages();
 app.UseMiddleware<ReadinessMiddleware>();
 app.UseAuthentication();

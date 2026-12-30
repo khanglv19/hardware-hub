@@ -15,7 +15,9 @@ internal sealed class CounterOrderConfiguration : IEntityTypeConfiguration<Count
         b.ToTable("CounterOrders", "sales");
         b.Property(x => x.Number).HasMaxLength(30);
         b.HasIndex(x => x.Number).IsUnique();
-        b.HasIndex(x => new { x.CashierId, x.Status });
+        // Mỗi lần quét đều tìm giỏ đang mở. Bảng giữ mọi đơn đã bán nhiều năm, index này chỉ giữ vài đơn chưa xong
+        b.HasIndex(x => new { x.CashierId, x.Status, x.CreatedAt })
+            .HasFilter($"[Status] IN ({(int)CounterOrderStatus.Active}, {(int)CounterOrderStatus.Held})");
         b.Property(x => x.ReceiverName).HasMaxLength(200);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);

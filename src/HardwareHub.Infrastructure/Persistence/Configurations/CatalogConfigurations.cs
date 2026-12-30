@@ -31,6 +31,7 @@ internal sealed class ProductUnitConfiguration : IEntityTypeConfiguration<Produc
     public void Configure(EntityTypeBuilder<ProductUnit> b)
     {
         b.ToTable("ProductUnits", "catalog");
+        b.HasIndex("ProductId").IncludeProperties(nameof(ProductUnit.Name), nameof(ProductUnit.Factor), nameof(ProductUnit.IsBase));
         b.Property(u => u.Name).HasMaxLength(50);
     }
 }
@@ -52,7 +53,6 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         b.ToTable("Categories", "catalog");
         b.Property(c => c.CodePrefix).HasMaxLength(Category.PrefixLength).IsUnicode(false);
         b.HasIndex(c => c.CodePrefix).IsUnique().HasFilter("[CodePrefix] IS NOT NULL");
-        b.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -95,7 +95,7 @@ internal sealed class PriceEntryConfiguration : IEntityTypeConfiguration<PriceEn
     {
         b.ToTable("PriceEntries", "pricing");
         b.Property(x => x.Reason).HasMaxLength(500);
-        b.HasIndex(x => new { x.ProductUnitId, x.Tier, x.CustomerId, x.EffectiveFrom });
+        b.HasIndex(x => new { x.ProductUnitId, x.Tier, x.CustomerId, x.EffectiveFrom }).IncludeProperties(x => new { x.Price, x.ProductId });
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductUnit>().WithMany().HasForeignKey(x => x.ProductUnitId).OnDelete(DeleteBehavior.Restrict);
     }

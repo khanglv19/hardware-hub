@@ -13,22 +13,25 @@ internal sealed class StockCountReadService(HardwareHubDbContext db) : IStockCou
         var q = db.Products.AsNoTracking().Where(p => !p.IsDiscontinued);
         if (categoryId is { } c) q = q.Where(p => p.CategoryId == c);
         foreach (var t in terms) q = q.Where(p => p.SearchKey.Contains(t));
-        var products = await q.OrderBy(p => p.Code).ToListAsync(ct);
-        var ids = products.Select(p => p.Id).ToList();
-        var stock = await db.StockItems.AsNoTracking().Where(s => ids.Contains(s.ProductId)).ToDictionaryAsync(s => s.ProductId, ct);
-        return products
-            .Select(p => (p, s: stock.GetValueOrDefault(p.Id)))
-            .Where(x => !onlyInStock || x.s is { OnHand.IsZero: false })
-            .Select(x => new StockSnapshot(x.p.Id, x.p.Code, x.p.Name, x.p.Units.Single(u => u.IsBase).Name,
-                x.s?.OnHand ?? Quantity.Zero, x.s?.AverageCost ?? 0))
-            .ToList();
+        var products = await q.OrderBy(p => p.Code).LeftJoin(db.StockItems, p => p.Id, s => s.ProductId, (p, s) => new
+        {
+            p.Id, p.Code, p.Name, BaseUnit = p.Units.Where(u => u.IsBase).Select(u => u.Name).First(), OnHand = (Quantity?)s!.OnHand, AverageCost = (decimal?)s.AverageCost,
+        }).ToListAsync(ct);
+        return products.Where(p => !onlyInStock || p.OnHand is { IsZero: false })
+            .Select(p => new StockSnapshot(p.Id, p.Code, p.Name, p.BaseUnit, p.OnHand ?? Quantity.Zero, p.AverageCost ?? 0)).ToList();
     }
 
     public async Task<IReadOnlyList<StockCountListItem>> ListAsync(int take, CancellationToken ct)
     {
-        var counts = await db.StockCounts.AsNoTracking().OrderByDescending(c => c.StartedAt).Take(take).ToListAsync(ct);
-        return counts.Select(c => new StockCountListItem(c.Id, c.Number, c.Scope, c.StartedAt, c.Status, c.Lines.Count, c.CountedLines,
-            c.VarianceLines, c.ApprovedAt)).ToList();
+        var counts = db.StockCounts.AsNoTracking().OrderByDescending(c => c.StartedAt).Take(take);
+        // Mỗi phiếu có thể vài nghìn dòng nên để SQL Server đếm
+        var totals = db.Set<StockCountLine>().GroupBy(l => EF.Property<Guid>(l, "StockCountId")).Select(g => new
+        {
+            CountId = g.Key, Lines = g.Count(), Counted = g.Count(l => l.Counted != null), Different = g.Count(l => l.Counted != null && l.Counted != l.SnapshotQuantity),
+        });
+        return await counts.Join(totals, c => c.Id, t => t.CountId, (c, t) => new { c, t }).OrderByDescending(x => x.c.StartedAt)
+            .Select(x => new StockCountListItem(x.c.Id, x.c.Number, x.c.Scope, x.c.StartedAt, x.c.Status, x.t.Lines, x.t.Counted, x.t.Different, x.c.ApprovedAt))
+            .ToListAsync(ct);
     }
 
     public async Task<StockCountDto?> GetAsync(Guid id, CancellationToken ct)

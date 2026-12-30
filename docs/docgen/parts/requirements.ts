@@ -53,8 +53,8 @@ export const REQUIREMENTS: [group: string, rows: Requirement[]][] = [
     { id: "FR-30", text: "Quản lý người dùng, vai trò, từng quyền, khóa và đặt lại mật khẩu.", uses: "UC-26", rules: "BR-41 đến BR-43", tests: ["UserPermissionTests", "Users_audit_log_and_settings_on_the_web"] },
     { id: "FR-31", text: "Cài đặt thông tin cửa hàng, làm tròn, tiền dự phòng, mức đánh dấu ca.", uses: "UC-27", rules: "BR-05, BR-06, BR-26, BR-39", tests: ["Users_audit_log_and_settings_on_the_web"] },
     { id: "FR-32", text: "Sao lưu theo lịch và khi bấm nút.", uses: "UC-28, UC-32", rules: "NFR-10", tests: ["Owner_manages_users_audit_log_records_commands_and_backup_works"] },
-    { id: "FR-33", text: "Mở web từ xa sau khi xác nhận email, đủ tính năng quản trị khi máy cửa hàng bật.", uses: "UC-29", rules: "BR-44", tests: ["Counter_work_cannot_be_done_from_outside_the_shop", "Web: từ xa dùng được web khi máy cửa hàng bật", "Cloud: 6 kiểm thử"] },
-    { id: "FR-34", text: "Gửi bản sao báo cáo lên cloud và xem được khi máy cửa hàng tắt.", uses: "UC-30, UC-31", rules: "BR-45", tests: ["Report_copy_is_sent_after_close_out_and_never_contains_phones", "Report_copy_recomputes_an_old_month_when_an_old_sale_is_cancelled", "Cloud: 6 kiểm thử"] },
+    { id: "FR-33", text: "Mở web từ xa sau khi xác nhận email, đủ tính năng quản trị khi máy cửa hàng bật.", uses: "UC-29", rules: "BR-44", tests: ["Counter_work_cannot_be_done_from_outside_the_shop", "Web: từ xa dùng được web khi máy cửa hàng bật", "Cloud: 7 kiểm thử"] },
+    { id: "FR-34", text: "Gửi bản sao báo cáo lên cloud và xem được khi máy cửa hàng tắt.", uses: "UC-30, UC-31", rules: "BR-45", tests: ["Report_copy_is_sent_after_close_out_and_never_contains_phones", "Report_copy_recomputes_an_old_month_when_an_old_sale_is_cancelled", "Cloud: 7 kiểm thử"] },
   ]],
 ];
 
@@ -163,7 +163,7 @@ const ADMIN: UseCase[] = [
   {
     id: "UC-14", name: "Khách hàng và hạn mức nợ", actor: "Quản lý", permission: "Sửa khách hàng. Sửa hạn mức nợ, số ngày nợ thì cần thêm Duyệt bán vượt hạn mức nợ hoặc Thêm, sửa hàng",
     before: "",
-    main: ["Tìm khách, xem thông tin, nợ hiện tại.", "Sửa liên hệ, nhóm giá, hạn mức nợ, số ngày nợ.", "Thêm công trình, đóng công trình đã xong.", "Lưu."],
+    main: ["Tìm khách, xem thông tin, nợ hiện tại.", "Sửa liên hệ, nhóm giá, hạn mức nợ, số ngày nợ.", "Thêm công trình của khách.", "Lưu."],
     other: ["Khách thêm nhanh ở quầy: hạn mức đang là 0đ, đặt hạn mức thì mới mua nợ được."],
     after: "Hạn mức mới áp dụng ngay cho lần thanh toán tiếp theo.", rules: "BR-03, BR-14, BR-15, BR-32",
   },
@@ -369,7 +369,7 @@ export const requirements = (): Block[] => [
     ["NFR-09", "Máy cửa hàng tắt vẫn xem được số liệu cũ không quá 15 phút trước lúc tắt", "Bản sao báo cáo gửi 15 phút một lần và ngay sau kết toán"],
     ["NFR-10", "Hỏng máy thì khôi phục được, mất nhiều nhất một ngày dữ liệu", "Tự sao lưu mỗi 24 giờ. Muốn an toàn thật thì phải chép tệp sao lưu ra ngoài máy"],
     ["NFR-11", "Dễ sửa, dễ thêm tính năng", "Chia lớp và module, kiểm thử kiến trúc chặn phụ thuộc sai"],
-    ["NFR-12", "Phản hồi nhanh khi quét hàng và tìm kiếm", "Index cho mã vạch, mã hàng, tên không dấu. **Chưa đo tải**, mới thử với dữ liệu mẫu"],
+    ["NFR-12", "Phản hồi nhanh khi quét hàng và tìm kiếm", "Đo với dữ liệu 4 năm: quét mã và đưa vào giỏ dưới 20 ms, tìm theo tên từ 19 đến 31 ms (mục 12.5)"],
   ], [0.75, 2.2, 2.3]),
   p("Môi trường chạy: máy cửa hàng dùng Windows 10 bản 1809 trở lên hoặc Windows 11, 64 bit. Web dùng trình duyệt hiện hành trên máy tính và điện thoại."),
   h2("3.8. Ma trận quyền"),

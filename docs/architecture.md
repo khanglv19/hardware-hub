@@ -117,6 +117,7 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 | Làm tròn | Đơn giá từ 100.000đ đến 1.000đ gần nhất, thấp hơn thì 100đ; tổng đơn đến 1.000đ gần nhất. Phần chênh lưu riêng và in dòng "Làm tròn". |
 | Chống gian lận | Ghi mọi thao tác giỏ hàng, không tắt app khi còn đơn, "Bản in lại", kết toán đếm mù, đánh dấu ca lệch tiền/xóa nhiều/trả hàng ngay sau bán. |
 | Cài đặt | Cửa hàng và sao lưu nằm trong CSDL; máy in là cài đặt riêng của từng máy (`settings.json`). |
+| Đọc dữ liệu | Danh sách và báo cáo cộng tiền ngay trong SQL Server (`InvoiceSql`, `ReportReadService`), làm tròn giống Domain; index chép kèm cột cần đọc. Trả lời đi ra ngoài cửa hàng thì nén. |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |
 | Log | Serilog, mỗi ngày một tệp: máy chủ ở `%PROGRAMDATA%\HardwareHub\logs`, app ở `%LOCALAPPDATA%\HardwareHub\logs`. Đặt khóa `LogHub` thì gửi thêm sang LogHub. |
 | In hóa đơn | Hóa đơn A5/K80, phiếu kết toán, sao kê xuất PDF (QuestPDF) rồi in. |

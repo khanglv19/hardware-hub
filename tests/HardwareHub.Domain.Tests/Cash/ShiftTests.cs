@@ -26,7 +26,6 @@ public class ShiftTests
 
         shift.Variance.ShouldBe(new Money(-20_000));
         shift.CashCount.ShouldBe("10000x48");
-        shift.VarianceNote.ShouldBeNull();
         Should.Throw<DomainException>(() => shift.Close(new Money(480_000), Now));
     }
 

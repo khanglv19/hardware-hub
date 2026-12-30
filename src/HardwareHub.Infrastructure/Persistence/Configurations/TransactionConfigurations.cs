@@ -19,7 +19,8 @@ internal sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<Sales
         b.Property(x => x.Number).HasMaxLength(30);
         b.HasIndex(x => x.Number).IsUnique().HasFilter("[Number] IS NOT NULL");
         b.HasIndex(x => new { x.CustomerId, x.CompletedAt });
-        b.HasIndex(x => new { x.Status, x.CompletedAt });
+        // Danh sách và báo cáo đọc theo ngày; kèm đủ cột để không phải mở lại từng hóa đơn
+        b.HasIndex(x => x.CompletedAt).IncludeProperties(x => new { x.Status, x.Number, x.CustomerId, x.CashierId, x.OrderDiscount, x.RoundingDiscount });
         b.Property(x => x.CancelReason).HasMaxLength(500);
         b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
@@ -41,12 +42,18 @@ internal sealed class SalesInvoiceLineConfiguration : IEntityTypeConfiguration<S
         b.Property(x => x.UnitName).HasMaxLength(50);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.ProductId);
+        b.HasIndex("SalesInvoiceId").IncludeProperties(nameof(SalesInvoiceLine.ProductId), nameof(SalesInvoiceLine.Quantity),
+            nameof(SalesInvoiceLine.ConversionFactor), nameof(SalesInvoiceLine.UnitPrice), nameof(SalesInvoiceLine.Discount));
     }
 }
 
 internal sealed class SalesPaymentConfiguration : IEntityTypeConfiguration<SalesPayment>
 {
-    public void Configure(EntityTypeBuilder<SalesPayment> b) => b.ToTable("SalesPayments", "sales");
+    public void Configure(EntityTypeBuilder<SalesPayment> b)
+    {
+        b.ToTable("SalesPayments", "sales");
+        b.HasIndex("SalesInvoiceId").IncludeProperties(nameof(SalesPayment.Method), nameof(SalesPayment.Amount));
+    }
 }
 
 internal sealed class PurchaseReceiptConfiguration : IEntityTypeConfiguration<PurchaseReceipt>
@@ -58,7 +65,6 @@ internal sealed class PurchaseReceiptConfiguration : IEntityTypeConfiguration<Pu
         b.HasIndex(x => x.Number).IsUnique().HasFilter("[Number] IS NOT NULL");
         b.HasIndex(x => new { x.SupplierId, x.ReceivedAt });
         b.Property(x => x.SupplierReference).HasMaxLength(100);
-        b.Property(x => x.Note).HasMaxLength(1000);
         b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey("PurchaseReceiptId").OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Lines).AutoInclude();
@@ -70,6 +76,7 @@ internal sealed class PurchaseReceiptLineConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<PurchaseReceiptLine> b)
     {
         b.ToTable("PurchaseReceiptLines", "purchasing");
+        b.HasIndex("PurchaseReceiptId").IncludeProperties(nameof(PurchaseReceiptLine.Quantity), nameof(PurchaseReceiptLine.UnitCost));
         b.Property(x => x.ProductName).HasMaxLength(300);
         b.Property(x => x.UnitName).HasMaxLength(50);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
@@ -92,7 +99,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
     {
         b.ToTable("StockMovements", "inventory");
         b.HasIndex(x => new { x.ProductId, x.OccurredAt });
-        b.HasIndex(x => x.SourceDocumentId);
+        b.HasIndex(x => x.SourceDocumentId).IncludeProperties(x => new { x.Type, x.ProductId, x.Quantity, x.UnitCost });
         b.Property(x => x.SourceDocumentNumber).HasMaxLength(30);
         b.Property(x => x.Note).HasMaxLength(500);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
@@ -104,7 +111,7 @@ internal sealed class DebtItemConfiguration : IEntityTypeConfiguration<DebtItem>
     public void Configure(EntityTypeBuilder<DebtItem> b)
     {
         b.ToTable("DebtItems", "debts");
-        b.HasIndex(x => new { x.PartyType, x.PartyId, x.IsVoided });
+        b.HasIndex(x => new { x.PartyType, x.PartyId, x.IsVoided }).IncludeProperties(x => new { x.OriginalAmount, x.SettledAmount, x.IncurredAt, x.DueDate });
         b.HasIndex(x => x.SourceDocumentId);
         b.Property(x => x.SourceDocumentNumber).HasMaxLength(30);
         b.Property(x => x.Note).HasMaxLength(500);
@@ -141,7 +148,6 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
     {
         b.ToTable("Shifts", "cash");
         b.HasIndex(x => new { x.CashierId, x.Status });
-        b.Property(x => x.VarianceNote).HasMaxLength(500);
         b.Property(x => x.CashCount).HasMaxLength(300).IsUnicode(false);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Transactions).WithOne().HasForeignKey("ShiftId").OnDelete(DeleteBehavior.Cascade);
@@ -155,6 +161,9 @@ internal sealed class CashTransactionConfiguration : IEntityTypeConfiguration<Ca
     public void Configure(EntityTypeBuilder<CashTransaction> b)
     {
         b.ToTable("CashTransactions", "cash");
+        b.HasIndex("ShiftId").IncludeProperties(nameof(CashTransaction.Method), nameof(CashTransaction.Direction), nameof(CashTransaction.Amount));
+        // Chi vặt rất ít so với các lần thu tiền nên index chỉ giữ những dòng này
+        b.HasIndex(x => x.OccurredAt).IncludeProperties(x => new { x.Direction, x.Amount }).HasFilter($"[Category] = {(int)CashCategory.Expense}");
         b.Property(x => x.Note).HasMaxLength(500);
         b.Property(x => x.DocumentNumber).HasMaxLength(30);
     }
@@ -262,6 +271,7 @@ internal sealed class StockCountLineConfiguration : IEntityTypeConfiguration<Sto
     public void Configure(EntityTypeBuilder<StockCountLine> b)
     {
         b.ToTable("StockCountLines", "inventory");
+        b.HasIndex("StockCountId").IncludeProperties(nameof(StockCountLine.Counted), nameof(StockCountLine.SnapshotQuantity));
         b.Property(x => x.ProductCode).HasMaxLength(50);
         b.Property(x => x.ProductName).HasMaxLength(300);
         b.Property(x => x.BaseUnit).HasMaxLength(50);

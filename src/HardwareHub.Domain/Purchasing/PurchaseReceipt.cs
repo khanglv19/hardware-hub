@@ -27,7 +27,6 @@ public sealed class PurchaseReceipt : AggregateRoot
     public PaymentMethod? PaymentMethod { get; private set; }
     public PurchaseReceiptStatus Status { get; private set; }
     public Guid CreatedBy { get; private set; }
-    public string? Note { get; private set; }
     public string? CancelReason { get; private set; }
 
     public IReadOnlyList<PurchaseReceiptLine> Lines => _lines;

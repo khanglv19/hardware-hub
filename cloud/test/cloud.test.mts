@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
+import { gzipSync } from "node:zlib";
 import { INGEST_KEY, type LocalCloud, startLocalCloud } from "./local-cloud.mts";
 
 const OWNER = "chu@example.com";
@@ -21,6 +22,10 @@ function answer(request: IncomingMessage, response: ServerResponse): void {
   }
   if (request.url === "/api/v1/dang-mo") {
     response.writeHead(503, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ code: "starting" }));
+    return;
+  }
+  if (request.url === "/api/v1/da-nen") {
+    response.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" }).end(gzipSync(JSON.stringify({ hang: "x".repeat(5000) })));
     return;
   }
   let body = "";
@@ -141,4 +146,10 @@ test("trang tĩnh có đủ đầu mục bảo vệ, trang lạ báo không tìm
   assert.match(page.headers.get("Content-Security-Policy") ?? "", /default-src 'self'/);
   assert.equal(page.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal((await visit("/khong-co/", null)).status, 404);
+});
+
+test("dữ liệu cửa hàng đã nén thì tới trình duyệt vẫn nén và đọc được", async () => {
+  const response = await visit("/api/v1/da-nen", OWNER, { headers: { "Accept-Encoding": "gzip" } });
+  assert.equal(response.headers.get("Content-Encoding"), "gzip");
+  assert.equal(((await response.json()) as { hang: string }).hang.length, 5000);
 });

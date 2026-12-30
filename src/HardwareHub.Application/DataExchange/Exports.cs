@@ -92,11 +92,11 @@ internal sealed class ExportHandler(
                 var stock = await reports.GetStockAsync([], null, false, ct);
                 var ids = stock.Select(s => s.ProductId).ToList();
                 var prices = (await productReader.GetCurrentTierPricesAsync(ids, clock.Now, ct)).ToLookup(p => p.ProductUnitId);
+                var units = await productReader.GetUnitsAsync(ct);
                 var rows = new List<object?[]>();
                 foreach (var s in stock)
                 {
-                    var detail = await productReader.GetAsync(s.ProductId, ct);
-                    foreach (var u in detail!.Units)
+                    foreach (var u in units[s.ProductId])
                     {
                         long? P(PriceTier t) => prices[u.Id].FirstOrDefault(p => p.Tier == t)?.Price;
                         if (prices[u.Id].Any())

@@ -12,7 +12,7 @@ public sealed record PurchaseLineDto(string ProductName, string UnitName, decima
 
 public sealed record PurchaseDetailDto(Guid Id, string? Number, DateTime ReceivedAt, Guid SupplierId, string SupplierName, string? SupplierPhone,
     string? SupplierReference, string CreatedByName, IReadOnlyList<PurchaseLineDto> Lines, long GoodsTotal, long FreightCost, long Total,
-    long Paid, PaymentMethod? PaymentMethod, long Payable, string? Note);
+    long Paid, PaymentMethod? PaymentMethod, long Payable);
 
 public interface IPurchaseReadService
 {

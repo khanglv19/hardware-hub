@@ -3,7 +3,7 @@ using HardwareHub.Domain.Common;
 namespace HardwareHub.Domain.Catalog;
 
 /// <summary>
-/// Nhóm hàng dạng cây: Sắt thép &gt; Thép cây &gt; Thép vằn.
+/// Nhóm hàng: Sắt thép, Ống nhựa, Sơn...
 /// Mỗi nhóm có đầu mã 2 chữ số: mã hàng 6 số = đầu mã nhóm + 4 số thứ tự (nhóm 10 → 100001, 100002...).
 /// </summary>
 public sealed class Category : AggregateRoot
@@ -12,14 +12,13 @@ public sealed class Category : AggregateRoot
     public const int SequenceLength = 4;
 
     public string Name { get; private set; } = null!;
-    public Guid? ParentId { get; private set; }
     public string? CodePrefix { get; private set; }
 
     private Category() { }
 
-    public static Category Create(string name, Guid? parentId = null, string? codePrefix = null)
+    public static Category Create(string name, string? codePrefix = null)
     {
-        var category = new Category { Name = Guard.NotBlank(name, "Tên nhóm hàng"), ParentId = parentId };
+        var category = new Category { Name = Guard.NotBlank(name, "Tên nhóm hàng") };
         category.SetCodePrefix(codePrefix);
         return category;
     }

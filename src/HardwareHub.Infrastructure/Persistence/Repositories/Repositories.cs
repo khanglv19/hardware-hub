@@ -97,19 +97,25 @@ internal sealed class ShiftRepository(HardwareHubDbContext db) : ExclusiveReposi
         await Db.Shifts.Where(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
 }
 
+/// <summary>
+/// Tìm mã đơn đang mở trước rồi mới tải đơn: tải thẳng trong một câu thì SQL Server ước tính sai số đơn đang mở và đọc cả bảng.
+/// </summary>
 internal sealed class CounterOrderRepository(HardwareHubDbContext db) : Repository<CounterOrder>(db), ICounterOrderRepository
 {
     public async Task<CounterOrder?> GetActiveAsync(Guid cashierId, CancellationToken ct)
     {
         await Db.LockAsync($"cart:{cashierId:N}", ct);
-        return await Db.CounterOrders.Where(o => o.CashierId == cashierId && o.Status == CounterOrderStatus.Active)
-            .OrderBy(o => o.CreatedAt).FirstOrDefaultAsync(ct);
+        var id = await Db.CounterOrders.Where(o => o.CashierId == cashierId && o.Status == CounterOrderStatus.Active)
+            .OrderBy(o => o.CreatedAt).Select(o => (Guid?)o.Id).FirstOrDefaultAsync(ct);
+        return id is null ? null : await Db.CounterOrders.FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<CounterOrder>> GetOpenAsync(Guid cashierId, CancellationToken ct) =>
-        await Db.CounterOrders.AsNoTracking()
-            .Where(o => o.CashierId == cashierId && (o.Status == CounterOrderStatus.Active || o.Status == CounterOrderStatus.Held))
-            .OrderBy(o => o.CreatedAt).ToListAsync(ct);
+    public async Task<IReadOnlyList<CounterOrder>> GetOpenAsync(Guid cashierId, CancellationToken ct)
+    {
+        var ids = await Db.CounterOrders.Where(o => o.CashierId == cashierId && (o.Status == CounterOrderStatus.Active || o.Status == CounterOrderStatus.Held))
+            .Select(o => o.Id).ToListAsync(ct);
+        return ids.Count == 0 ? [] : await Db.CounterOrders.AsNoTracking().Where(o => ids.Contains(o.Id)).OrderBy(o => o.CreatedAt).ToListAsync(ct);
+    }
 
     public void AddAction(CounterAction action) => Db.CounterActions.Add(action);
 }

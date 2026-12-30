@@ -96,7 +96,14 @@ Chi vặt và dọn code thừa, theo yêu cầu của chủ dự án 30/12/2026
 - Mỗi khoản có số CV-2026-0001. Hủy thì sổ quỹ thêm dòng ngược lại, dòng cũ giữ nguyên. Không cần duyệt
 - Phiếu kết toán liệt kê từng khoản. Web, trang Các ca bán hàng có cột Chi vặt, bấm vào để xem từng khoản. Bản sao trên cloud chỉ có tổng
 - Dọn code: hai bàn phím số giống nhau ở Bán hàng và Tra cứu gộp thành `Controls/NumberPad`; bỏ lệnh, trường, quyền, trạng thái không ai dùng ở
-  app, web và máy chủ. Không xóa cột nào của CSDL; phần giữ lại có chủ ý ghi ở mục 13.3 của tài liệu
+  app, web và máy chủ. Phần giữ lại có chủ ý ghi ở mục 13.3 của tài liệu
+- Dọn CSDL (migration `RemoveUnusedColumns`): 38 bảng đều đang dùng, bỏ 6 cột không còn code nào ghi: `Users.MaxDiscountPercent`,
+  `Shifts.ConfirmedBy`, `Shifts.VarianceNote`, `Categories.ParentId`, `CustomerProjects.IsClosed`, `PurchaseReceipts.Note`
+
+Tải dữ liệu nhanh hơn, theo yêu cầu của chủ dự án 30/12/2026 (đo với dữ liệu giả cỡ 4 năm, bảng số ở mục 12.5 của tài liệu):
+- Doanh thu 1 năm từ 15,9 giây còn 0,7 giây; Tổng quan 1,2 giây còn 0,09 giây; đưa hàng vào giỏ 97 ms còn 17 ms; thanh toán 114 ms còn 35 ms
+- Báo cáo, danh sách cộng tiền ngay trong SQL Server thay vì tải từng dòng về; migration `IndexesForReading` chỉ thêm index, không đổi dữ liệu
+- Dữ liệu gửi ra ngoài cửa hàng được nén, còn khoảng 1/4. Số liệu trả về giống bản cũ, `ReportTests` so báo cáo với Domain
 
 ## Đã xong
 
