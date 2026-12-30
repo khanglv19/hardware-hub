@@ -41,7 +41,6 @@ public sealed partial class ShellPage : Page
         InitializeComponent();
         Current = this;
         _navigation.Attach(ContentFrame);
-        UserText.Text = _session.DisplayName;
         ToolTipService.SetToolTip(SignOutButton, $"Đăng xuất tài khoản {_session.DisplayName}");
         ContentFrame.Navigated += OnContentNavigated;
 
@@ -133,7 +132,7 @@ public sealed partial class ShellPage : Page
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
     }
 
-    private void SizeKeyboard() => KeyboardPanel.Width = Keyboard.IsNumeric ? 340 : 820;
+    private void SizeKeyboard() => KeyboardPanel.Width = Keyboard.PanelWidth;
 
     private void OnKeyboardDrag(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
     {

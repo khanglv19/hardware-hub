@@ -31,6 +31,18 @@ public sealed class HardwareHubClient(HttpClient http)
     // ---------- Phiên ----------
     public async Task<bool> IsSetupRequiredAsync(CancellationToken ct = default) => (await GetAsync<SetupState>("setup", ct)).Required;
 
+    /// <summary>Máy chủ có trả lời không. Hỏi một việc có đọc CSDL nên SQL Server tắt cũng là không.</summary>
+    public async Task<bool> IsReachableAsync(TimeSpan timeout)
+    {
+        using var limit = new CancellationTokenSource(timeout);
+        try
+        {
+            await IsSetupRequiredAsync(limit.Token);
+            return true;
+        }
+        catch (Exception) { return false; } // trả lời sai, từ chối hay quá giờ đều như nhau với người đứng quầy
+    }
+
     public async Task<SignedInUser> CreateOwnerAsync(CreateOwnerRequest request, CancellationToken ct = default) =>
         Remember(await SendAsync<SignInResult>(HttpMethod.Post, "setup", request, ct: ct));
 

@@ -26,6 +26,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Giao diện web: kính trắng mờ (`.glass`, `.glass-menu`, `.sheet` trong `globals.css`) chỉ cho khung và menu; bảng, ô nhập gần như đặc để dễ đọc. Nền trang là màu chuyển nhẹ, không dùng hình (chủ dự án đã bỏ hình nền). Màu lấy từ `@theme`, không viết mã màu trong trang.
   Bảng dùng `DataTable`, ngày dùng `DateInput`, tiền 0đ trong bảng dùng `moneyOrDash`, nút lưu của form dài nằm trong `ActionBar`.
 - Giao diện app: màu nhấn (đặt trong `App.xaml`, trùng web) chỉ dành cho nút chính của màn hình. Menu trái luôn có chữ dưới biểu tượng.
+- Thanh trạng thái của app (`Controls/StatusBar`) nằm trong `MainWindow` nên có ở mọi màn hình: không đưa doanh thu hay tiền trong két vào đó (đếm mù).
 - Màn hình Tra cứu ở quầy đọc `products/lookup` và `products/{id}/info`: hai chỗ này không bao giờ trả giá vốn hay giá của nhóm khách khác.
 - Tiền chi hoặc hoàn trên web phải chọn nguồn (`MoneySource`): chỉ tiền lấy từ két của ca đang mở mới tính vào kết toán.
 - App không bao giờ gửi giá hay giảm giá; máy chủ tính giá (`OrderPricer`). Mọi thao tác giỏ hàng phải để lại `CounterAction`.

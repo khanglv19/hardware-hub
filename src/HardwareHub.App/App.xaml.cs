@@ -64,6 +64,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 services.AddSingleton<UserSession>();
                 services.AddSingleton<INavigationService, NavigationService>();
 
+                services.AddSingleton<StatusBarViewModel>();
                 services.AddTransient<LoginViewModel>();
                 services.AddSingleton<PosViewModel>();
                 services.AddTransient<LookupViewModel>();

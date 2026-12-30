@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HardwareHub.App.Controls.StatusBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:h="using:HardwareHub.App.Helpers">
+    <UserControl.Resources>
+        <Style x:Key="Quiet" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <!-- Có chuyện cần xử lý: vừa đổi màu vừa đậm, vừa có biểu tượng cảnh báo -->
+        <Style x:Key="Alarm" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <Style x:Key="Main" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Height="32" Padding="16,0" ColumnSpacing="24" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+          AutomationProperties.Name="Thanh trạng thái">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MaxWidth="320" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE77B;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.UserText, Mode=OneWay}" Style="{StaticResource Main}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ShiftText, Mode=OneWay}" Style="{StaticResource Quiet}" />
+
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="24">
+            <TextBlock Text="Đang bật Caps Lock" Style="{StaticResource Main}" Visibility="{x:Bind h:Format.Visible(ViewModel.CapsLockOn), Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind h:Format.Visible(ViewModel.ServerOk), Mode=OneWay}" />
+                <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind h:Format.Visible(ViewModel.ServerFailed), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.ServerText, Mode=OneWay}" Style="{StaticResource Quiet}" Visibility="{x:Bind h:Format.Collapsed(ViewModel.ServerFailed), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.ServerText, Mode=OneWay}" Style="{StaticResource Alarm}" Visibility="{x:Bind h:Format.Visible(ViewModel.ServerFailed), Mode=OneWay}"
+                           AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind h:Format.Visible(ViewModel.PrinterOk), Mode=OneWay}" />
+                <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind h:Format.Visible(ViewModel.PrinterFailed), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.PrinterText, Mode=OneWay}" Style="{StaticResource Quiet}" Visibility="{x:Bind h:Format.Collapsed(ViewModel.PrinterFailed), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.PrinterText, Mode=OneWay}" Style="{StaticResource Alarm}" Visibility="{x:Bind h:Format.Visible(ViewModel.PrinterFailed), Mode=OneWay}" />
+            </StackPanel>
+            <Grid Visibility="{x:Bind h:Format.VisibleIfText(ViewModel.BatteryText), Mode=OneWay}">
+                <TextBlock Text="{x:Bind ViewModel.BatteryText, Mode=OneWay}" Style="{StaticResource Quiet}" Visibility="{x:Bind h:Format.Collapsed(ViewModel.BatteryLow), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.BatteryText, Mode=OneWay}" Style="{StaticResource Alarm}" Visibility="{x:Bind h:Format.Visible(ViewModel.BatteryLow), Mode=OneWay}" />
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.DateText, Mode=OneWay}" Style="{StaticResource Quiet}" />
+            <TextBlock Text="{x:Bind ViewModel.TimeText, Mode=OneWay}" Style="{StaticResource Main}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

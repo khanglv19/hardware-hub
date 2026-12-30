@@ -76,6 +76,9 @@ Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
 - App, màn hình Tra cứu (trước là Tra cứu giá): tìm theo tên không dấu, tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng, xem mã 6 số, giá từng đơn vị,
   khuyến mãi, tồn kho, quy cách, vị trí, mã vạch. Hàng ngừng bán vẫn tra được. Thu ngân không thấy giá vốn, máy chủ không gửi xuống.
   Nút "Toàn bộ hàng" sổ ra bảng mọi mặt hàng (mã, tên, nhóm, giá, tồn), chọn một món thì bảng thu lại để xem thông tin
+- App, thanh trạng thái dưới cùng ở mọi màn hình (kể cả đăng nhập): tài khoản, giờ mở ca, máy chủ, máy in, pin (nếu máy có), Caps Lock (khi đang bật),
+  ngày, giờ. Máy chủ mất kết nối, máy in hỏng hoặc pin yếu thì chữ đỏ kèm dấu cảnh báo. Không hiện doanh thu vì kết toán là đếm mù
+- App, màn đăng nhập: nút bật/tắt bàn phím trên màn hình; bàn phím ảo có thêm trang ký tự (!#$) để gõ được mọi mật khẩu
 - App, các màn khác: menu trái có chữ dưới biểu tượng; màu nhấn trùng web và chỉ dành cho nút chính; Thu nợ có tiêu đề cột, lời nhắc chọn khách và
   vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
 

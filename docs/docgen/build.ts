@@ -163,7 +163,7 @@ const content: Block[] = [
   p("App chạy trên máy ở quầy và chỉ nói chuyện với máy chủ trên cùng máy đó. App không có chuỗi kết nối cơ sở dữ liệu và không giữ giá hay số liệu nào của riêng mình."),
   h2("3.1. Các màn hình"),
   ...table(["Màn hình", "Làm gì"], [
-    ["Đăng nhập", "Lần đầu tạo tài khoản chủ cửa hàng. Các lần sau đăng nhập xong là vào thẳng Bán hàng và tự mở ca. Sai mật khẩu 5 lần thì khóa 15 phút."],
+    ["Đăng nhập", "Lần đầu tạo tài khoản chủ cửa hàng. Các lần sau đăng nhập xong là vào thẳng Bán hàng và tự mở ca. Nút “Bật bàn phím” mở bàn phím ngay trên màn hình cho máy cảm ứng, có đủ chữ, số và ký tự. Sai mật khẩu 5 lần thì khóa 15 phút."],
     ["Bán hàng", "Quét hàng, giỏ hàng, chọn khách và công trình, thêm nhanh khách mới, treo đơn, thanh toán, in hóa đơn, in lại hóa đơn vừa bán, xuất PDF gửi Zalo."],
     ["Khách trả hàng", "Trả theo hóa đơn hoặc không có hóa đơn (cần chủ duyệt), ghi số hỏng, phí trả hàng, hình thức hoàn. Xem lại phiếu trả trong 60 ngày."],
     ["Tra cứu", "Tìm hàng theo tên (không cần dấu), tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng. Xem mã 6 số, giá từng đơn vị, khuyến mãi, tồn kho, quy cách, vị trí. Nút “Toàn bộ hàng” sổ ra bảng mọi mặt hàng, chọn một món thì bảng thu lại để xem thông tin. Chỉ để xem, không đưa hàng vào giỏ và không có giá vốn."],
@@ -181,6 +181,7 @@ const content: Block[] = [
     ["F12", "Mở máy tính của Windows"],
   ], [1, 3]),
   p("Menu bên trái luôn hiện tên từng màn hình dưới biểu tượng. Màn hình cảm ứng có bàn phím số ngay trên màn hình bán hàng, tra cứu và kết toán; các màn hình khác mở “Bàn phím ảo” ở cuối menu. Webcam quét được mã vạch và mã QR."),
+  p("Thanh dưới cùng có ở mọi màn hình, xếp hàng ngang: tên tài khoản, giờ mở ca, Caps Lock (khi đang bật), máy chủ, máy in, pin (nếu máy có pin), ngày và giờ. Máy chủ mất kết nối, máy in có vấn đề hoặc pin yếu thì chữ đổi sang đỏ kèm dấu cảnh báo. Thanh này không hiện doanh thu, vì thu ngân phải đếm tiền trước rồi mới biết số lý thuyết."),
   h2("3.3. Khi có sự cố"),
   ...table(["Chuyện gì xảy ra", "App xử lý thế nào"], [
     ["Mất mạng Internet", "Không ảnh hưởng: app, máy chủ và dữ liệu cùng ở một máy"],

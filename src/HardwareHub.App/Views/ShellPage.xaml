@@ -52,7 +52,7 @@
             </ListViewItem>
         </ListView>
         <StackPanel Grid.Row="1" Spacing="2">
-            <!-- Bàn phím ảo (ẩn ở Bán hàng, Kết toán vì đã có bàn phím số riêng); trong bàn phím có phím 123/ABC để đổi kiểu -->
+            <!-- Bàn phím ảo (ẩn ở Bán hàng, Kết toán vì đã có bàn phím số riêng); trong bàn phím có phím 123, ABC, !#$ để đổi kiểu -->
             <Button x:Name="KeyboardButton" Visibility="Collapsed" Style="{StaticResource RailButton}" Click="OnShowKeyboard" AllowFocusOnInteraction="False" IsTabStop="False"
                     ToolTipService.ToolTip="Bàn phím ảo (số, chữ)" AutomationProperties.Name="Bàn phím ảo">
                 <StackPanel Spacing="4"><FontIcon Glyph="&#xE765;" FontSize="18" /><TextBlock Text="Bàn phím" FontSize="12" /></StackPanel>
@@ -64,8 +64,6 @@
             <Button x:Name="SignOutButton" Style="{StaticResource RailButton}" Click="OnSignOut" AutomationProperties.Name="Đăng xuất">
                 <StackPanel Spacing="4"><FontIcon Glyph="&#xF3B1;" FontSize="18" /><TextBlock Text="Đăng xuất" FontSize="12" /></StackPanel>
             </Button>
-            <TextBlock x:Name="UserText" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,2,2,0"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
     </Grid>
 

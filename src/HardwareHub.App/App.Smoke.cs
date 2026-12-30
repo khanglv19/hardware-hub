@@ -38,6 +38,11 @@ public partial class App
                 try { await api.IsSetupRequiredAsync(); break; }
                 catch (ServerUnavailableException) when (i < 30) { await Task.Delay(1000); }
             }
+            var status = Services.GetRequiredService<StatusBarViewModel>();
+            await status.CheckServerAsync();
+            await status.CheckMachineAsync();
+            Check(status is { UserText: "Chưa đăng nhập", ShiftText: "", ServerOk: true } && status.PrinterText.StartsWith("Máy in: ") && status.TimeText.Length == 5
+                && status.DateText.EndsWith(DateTime.Now.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)), "thanh trạng thái khi chưa đăng nhập");
             Services.GetRequiredService<UserSession>().SignIn(await api.IsSetupRequiredAsync()
                 ? await api.CreateOwnerAsync(new CreateOwnerRequest(SmokeUser, "Kiểm thử", SmokePassword))
                 : await api.SignInAsync(SmokeUser, SmokePassword));
@@ -48,10 +53,16 @@ public partial class App
             window.ShowLogin();
             await Task.Delay(1500);
             await SaveScreenshotAsync("Login");
+            ((Views.LoginPage)window.RootFrame.Content).ShowKeyboard(true);
+            await Task.Delay(500);
+            await SaveScreenshotAsync("Login-ban-phim");
+            ((Views.LoginPage)window.RootFrame.Content).ShowKeyboard(false);
             window.RootFrame.Navigate(typeof(Views.ShellPage));
             await Task.Delay(2500);
             CheckReturnLines();
             await SellOnceAsync(Services.GetRequiredService<PosViewModel>());
+
+            Check(status.UserText != "Chưa đăng nhập" && status.ShiftText.StartsWith("Ca mở từ "), "thanh trạng thái khi đang bán: " + status.UserText + ", " + status.ShiftText);
 
             var shell = (Views.ShellPage)window.RootFrame.Content;
             foreach (var tag in shell.MenuTags)
