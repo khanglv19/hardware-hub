@@ -54,12 +54,12 @@ public class StockItemTests
     }
 
     [Fact]
-    public void Stock_count_adjusts_to_counted_quantity()
+    public void Stock_count_adjusts_by_the_difference_found()
     {
         var stock = StockItem.For(Guid.NewGuid());
         stock.Receive(100, 10_000, StockMovementType.Purchase, Now);
 
-        var movement = stock.AdjustTo(new Quantity(97.5m), Now, "Hao hụt khi cắt")!;
+        var movement = stock.AdjustBy(new Quantity(-2.5m), Now, "Hao hụt khi cắt")!;
 
         movement.Quantity.Value.ShouldBe(-2.5m);
         stock.OnHand.Value.ShouldBe(97.5m);

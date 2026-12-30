@@ -46,7 +46,6 @@
             <Color x:Key="SystemAccentColorLight3">#A5D6EF</Color>
 
             <h:NotNullConverter x:Key="NotNull" />
-            <h:InverseBoolVisibilityConverter x:Key="InverseBoolVisibility" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

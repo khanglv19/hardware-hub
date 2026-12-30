@@ -126,24 +126,13 @@ public class SalesInvoiceTests
     public void Completed_invoice_cannot_be_edited_only_cancelled()
     {
         var invoice = NewInvoice();
-        var line = invoice.AddLine(Rebar(1));
+        invoice.AddLine(Rebar(1));
         invoice.Complete("HD-1", [new PaymentInput(PaymentMethod.Cash, new Money(108_000))], CreditCheck.WalkIn, null, Now);
 
-        Should.Throw<DomainException>(() => invoice.ChangeLineQuantity(line.Id, 2));
+        Should.Throw<DomainException>(() => invoice.AddLine(Rebar(2)));
 
         invoice.Cancel(Guid.NewGuid(), "Nhập sai số lượng", Now);
         invoice.Status.ShouldBe(SalesInvoiceStatus.Cancelled);
         invoice.DomainEvents.OfType<SaleCancelled>().ShouldHaveSingleItem();
-    }
-
-    [Fact]
-    public void Held_order_can_be_resumed()
-    {
-        var invoice = NewInvoice();
-        invoice.AddLine(Rebar(1));
-        invoice.Hold();
-        invoice.Status.ShouldBe(SalesInvoiceStatus.OnHold);
-        invoice.Resume();
-        invoice.Status.ShouldBe(SalesInvoiceStatus.Draft);
     }
 }

@@ -20,7 +20,7 @@ public enum CounterActionKind
     ClearOrder = 5,       // Xóa cả giỏ
     DiscardHeldOrder = 6, // Bỏ đơn treo
     ChangeCustomer = 7,
-    ChangeUnit = 8,
+    ChangeUnit = 8, // Chỉ còn trong nhật ký cũ: muốn đơn vị khác thì chọn lúc thêm hàng
     Reprint = 9,          // In lại hóa đơn
     HoldOrder = 10,
     ResumeOrder = 11,
@@ -84,25 +84,6 @@ public sealed class CounterOrder : AggregateRoot
         line.SetQuantity(quantity);
         if (line.Quantity == before) return;
         RaiseLine(line.Quantity > before ? CounterActionKind.IncreaseQuantity : CounterActionKind.DecreaseQuantity, line, before, line.Quantity);
-    }
-
-    /// <summary>Đổi đơn vị bán của một dòng; trùng đơn vị với dòng khác thì gộp vào dòng đó.</summary>
-    public void ChangeUnit(Guid lineId, CounterItem item)
-    {
-        EnsureActive();
-        var line = GetLine(lineId);
-        if (line.ProductId != item.ProductId) throw new DomainException("Đơn vị không thuộc mặt hàng này.");
-        if (line.ProductUnitId == item.ProductUnitId) return;
-        var oldUnit = line.UnitName;
-        var quantity = line.Quantity;
-        if (_lines.FirstOrDefault(l => l.ProductUnitId == item.ProductUnitId) is { } same)
-        {
-            same.SetQuantity(same.Quantity + quantity);
-            _lines.Remove(line);
-            line = same;
-        }
-        else line.SetUnit(item);
-        RaiseLine(CounterActionKind.ChangeUnit, line, quantity, line.Quantity, $"{oldUnit} → {item.UnitName}");
     }
 
     public void RemoveLine(Guid lineId)
@@ -207,11 +188,6 @@ public sealed class CounterOrderLine : Entity
 
     internal void SetQuantity(Quantity quantity) => Quantity = Guard.Positive(quantity, "Số lượng");
 
-    internal void SetUnit(CounterItem item)
-    {
-        ProductUnitId = item.ProductUnitId;
-        UnitName = item.UnitName;
-    }
 }
 
 /// <summary>Mặt hàng và đơn vị đưa vào giỏ (đã tra tên từ danh mục).</summary>

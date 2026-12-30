@@ -64,19 +64,6 @@ public class CounterOrderTests
     }
 
     [Fact]
-    public void Changing_unit_merges_into_an_existing_line_of_that_unit()
-    {
-        var order = NewOrder();
-        order.AddItem(Bar, 1);
-        var kilograms = order.AddItem(Kilogram, 2);
-
-        order.ChangeUnit(kilograms.Id, Bar);
-
-        order.Lines.ShouldHaveSingleItem().Quantity.Value.ShouldBe(3);
-        Should.Throw<DomainException>(() => order.ChangeUnit(order.Lines[0].Id, Bulb)); // đơn vị của hàng khác
-    }
-
-    [Fact]
     public void Clearing_the_cart_or_dropping_a_held_order_logs_all_goods()
     {
         var cart = NewOrder();

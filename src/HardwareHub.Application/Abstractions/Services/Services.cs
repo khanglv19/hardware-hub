@@ -11,10 +11,10 @@ public enum DocumentType
     CustomerReceipt, // PT (phiếu thu)
     SupplierPayment, // PC (phiếu chi)
     SalesReturn,     // TH
-    StockAdjustment, // DC
     StockCount,      // KK
     PurchaseReturn,  // TN (trả NCC)
     CounterOrder,    // DQ (đơn tại quầy, theo ngày)
+    PettyCash,       // CV (chi vặt)
 }
 
 /// <summary>Cấp số chứng từ tăng dần theo loại và năm (PN-2026-0001); hóa đơn bán theo ngày: 20261220.0001.</summary>

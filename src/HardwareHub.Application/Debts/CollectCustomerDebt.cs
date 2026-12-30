@@ -9,12 +9,11 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Debts;
 
-/// <param name="ChosenDebtItemIds">Chọn tay các khoản cần trừ; bỏ trống = trừ khoản cũ nhất trước (FIFO).</param>
+/// <summary>Khách trả nợ (phiếu thu PT), trừ vào khoản cũ nhất trước.</summary>
 public sealed record CollectCustomerDebtCommand(
     Guid CustomerId,
     long Amount,
     PaymentMethod Method,
-    IReadOnlyList<Guid>? ChosenDebtItemIds = null,
     string? Note = null,
     string? IdempotencyKey = null) : ICommand<CollectDebtResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
@@ -52,7 +51,7 @@ internal sealed class CollectCustomerDebtHandler(
         var number = await numbers.NextAsync(DocumentType.CustomerReceipt, now, ct);
 
         var payment = DebtPayment.Record(number, PartyType.Customer, customer.Id, new Money(cmd.Amount), cmd.Method,
-            open, user.UserId, now, shift?.Id, cmd.ChosenDebtItemIds, cmd.Note);
+            open, user.UserId, now, shift?.Id, cmd.Note);
         debts.AddPayment(payment);
 
         return new CollectDebtResult(payment.Id, number,

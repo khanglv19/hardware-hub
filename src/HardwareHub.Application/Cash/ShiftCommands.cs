@@ -9,23 +9,6 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Cash;
 
-public sealed record OpenShiftCommand(long OpeningCash) : ICommand<Guid>, IRequirePermission
-{
-    public Permission RequiredPermission => Permission.ManageShift;
-}
-
-internal sealed class OpenShiftHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<OpenShiftCommand, Guid>
-{
-    public async Task<Guid> HandleAsync(OpenShiftCommand cmd, CancellationToken ct)
-    {
-        if (await shifts.GetOpenShiftAsync(user.UserId, ct) is not null)
-            throw new DomainException("Bạn đang có ca chưa chốt.");
-        var shift = Shift.Open(user.UserId, new Money(cmd.OpeningCash), clock.Now);
-        shifts.Add(shift);
-        return shift.Id;
-    }
-}
-
 /// <summary>
 /// Đăng nhập là vào bán hàng ngay: chưa có ca đang mở thì tự mở ca với tiền dự phòng trong cài đặt.
 /// Trả về id ca đang mở (mới hoặc cũ).
@@ -48,30 +31,74 @@ internal sealed class EnsureShiftOpenHandler(IShiftRepository shifts, ICurrentUs
     }
 }
 
-public sealed record RecordExpenseCommand(long Amount, string Note, PaymentMethod Method = PaymentMethod.Cash, string? IdempotencyKey = null)
-    : ICommand<Unit>, IRequirePermission, IIdempotentCommand
+// ---------- Chi vặt ----------
+
+/// <summary>Một khoản chi vặt lấy từ két; <paramref name="CancelReason"/> khác null là đã hủy.</summary>
+public sealed record ShiftExpenseDto(string Number, DateTime At, long Amount, string Note, string? CancelReason)
 {
-    public Permission RequiredPermission => Permission.ManageShift;
+    public static List<ShiftExpenseDto> ListOf(Shift shift) => shift.Expenses.Select(From).ToList();
+    public static ShiftExpenseDto From(ShiftExpense e) => new(e.Number, e.SpentAt, e.Amount.Amount, e.Note, e.CancelReason);
 }
 
-internal sealed class RecordExpenseHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<RecordExpenseCommand, Unit>
+/// <summary>Ghi khoản chi lấy tiền trong két của ca đang mở. Không cần duyệt, quản trị xem lại từng khoản ở Các ca bán hàng.</summary>
+public sealed record RecordExpenseCommand(long Amount, string Note, string? IdempotencyKey = null)
+    : ICommand<ShiftExpenseDto>, IRequirePermission, IValidatable, IIdempotentCommand
 {
-    public async Task<Unit> HandleAsync(RecordExpenseCommand cmd, CancellationToken ct)
+    internal const int MaxTextLength = 200;
+
+    public Permission RequiredPermission => Permission.ManageShift;
+
+    public IEnumerable<string> Validate()
+    {
+        if (Amount <= 0) yield return "Số tiền chi phải lớn hơn 0.";
+        if (string.IsNullOrWhiteSpace(Note)) yield return "Khoản chi cần ghi nội dung.";
+        else if (Note.Trim().Length > MaxTextLength) yield return $"Nội dung chi dài tối đa {MaxTextLength} ký tự.";
+    }
+}
+
+internal sealed class RecordExpenseHandler(IShiftRepository shifts, IDocumentNumberGenerator numbers, ICurrentUser user, IClock clock)
+    : ICommandHandler<RecordExpenseCommand, ShiftExpenseDto>
+{
+    public async Task<ShiftExpenseDto> HandleAsync(RecordExpenseCommand cmd, CancellationToken ct)
     {
         var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Chưa mở ca.");
-        shift.Record(CashDirection.Out, CashCategory.Expense, cmd.Method, new Money(cmd.Amount), clock.Now, cmd.Note);
+        var now = clock.Now;
+        var number = await numbers.NextAsync(DocumentType.PettyCash, now, ct);
+        shift.RecordExpense(new Money(cmd.Amount), cmd.Note, number, now);
+        return ShiftExpenseDto.From(shift.Expenses.Single(e => e.Number == number));
+    }
+}
+
+/// <summary>Hủy khoản chi ghi nhầm trong ca đang mở của mình; ca đã kết toán thì không hủy được nữa.</summary>
+public sealed record CancelExpenseCommand(string Number, string Reason, string? IdempotencyKey = null)
+    : ICommand<Unit>, IRequirePermission, IValidatable, IIdempotentCommand
+{
+    public Permission RequiredPermission => Permission.ManageShift;
+
+    public IEnumerable<string> Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Reason)) yield return "Hủy khoản chi cần ghi lý do.";
+        else if (Reason.Trim().Length > RecordExpenseCommand.MaxTextLength) yield return $"Lý do hủy dài tối đa {RecordExpenseCommand.MaxTextLength} ký tự.";
+    }
+}
+
+internal sealed class CancelExpenseHandler(IShiftRepository shifts, ICurrentUser user, IClock clock) : ICommandHandler<CancelExpenseCommand, Unit>
+{
+    public async Task<Unit> HandleAsync(CancelExpenseCommand cmd, CancellationToken ct)
+    {
+        var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Chưa mở ca.");
+        shift.CancelExpense(cmd.Number, cmd.Reason, clock.Now);
         return Unit.Value;
     }
 }
 
-public sealed record ShiftSummary(Guid ShiftId, DateTime OpenedAt, long OpeningCash, long ExpectedCash, long BankTransfer, long? CountedCash, long? Variance, ShiftStatus Status);
+/// <summary>Các khoản chi mình đã ghi trong ca đang mở. Chỉ có số thu ngân tự nhập nên không lộ gì trước khi đếm tiền.</summary>
+public sealed record GetMyExpensesQuery : IQuery<IReadOnlyList<ShiftExpenseDto>>;
 
-public sealed record GetCurrentShiftQuery : IQuery<ShiftSummary?>;
-
-internal sealed class GetCurrentShiftHandler(IShiftRepository shifts, ICurrentUser user) : IQueryHandler<GetCurrentShiftQuery, ShiftSummary?>
+internal sealed class GetMyExpensesHandler(IShiftRepository shifts, ICurrentUser user) : IQueryHandler<GetMyExpensesQuery, IReadOnlyList<ShiftExpenseDto>>
 {
-    public async Task<ShiftSummary?> HandleAsync(GetCurrentShiftQuery query, CancellationToken ct) =>
-        (await shifts.GetOpenShiftAsync(user.UserId, ct))?.ToSummary();
+    public async Task<IReadOnlyList<ShiftExpenseDto>> HandleAsync(GetMyExpensesQuery query, CancellationToken ct) =>
+        await shifts.GetOpenShiftAsync(user.UserId, ct) is { } shift ? ShiftExpenseDto.ListOf(shift) : [];
 }
 
 internal static class ShiftMapping
@@ -91,16 +118,15 @@ internal static class ShiftMapping
             s.Id, s.OpenedAt, s.ClosedAt, s.OpeningCash.Amount,
             Revenue: byMethod.Sum(p => p.Amount),
             CashRevenue: byMethod.First(p => p.Method == PaymentMethod.Cash).Amount,
-            CashIn: cash.Where(t => t.Direction == CashDirection.In && t.Category != CashCategory.Sale).Sum(t => t.Amount.Amount),
-            CashOut: cash.Where(t => t.Direction == CashDirection.Out && t.Category != CashCategory.SaleRefund).Sum(t => t.Amount.Amount),
+            CashIn: cash.Where(t => t.Direction == CashDirection.In && t.Category is not (CashCategory.Sale or CashCategory.Expense)).Sum(t => t.Amount.Amount),
+            CashOut: cash.Where(t => t.Direction == CashDirection.Out && t.Category is not (CashCategory.SaleRefund or CashCategory.Expense)).Sum(t => t.Amount.Amount)
+                + s.ExpenseTotal.Amount,
             ExpectedCash: s.ExpectedCash.Amount,
             RevenueByMethod: byMethod,
+            Expenses: ShiftExpenseDto.ListOf(s),
             Count: CashCounts.Parse(s.CashCount),
             CountedCash: s.CountedCash?.Amount);
     }
-
-    public static ShiftSummary ToSummary(this Shift s) => new(s.Id, s.OpenedAt, s.OpeningCash.Amount, s.ExpectedCash.Amount,
-        s.TotalBankTransfer.Amount, s.CountedCash?.Amount, s.Variance?.Amount, s.Status);
 }
 
 // ---------- Kết toán ----------
@@ -149,6 +175,7 @@ public sealed record CloseOutDto(
     long CashOut,
     long ExpectedCash,
     IReadOnlyList<PaymentMethodTotal> RevenueByMethod,
+    IReadOnlyList<ShiftExpenseDto> Expenses,
     IReadOnlyList<CashCountLine> Count,
     long? CountedCash)
 {

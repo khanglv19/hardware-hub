@@ -18,8 +18,6 @@ public sealed record PromotionDto(Guid Id, string Name, DateOnly StartDate, Date
     [System.Text.Json.Serialization.JsonIgnore]
     public DateOnly Today { get; init; }
     public string StatusText => !IsActive ? "Đã tắt" : EndDate < Today ? "Đã hết hạn" : StartDate > Today ? "Sắp chạy" : "Đang chạy";
-    public string ProductCountText => $"{Products.Count} mặt hàng";
-    public string PeriodText => $"{StartDate:dd/MM/yyyy} - {EndDate:dd/MM/yyyy}";
 }
 
 public interface IPromotionReadService

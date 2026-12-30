@@ -1,3 +1,4 @@
+using HardwareHub.App.Controls;
 using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ public sealed partial class LookupPage : Page
     public LookupPage()
     {
         InitializeComponent();
+        Keypad.KeyPressed += OnKeypad;
         Loaded += (_, _) =>
         {
             // Màn hình thấp thì dành chỗ cho danh sách, cần mới bật phím số
@@ -84,13 +86,12 @@ public sealed partial class LookupPage : Page
     private void UpdateKeypad() =>
         Keypad.Visibility = KeypadToggle.IsChecked == true && !ViewModel.ShowingAll ? Visibility.Visible : Visibility.Collapsed;
 
-    private void OnKeypad(object sender, RoutedEventArgs e)
+    private void OnKeypad(string key)
     {
-        if (sender is not FrameworkElement { Tag: string key }) return;
-        if (key == "enter") { Submit(); return; }
+        if (key == NumberPad.Enter) { Submit(); return; }
         // Chữ đang bôi đen (vừa tìm xong) thì số mới thay chữ cũ
         var text = SearchInput.SelectionLength > 0 && SearchInput.SelectionLength == SearchInput.Text.Length ? "" : ViewModel.SearchText;
-        ViewModel.SearchText = key switch { "back" => text.Length > 0 ? text[..^1] : "", "clear" => "", _ => text + key };
+        ViewModel.SearchText = NumberPad.Type(text, key);
         SearchInput.SelectionStart = ViewModel.SearchText.Length;
         SearchInput.SelectionLength = 0;
     }

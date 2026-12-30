@@ -37,10 +37,4 @@ public sealed class Category : AggregateRoot
     /// <summary>Đầu mã của một mã hàng dạng số 6 chữ số, ví dụ "100001" → "10".</summary>
     public static string? PrefixOf(string? productCode) =>
         productCode is { Length: PrefixLength + SequenceLength } c && c.All(char.IsAsciiDigit) && c[0] != '0' ? c[..PrefixLength] : null;
-
-    public void MoveTo(Guid? parentId)
-    {
-        if (parentId == Id) throw new DomainException("Nhóm hàng không thể là cha của chính nó.");
-        ParentId = parentId;
-    }
 }

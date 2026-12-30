@@ -78,7 +78,7 @@
             Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}">
         <Border.RenderTransform><TranslateTransform x:Name="KeyboardMove" /></Border.RenderTransform>
         <StackPanel Spacing="6">
-            <Border x:Name="KeyboardHandle" Height="22" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+            <Border Height="22" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     ManipulationMode="TranslateX,TranslateY" ManipulationDelta="OnKeyboardDrag">
                 <TextBlock Text="⋯ kéo để dời bàn phím ⋯" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

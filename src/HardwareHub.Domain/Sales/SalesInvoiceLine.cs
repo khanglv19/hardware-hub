@@ -37,30 +37,6 @@ public sealed class SalesInvoiceLine : Entity
         PriceSource = item.PriceSource,
         Discount = Money.Zero,
     };
-
-    internal void ChangeQuantity(Quantity quantity)
-    {
-        Quantity = Guard.Positive(quantity, "Số lượng");
-        EnsureDiscountValid();
-    }
-
-    internal void ChangePrice(Money unitPrice)
-    {
-        UnitPrice = Guard.NotNegative(unitPrice, "Đơn giá");
-        PriceSource = PriceSource.Manual;
-        EnsureDiscountValid();
-    }
-
-    internal void ApplyDiscount(Money discount)
-    {
-        Discount = Guard.NotNegative(discount, "Giảm giá");
-        EnsureDiscountValid();
-    }
-
-    private void EnsureDiscountValid()
-    {
-        if (Discount > GrossAmount) throw new DomainException("Giảm giá dòng vượt quá thành tiền.");
-    }
 }
 
 /// <summary>Dữ liệu đầu vào để thêm một dòng hàng (đã tra cứu tên, đơn vị, giá từ các module khác).</summary>

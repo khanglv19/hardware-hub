@@ -88,8 +88,8 @@ public abstract record CartCommand<TResult> : ICommand<TResult>, IRequirePermiss
 /// <summary>Quét hoặc chọn hàng: vào giỏ và ghi nhật ký ngay, kể cả khi sau đó không thanh toán.</summary>
 public sealed record AddCartItemCommand(Guid ProductId, Guid ProductUnitId, decimal Quantity) : CartCommand<CartDto>;
 
-/// <summary>Đổi số lượng và/hoặc đơn vị của một dòng.</summary>
-public sealed record ChangeCartLineCommand(Guid LineId, decimal? Quantity, Guid? ProductUnitId) : CartCommand<CartDto>;
+/// <summary>Đổi số lượng của một dòng.</summary>
+public sealed record ChangeCartLineCommand(Guid LineId, decimal Quantity) : CartCommand<CartDto>;
 
 public sealed record RemoveCartLineCommand(Guid LineId) : CartCommand<CartDto>;
 
@@ -162,12 +162,7 @@ internal sealed class ChangeCartLineHandler(CartSession cart, OrderPricer pricer
     public async Task<CartDto> HandleAsync(ChangeCartLineCommand cmd, CancellationToken ct)
     {
         var order = await cart.GetAsync(ct);
-        if (cmd.Quantity is { } quantity) order.ChangeQuantity(cmd.LineId, quantity);
-        if (cmd.ProductUnitId is { } unitId)
-        {
-            var line = order.Lines.SingleOrDefault(l => l.Id == cmd.LineId) ?? throw new DomainException("Dòng hàng không còn trong giỏ.");
-            order.ChangeUnit(line.Id, await cart.GetItemAsync(line.ProductId, unitId, ct));
-        }
+        order.ChangeQuantity(cmd.LineId, cmd.Quantity);
         return await pricer.ToCartAsync(order, ct);
     }
 }

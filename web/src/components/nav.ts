@@ -1,7 +1,7 @@
 import { ChartNoAxesColumn, LayoutDashboard, type LucideIcon, PackageOpen, ReceiptText, Settings, ShieldCheck, Truck } from "lucide-react";
 import type { Permission } from "@/lib/types";
 
-export interface NavItem {
+interface NavItem {
   href: string;
   label: string;
   permission: Permission;

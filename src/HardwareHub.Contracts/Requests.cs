@@ -23,7 +23,7 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 public sealed record AddCartItemRequest(Guid ProductId, Guid ProductUnitId, decimal Quantity);
 
 /// <summary>Trường bỏ trống thì giữ nguyên.</summary>
-public sealed record ChangeCartLineRequest(decimal? Quantity = null, Guid? ProductUnitId = null);
+public sealed record ChangeCartLineRequest(decimal Quantity);
 
 /// <param name="CustomerId">Bỏ trống = khách lẻ.</param>
 public sealed record ChangeCartCustomerRequest(Guid? CustomerId);
@@ -87,6 +87,8 @@ public sealed record CustomerReturnRequest(Guid? InvoiceId, Guid? CustomerId, IR
 public sealed record CollectDebtRequest(Guid CustomerId, long Amount, PaymentMethod Method, string? Note = null);
 
 public sealed record RecordExpenseRequest(long Amount, string Note);
+
+public sealed record CancelExpenseRequest(string Reason);
 
 public sealed record CloseShiftRequest(IReadOnlyList<CashCountLine> Count);
 

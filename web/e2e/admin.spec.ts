@@ -49,6 +49,14 @@ test.beforeAll(async ({ playwright }) => {
   expect(created.ok(), await created.text()).toBe(true);
   product = await created.json();
   expect((await counter.put("/api/v1/shifts/current")).ok()).toBe(true);
+  const spend = async (amount: number, note: string) => {
+    const saved = await counter.post("/api/v1/shifts/current/expenses", { data: { amount, note }, headers: { "Idempotency-Key": `e2e-expense-${amount}` } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    return (await saved.json()).number as string;
+  };
+  await spend(30_000, "Ăn uống");
+  const typo = await spend(500_000, "Tiền xăng");
+  expect((await counter.post(`/api/v1/shifts/current/expenses/${typo}/cancel`, { data: { reason: "Gõ dư số 0" }, headers: { "Idempotency-Key": "e2e-huy" } })).ok()).toBe(true);
 });
 
 // Các kịch bản dùng chung dữ liệu tạo ở trên nên chạy lần lượt, một cái hỏng thì dừng
@@ -122,6 +130,10 @@ test("hủy hóa đơn phải chọn nguồn tiền hoàn, báo cáo và nhật 
   await expect(page.getByRole("region", { name: "Nhật ký tại quầy" })).toContainText("Bóng đèn LED 9W");
   await open(page, "Các ca bán hàng");
   await expect(page.getByRole("region", { name: "Các ca bán hàng" })).toContainText("Dì Hoa");
+  await page.getByRole("button", { name: "Xem chi vặt của ca, tổng 30.000đ" }).click();
+  await expect(sheet.getByRole("row", { name: /Ăn uống/ })).toContainText("30.000đ");
+  await expect(sheet.getByRole("row", { name: /Tiền xăng/ })).toContainText("Đã hủy: Gõ dư số 0");
+  await sheet.getByRole("button", { name: "Đóng" }).click();
 });
 
 test("menu mở từng nhóm, ngày gõ kiểu ngày/tháng/năm, bấm cả dòng để xem", async ({ page }) => {

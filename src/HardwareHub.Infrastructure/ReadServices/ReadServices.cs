@@ -13,9 +13,6 @@ namespace HardwareHub.Infrastructure.ReadServices;
 /// <summary>Phía đọc: truy vấn AsNoTracking, chỉ lấy cột cần thiết.</summary>
 internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) : IProductReadService
 {
-    public async Task<IReadOnlyList<ProductSearchItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
-        await ToItemsAsync(await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct), ct);
-
     public async Task<ScanMatch?> FindByScanAsync(string code, CancellationToken ct)
     {
         var active = db.Products.AsNoTracking().Where(p => !p.IsDiscontinued);

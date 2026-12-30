@@ -115,9 +115,14 @@ public sealed partial class ShellPage : Page
     {
         // Mốc để biết người dùng đã sửa gì trên form của màn hình vừa mở
         (e.Content?.GetType().GetProperty("ViewModel")?.GetValue(e.Content) as ViewModels.ViewModelBase)?.EnsureBaseline();
-        var own = PagesWithOwnKeypad.Contains(e.SourcePageType);
-        KeyboardButton.Visibility = own ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-        if (own) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        ShowKeyboardButton(!PagesWithOwnKeypad.Contains(e.SourcePageType));
+    }
+
+    /// <summary>Hiện hay ẩn nút bàn phím ảo trên menu; ẩn nút thì đóng luôn bàn phím đang mở.</summary>
+    public void ShowKeyboardButton(bool show)
+    {
+        KeyboardButton.Visibility = show ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        if (!show) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
     }
 
     private void OnCalculatorKey(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs e)

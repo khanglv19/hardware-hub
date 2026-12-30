@@ -73,7 +73,6 @@ public sealed record PaySupplierCommand(
     Guid SupplierId,
     long Amount,
     PaymentMethod Method,
-    IReadOnlyList<Guid>? ChosenDebtItemIds = null,
     string? Note = null,
     MoneySource? PaidFrom = null,
     Guid? PaidShiftId = null,
@@ -109,7 +108,7 @@ internal sealed class PaySupplierHandler(
         var drawer = await shifts.FindShiftAsync(cmd.PaidFrom, cmd.PaidShiftId, ct);
         var number = await numbers.NextAsync(DocumentType.SupplierPayment, now, ct);
         var payment = DebtPayment.Record(number, PartyType.Supplier, supplier.Id, new Money(cmd.Amount), cmd.Method,
-            open, user.UserId, now, drawer, cmd.ChosenDebtItemIds, cmd.Note);
+            open, user.UserId, now, drawer, cmd.Note);
         debts.AddPayment(payment);
 
         return new CollectDebtResult(payment.Id, number,

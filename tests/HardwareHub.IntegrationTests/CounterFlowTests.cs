@@ -7,6 +7,7 @@ using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Purchasing;
+using HardwareHub.Application.Reports;
 using HardwareHub.Application.Sales;
 using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Cash;
@@ -33,7 +34,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         Current.SignIn(_owner);
         _product = await Send(new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, price)], []));
         _unit = (await Query(new SearchProductsQuery("LED9"))).Single().Units.Single().Id;
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null)),
             [new ReceiveLine(_product, _unit, 100, 30_000)], PaidAmount: 0));
         await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
@@ -57,7 +58,7 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         line.UnitPrice.ShouldBe(45_000); // 45.480 làm tròn đến nghìn
         cart.Total.ShouldBe(135_000);
 
-        await Send(new ChangeCartLineCommand(line.Id, 1, null));
+        await Send(new ChangeCartLineCommand(line.Id, 1));
         await Send(new RemoveCartLineCommand(line.Id));
         await Scan();
         await Send(new ClearCartCommand());
@@ -191,6 +192,53 @@ public sealed class CounterFlowTests() : ApplicationTest("HardwareHub_CounterTes
         settings.Store.FlagRemovalCount = 10;
         await Send(new SaveStoreSettingsCommand(settings.Store, settings.Backup));
         (await Query(new GetShiftReviewsQuery(Today, Today))).Single(r => r.CashierName == "Chị Lan").Flags.ShouldBe(ShiftFlags.QuickReturn);
+    }
+
+    [Fact]
+    public async Task Petty_cash_is_listed_can_be_cancelled_and_shows_on_the_close_out()
+    {
+        await OpenCounterAsync();
+        var year = Today.Year;
+        var fuel = new RecordExpenseCommand(500_000, "Tiền xăng", IdempotencyKey: "chi-1");
+        (await Send(fuel)).Number.ShouldBe($"CV-{year}-0001");
+        (await Send(fuel)).Number.ShouldBe($"CV-{year}-0001"); // gửi lại khi mất mạng thì không chi hai lần
+        await Send(new RecordExpenseCommand(30_000, "  Ăn uống "));
+        await Send(new CancelExpenseCommand($"CV-{year}-0001", "Gõ dư một số 0"));
+
+        var mine = await Query(new GetMyExpensesQuery());
+        mine.Select(e => (e.Number, e.Amount, e.Note, e.CancelReason)).ShouldBe([
+            ($"CV-{year}-0001", 500_000L, "Tiền xăng", "Gõ dư một số 0"),
+            ($"CV-{year}-0002", 30_000L, "Ăn uống", (string?)null)]);
+
+        // Đếm đúng: dự phòng 1.765.000 trừ 30.000 đã chi
+        var closed = await Send(new CloseOutShiftCommand([new CashCountLine(500_000, 3), new CashCountLine(200_000, 1), new CashCountLine(20_000, 1), new CashCountLine(10_000, 1), new CashCountLine(5_000, 1)]));
+        (closed.CashIn, closed.CashOut, closed.Variance).ShouldBe((0, 30_000, 0L));
+        closed.Expenses.ShouldBe(mine);
+        (await Query(new GetMyExpensesQuery())).ShouldBeEmpty();
+        await using (var scope = Services.CreateAsyncScope())
+            scope.ServiceProvider.GetRequiredService<IDocumentRenderer>()
+                .RenderPdf(Store, new CloseOutPrint(closed, "Chị Lan"), PaperSize.A5).Length.ShouldBeGreaterThan(1000);
+
+        // Thu ngân không xem được ca của người khác; chủ thấy từng khoản, và báo cáo chỉ tính khoản còn hiệu lực
+        await Should.ThrowAsync<ForbiddenException>(() => Query(new GetShiftExpensesQuery(closed.ShiftId)));
+        Current.SignIn(_owner);
+        var review = (await Query(new GetShiftReviewsQuery(Today, Today))).Single(r => r.ShiftId == closed.ShiftId);
+        (review.Expenses, review.ExpenseCount).ShouldBe((30_000, 2));
+        (await Query(new GetShiftExpensesQuery(closed.ShiftId))).ShouldBe(mine);
+        (await Query(new SalesReportQuery(Today, Today))).CashExpenses.ShouldBe(30_000);
+    }
+
+    [Fact]
+    public async Task Petty_cash_needs_an_amount_and_a_short_note()
+    {
+        await OpenCounterAsync();
+        (await Should.ThrowAsync<ValidationException>(() => Send(new RecordExpenseCommand(0, "Tiền xăng")))).Message.ShouldContain("Số tiền");
+        (await Should.ThrowAsync<ValidationException>(() => Send(new RecordExpenseCommand(10_000, " ")))).Message.ShouldContain("nội dung");
+        (await Should.ThrowAsync<ValidationException>(() => Send(new RecordExpenseCommand(10_000, new string('a', 201))))).Message.ShouldContain("200");
+        await Send(new RecordExpenseCommand(10_000, "Gửi xe"));
+        var number = (await Query(new GetMyExpensesQuery())).ShouldHaveSingleItem().Number;
+        (await Should.ThrowAsync<ValidationException>(() => Send(new CancelExpenseCommand(number, "")))).Message.ShouldContain("lý do");
+        (await Should.ThrowAsync<ValidationException>(() => Send(new CancelExpenseCommand(number, new string('a', 201))))).Message.ShouldContain("200");
     }
 
     [Fact]

@@ -3,7 +3,9 @@
     x:Class="HardwareHub.App.Views.CloseOutPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="using:HardwareHub.App.ViewModels">
+    xmlns:vm="using:HardwareHub.App.ViewModels"
+    xmlns:c="using:HardwareHub.App.Controls"
+    xmlns:h="using:HardwareHub.App.Helpers">
     <Page.Resources>
         <!-- Cảm ứng: nút to, chữ to -->
         <Style x:Key="BigButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
@@ -31,7 +33,10 @@
     </Page.Resources>
 
     <!-- Responsive: cả màn hình thu nhỏ theo cửa sổ, luôn hiện hết, không phải cuộn. -->
-    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Grid>
+    <c:ExpensePanel x:Name="Expenses" Visibility="{x:Bind ViewModel.IsExpenseMode, Mode=OneWay}" />
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top"
+             Visibility="{x:Bind h:Format.Collapsed(ViewModel.IsExpenseMode), Mode=OneWay}">
         <Grid ColumnSpacing="24" RowSpacing="12" Width="1100">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="500" />
@@ -52,7 +57,7 @@
                      IsOpen="{x:Bind ViewModel.InfoMessage, Mode=OneWay, Converter={StaticResource NotNull}}" Message="{x:Bind ViewModel.InfoMessage, Mode=OneWay}" />
 
             <!-- Bảng đếm mệnh giá -->
-            <StackPanel x:Name="CountPanel" Grid.Row="2" Spacing="4">
+            <StackPanel Grid.Row="2" Spacing="4">
                 <Grid Padding="8,0" ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="110" /><ColumnDefinition Width="52" /><ColumnDefinition Width="80" /><ColumnDefinition Width="52" /><ColumnDefinition Width="*" />
@@ -112,7 +117,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Kết toán: chỉ Lưu và Hủy -->
+                <!-- Kết toán: Lưu, Hủy; tách riêng bên dưới là hai việc phụ -->
                 <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.IsCloseOutMode, Mode=OneWay}">
                     <Button Style="{StaticResource AccentActionButton}" Command="{x:Bind ViewModel.SaveCommand}" AutomationProperties.Name="Lưu" IsEnabled="{x:Bind ViewModel.HasShift, Mode=OneWay}"
                             ToolTipService.ToolTip="Chốt ca và xuất phiếu kết toán ra PDF khổ A5">
@@ -121,7 +126,11 @@
                     <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.CancelCommand}" AutomationProperties.Name="Hủy" ToolTipService.ToolTip="Bỏ kết toán, không lưu, quay về bán hàng">
                         <StackPanel Orientation="Horizontal" Spacing="10"><SymbolIcon Symbol="Cancel" /><TextBlock Text="Hủy" /></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.StartFloatCountCommand}" AutomationProperties.Name="Đếm dự phòng" Margin="0,24,0,0"
+                    <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.OpenExpensesCommand}" AutomationProperties.Name="Chi vặt" Margin="0,24,0,0"
+                            IsEnabled="{x:Bind ViewModel.HasShift, Mode=OneWay}" ToolTipService.ToolTip="Ghi tiền lấy từ két để chi việc của cửa hàng">
+                        <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE9F9;" FontSize="20" /><TextBlock Text="Chi vặt" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ActionButton}" Command="{x:Bind ViewModel.StartFloatCountCommand}" AutomationProperties.Name="Đếm dự phòng"
                             ToolTipService.ToolTip="Đếm tiền dự phòng trong két để đối chiếu, không lưu">
                         <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE9D5;" FontSize="20" /><TextBlock Text="Đếm dự phòng" /></StackPanel>
                     </Button>
@@ -148,4 +157,5 @@
             </StackPanel>
         </Grid>
     </Viewbox>
+    </Grid>
 </Page>

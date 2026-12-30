@@ -48,6 +48,13 @@ internal sealed partial class DocumentLayouts
             Row(col, "Chênh lệch", Signed(k.Variance ?? 0), bold: true);
             Row(col, "TIỀN CẦN NỘP", M(k.CashToHandIn ?? 0), bold: true);
 
+            // Người nhận tiền thấy ngay tiền chi vào việc gì; khoản đã hủy chỉ xem trên web
+            if (k.Expenses.Where(e => e.CancelReason is null).ToList() is { Count: > 0 } expenses)
+            {
+                Divider(col, "Chi vặt trong ca");
+                foreach (var e in expenses) Row(col, e.Note, M(e.Amount));
+            }
+
             Divider(col, "Doanh thu theo thanh toán");
             foreach (var p in k.RevenueByMethod) Row(col, p.Name, M(p.Amount));
             Row(col, "Tổng doanh thu", M(k.Revenue), bold: true);

@@ -46,8 +46,6 @@ public sealed partial class CameraBarcodeScanner : IAsyncDisposable
     /// <summary>Đọc được mã (gọi trên luồng giao diện).</summary>
     public event Action<string>? Detected;
 
-    public bool IsRunning => _frames is not null;
-
     /// <summary>Mở camera, trả nguồn hình để hiện xem trước trên MediaPlayerElement.</summary>
     public async Task<MediaSource> StartAsync()
     {

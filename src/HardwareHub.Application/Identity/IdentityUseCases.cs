@@ -8,7 +8,7 @@ using HardwareHub.Domain.Identity;
 
 namespace HardwareHub.Application.Identity;
 
-public sealed record SignedInUser(Guid Id, string Username, string DisplayName, Role Roles, decimal MaxDiscountPercent)
+public sealed record SignedInUser(Guid Id, string Username, string DisplayName, Role Roles)
 {
     /// <summary>Quyền đang có (admin cấp riêng hoặc theo vai trò).</summary>
     public IReadOnlyList<Permission> Permissions { get; init; } = RolePermissions.Of(Roles);
@@ -59,7 +59,7 @@ internal sealed class CreateOwnerAccountHandler(IUserRepository users, IPassword
     public async Task<SignInResult> HandleAsync(CreateOwnerAccountCommand cmd, CancellationToken ct)
     {
         if (await users.AnyAsync(ct)) throw new DomainException("Đã có tài khoản chủ cửa hàng.");
-        var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password), Role.Owner | Role.Cashier, maxDiscountPercent: 100);
+        var user = User.Create(cmd.Username, cmd.DisplayName, hasher.Hash(cmd.Password), Role.Owner | Role.Cashier);
         users.Add(user);
         return await sessions.StartAsync(user, ct);
     }
@@ -67,5 +67,5 @@ internal sealed class CreateOwnerAccountHandler(IUserRepository users, IPassword
 
 internal static class UserMapping
 {
-    public static SignedInUser ToDto(this User u) => new(u.Id, u.Username, u.DisplayName, u.Roles, u.MaxDiscountPercent) { Permissions = u.Permissions };
+    public static SignedInUser ToDto(this User u) => new(u.Id, u.Username, u.DisplayName, u.Roles) { Permissions = u.Permissions };
 }

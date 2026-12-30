@@ -1,3 +1,4 @@
+using HardwareHub.App.Controls;
 using HardwareHub.App.Services;
 using HardwareHub.App.ViewModels;
 using HardwareHub.Application.Catalog;
@@ -24,6 +25,7 @@ public sealed partial class PosPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel.FocusRequested += OnFocusRequested;
+        Keypad.KeyPressed += OnKeypad;
         // Lúc OnNavigatedTo màn hình chưa hiện nên chưa đặt con trỏ được: vừa đăng nhập mà quét ngay thì mất mã
         Loaded += (_, _) => OnFocusRequested("scan");
     }
@@ -92,19 +94,16 @@ public sealed partial class PosPage : Page
             ViewModel.SubmitScanCommand.Execute(ViewModel.ScanText);
     }
 
-    private void OnKeypad(object sender, RoutedEventArgs e)
+    private void OnKeypad(string key)
     {
-        if (sender is not FrameworkElement { Tag: string key }) return;
-        if (key == "enter") { SubmitKeypadTarget(); return; } // nút OK = phím Enter
+        if (key == NumberPad.Enter) { SubmitKeypadTarget(); return; }
         if (_keypadOnQuantity && ViewModel.Scanned is { } item)
         {
-            var text = item.QuantityText;
-            item.QuantityText = key switch { "back" => text.Length > 0 ? text[..^1] : "", "clear" => "", _ => text + key };
+            item.QuantityText = NumberPad.Type(item.QuantityText, key);
             ScannedQuantity.SelectionStart = item.QuantityText.Length;
             return;
         }
-        var scan = ViewModel.ScanText;
-        ViewModel.ScanText = key switch { "back" => scan.Length > 0 ? scan[..^1] : "", "clear" => "", _ => scan + key };
+        ViewModel.ScanText = NumberPad.Type(ViewModel.ScanText, key);
         ScanBox.SelectionStart = ViewModel.ScanText.Length;
     }
 

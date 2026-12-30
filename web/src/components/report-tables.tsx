@@ -136,7 +136,15 @@ export function AgingTable({ rows, debtHref, ...state }: State & { rows: DebtAgi
   );
 }
 
-export function ShiftsTable({ shifts, empty, logHref, ...state }: State & { shifts: ShiftReview[] | undefined; empty: string; logHref?: (shift: ShiftReview) => string }) {
+interface ShiftsTableProps extends State {
+  shifts: ShiftReview[] | undefined;
+  empty: string;
+  logHref?: (shift: ShiftReview) => string;
+  /** Mở danh sách khoản chi của ca; trang bản sao không có vì chỉ gửi tổng tiền lên cloud. */
+  onExpenses?: (shift: ShiftReview) => void;
+}
+
+export function ShiftsTable({ shifts, empty, logHref, onExpenses, ...state }: ShiftsTableProps) {
   const cash = (value: number | null) => (value === null ? "Chưa có" : money(value));
   return (
     <DataTable<ShiftReview>
@@ -167,6 +175,19 @@ export function ShiftsTable({ shifts, empty, logHref, ...state }: State & { shif
               {cash(s.variance)}
             </span>
           ),
+        },
+        {
+          header: "Chi vặt",
+          right: true,
+          hideBelow: "sm",
+          cell: (s) =>
+            onExpenses && s.expenseCount > 0 ? (
+              <button type="button" onClick={() => onExpenses(s)} className="text-steel underline-offset-4 hover:underline" aria-label={`Xem chi vặt của ca, tổng ${money(s.expenses)}`}>
+                {money(s.expenses)}
+              </button>
+            ) : (
+              moneyOrDash(s.expenses)
+            ),
         },
         { header: "Xóa, bỏ đơn", right: true, hideBelow: "sm", cell: (s) => s.removals },
         { header: "In lại", right: true, hideBelow: "lg", cell: (s) => s.reprints },

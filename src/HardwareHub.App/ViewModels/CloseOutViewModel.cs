@@ -38,13 +38,12 @@ public sealed partial class CashCountRow(long denomination, Action changed) : Ob
 /// <summary>
 /// Màn hình Kết toán: đếm mù, chỉ thấy số tiền mình đếm; doanh thu và chênh lệch chỉ có trên phiếu sau khi lưu.
 /// Lưu thì chốt ca và in phiếu kết toán, Hủy thì bỏ không lưu. Chế độ "Đếm dự phòng" chỉ đếm để đối chiếu
-/// với tiền dự phòng chuẩn, không lưu gì.
+/// với tiền dự phòng chuẩn, không lưu gì. Chi vặt trong ca ghi ở <see cref="Expenses"/>, mở từ màn hình này.
 /// </summary>
 public sealed partial class CloseOutViewModel : ViewModelBase
 {
     private readonly HardwareHubClient _api;
     private readonly RetryKey _saveKey = new();
-    private readonly RetryKey _expenseKey = new();
     private readonly PrintService _printer;
     private readonly StoreOptions _store;
     private readonly UserSession _session;
@@ -57,10 +56,16 @@ public sealed partial class CloseOutViewModel : ViewModelBase
         _session = session;
         Rows = new(CashCounts.Denominations.Select(d => new CashCountRow(d, Recalculate)));
         FloatRows = new(CashCounts.Denominations.Select(d => new CashCountRow(d, Recalculate)));
+        Expenses = new ExpensesViewModel(api);
+        Expenses.Closed += () => IsExpenseMode = false;
     }
 
     public ObservableCollection<CashCountRow> Rows { get; }
     public ObservableCollection<CashCountRow> FloatRows { get; }
+    public ExpensesViewModel Expenses { get; }
+
+    /// <summary>Đang ghi chi vặt; số tờ đã đếm ở kết toán vẫn giữ.</summary>
+    [ObservableProperty] public partial bool IsExpenseMode { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCloseOutMode), nameof(Title), nameof(ActiveRows))]
@@ -79,14 +84,7 @@ public sealed partial class CloseOutViewModel : ViewModelBase
     public override string? UnfinishedWork =>
         Rows.Any(r => r.Count > 0) ? "Kết toán: đang đếm tiền, chưa lưu hoặc hủy"
         : IsFloatMode && FloatRows.Any(r => r.Count > 0) ? "Kết toán: đang đếm tiền dự phòng"
-        : !string.IsNullOrWhiteSpace(ExpenseAmount) || !string.IsNullOrWhiteSpace(ExpenseNote) ? "Kết toán: khoản chi đang nhập chưa ghi"
-        : base.UnfinishedWork;
-
-    [ObservableProperty] public partial string ExpenseAmount { get; set; } = "";
-    [ObservableProperty] public partial string ExpenseNote { get; set; } = "";
-
-    /// <summary>Kết toán xong (đã lưu, đã in): màn hình đăng xuất để ca sau đăng nhập.</summary>
-    public event Action? Completed;
+        : Expenses.UnfinishedWork ?? base.UnfinishedWork;
 
     /// <summary>Hủy kết toán hoặc thoát đếm dự phòng: quay về bán hàng.</summary>
     public event Action? Exited;
@@ -127,6 +125,14 @@ public sealed partial class CloseOutViewModel : ViewModelBase
         foreach (var r in FloatRows) r.CountText = "";
         IsFloatMode = true;
         ErrorMessage = InfoMessage = null;
+    }
+
+    [RelayCommand]
+    private Task OpenExpensesAsync()
+    {
+        ErrorMessage = InfoMessage = null;
+        IsExpenseMode = true;
+        return Expenses.LoadAsync();
     }
 
     /// <summary>Thoát đếm dự phòng về bán hàng.</summary>
@@ -175,15 +181,5 @@ public sealed partial class CloseOutViewModel : ViewModelBase
         InfoMessage = $"Đã kết toán ca. {(result.Variance is { } v and not 0 ? "Chênh lệch " + Signed(v) : "Tiền khớp")}."
             + (pdf is null ? "" : $" Phiếu lưu tại {pdf}");
         ErrorMessage = pdfError;
-        Completed?.Invoke();
-    });
-
-    [RelayCommand]
-    private Task RecordExpenseAsync() => RunAsync(async () =>
-    {
-        Format.TryParseMoney(ExpenseAmount, out var amount);
-        await _expenseKey.SendAsync(key => _api.RecordExpenseAsync(amount, ExpenseNote, key));
-        ExpenseAmount = ExpenseNote = "";
-        InfoMessage = $"Đã ghi khoản chi {Format.Money(amount)}.";
     });
 }

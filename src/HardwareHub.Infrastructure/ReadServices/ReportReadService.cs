@@ -98,7 +98,7 @@ internal sealed class ReportReadService(HardwareHubDbContext db) : IReportReadSe
             .Where(t => t.Category == CashCategory.Expense && t.OccurredAt >= start && t.OccurredAt < end)
             .ToListAsync(ct);
 
-        return new SalesReport(from, to, days, byProduct, invoices.Count - done.Count, expenses.Sum(e => e.Amount.Amount), true);
+        return new SalesReport(from, to, days, byProduct, invoices.Count - done.Count, -expenses.Sum(e => e.SignedAmount.Amount), true);
     }
 
     public async Task<IReadOnlyList<DebtAgingRow>> GetDebtAgingAsync(PartyType type, DateOnly today, CancellationToken ct)

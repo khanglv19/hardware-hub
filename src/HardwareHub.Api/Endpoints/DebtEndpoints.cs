@@ -21,13 +21,13 @@ internal static class DebtEndpoints
 
         var receipts = api.MapGroup("/debt-receipts").Require(Permission.CollectDebt).AtShopOnly(); // tiền vào két
         receipts.MapPost("/", (CollectDebtRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new CollectCustomerDebtCommand(r.CustomerId, r.Amount, r.Method, null, r.Note, key.Value), ct));
+            app.SendAsync(new CollectCustomerDebtCommand(r.CustomerId, r.Amount, r.Method, r.Note, key.Value), ct));
         receipts.MapGet("/{id:guid}", (Guid id, IDispatcher app, CancellationToken ct) => GetPaymentAsync(id, PartyType.Customer, app, ct));
 
         var suppliers = api.MapGroup("/supplier-debts").Require(Permission.ReceiveGoods);
         MapReads(suppliers, PartyType.Supplier);
         suppliers.MapPost("/{id:guid}/payments", (Guid id, PaySupplierRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new PaySupplierCommand(id, r.Amount, r.Method, null, r.Note, r.PaidFrom, r.ShiftId, key.Value), ct));
+            app.SendAsync(new PaySupplierCommand(id, r.Amount, r.Method, r.Note, r.PaidFrom, r.ShiftId, key.Value), ct));
         api.MapGet("/supplier-payments/{id:guid}/pdf", async (Guid id, IDispatcher app, IDocumentRenderer renderer, CancellationToken ct) =>
         {
             var payment = await GetPaymentAsync(id, PartyType.Supplier, app, ct);

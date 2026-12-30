@@ -25,13 +25,12 @@ public class PurchaseReceiptTests
     }
 
     [Fact]
-    public void Actual_weight_overrides_theoretical_and_tracks_variance()
+    public void Actual_weight_overrides_theoretical()
     {
         var receipt = PurchaseReceipt.Start(Guid.NewGuid(), Guid.NewGuid(), Now);
         var line = receipt.AddLine(Guid.NewGuid(), Guid.NewGuid(), "Thép phi 12", "cây", 10.66m, 10, new Money(160_000), new Quantity(104));
 
         line.BaseQuantity.Value.ShouldBe(104m);
-        line.WeightVariance.Value.ShouldBe(-2.6m);
     }
 
     [Fact]

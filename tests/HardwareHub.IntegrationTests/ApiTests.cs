@@ -58,7 +58,7 @@ public sealed partial class ApiTests : IAsyncLifetime
 
         var admin = new Admin(owner);
         _product = await SendAs(admin, new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_030)], []));
-        await SendAs(admin, new OpenShiftCommand(0));
+        await SendAs(admin, new EnsureShiftOpenCommand());
         var supplier = await SendAs(admin, new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null));
         await SendAs(admin, new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         await _cashier.SignInAsync("lan", "thungan1");
@@ -129,11 +129,16 @@ public sealed partial class ApiTests : IAsyncLifetime
         refund.Refund.ShouldBe(45_000);
 
         // Chi vặt rồi kết toán: đếm 1 tờ 50.000đ; doanh thu và chênh lệch chỉ có sau khi lưu
-        await _cashier.RecordExpenseAsync(10_000, "Mua nước", NewKey());
+        var typo = await _cashier.RecordExpenseAsync(100_000, "Mua nước", NewKey());
+        await _cashier.CancelExpenseAsync(typo.Number, "Gõ dư một số 0", NewKey());
+        var water = await _cashier.RecordExpenseAsync(10_000, "Mua nước", NewKey());
+        (await _cashier.GetMyExpensesAsync()).ShouldBe([typo with { CancelReason = "Gõ dư một số 0" }, water]);
         var shift = await _cashier.EnsureShiftAsync();
         var result = await _cashier.CloseShiftAsync([new CashCountLine(50_000, 1)], NewKey());
         result.ShiftId.ShouldBe(shift.ShiftId);
         result.Variance.ShouldBe(50_000 - (shift.Float + 135_000 - 45_000 - 10_000));
+        using var web = await WebAsync();
+        (await GetAsync<List<ShiftExpenseDto>>(web, $"shift-reviews/{shift.ShiftId}/expenses")).ShouldBe(result.Expenses);
     }
 
     [Fact]

@@ -24,7 +24,7 @@ public sealed class ConcurrencyTests() : ApplicationTest("HardwareHub_Concurrenc
         Current.SignIn((await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123"))).User);
         for (var i = 0; i < Rounds; i++)
         {
-            await Send(new OpenShiftCommand(500_000));
+            await OpenShift(500_000);
             CloseOutDto? slip = null;
             await Together(
                 async () => slip = await Send(new CloseOutShiftCommand([new CashCountLine(100_000, 5)])),
@@ -54,7 +54,7 @@ public sealed class ConcurrencyTests() : ApplicationTest("HardwareHub_Concurrenc
         Current.SignIn((await Send(new CreateOwnerAccountCommand("chu", "Chủ", "matkhau123"))).User);
         var product = await Send(new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_000)], []));
         var unit = (await Query(new SearchProductsQuery("LED9"))).Single().Units.Single().Id;
-        await Send(new OpenShiftCommand(5_000_000));
+        await OpenShift(5_000_000);
         await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null)), [new ReceiveLine(product, unit, 100, 30_000)]));
 
         for (var i = 0; i < Rounds; i++)

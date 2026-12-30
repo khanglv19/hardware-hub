@@ -28,5 +28,4 @@ public sealed class ProductUnit : Entity
         Factor = factor;
     }
 
-    public Quantity ToBase(Quantity quantity) => quantity * Factor;
 }

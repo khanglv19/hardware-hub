@@ -9,6 +9,8 @@ public interface IDialogService
 {
     Task<ApprovalCredentials?> AskApprovalAsync(string reason);
     Task<bool> ConfirmAsync(string title, string message, string primary = "Đồng ý");
+    /// <summary>Hỏi lý do, đã điền sẵn lý do thường gặp để chỉ cần bấm một nút. null = không làm nữa.</summary>
+    Task<string?> AskReasonAsync(string title, string message, string suggested, string primary);
     /// <summary>Thêm nhanh khách mua nợ: chỉ tên và số điện thoại.</summary>
     Task<(string Name, string Phone)?> AskCustomerAsync(string? initial);
     Task ShowAsync(string title, string message);
@@ -46,6 +48,20 @@ internal sealed class DialogService : IDialogService
             PrimaryButtonText = primary, CloseButtonText = "Thôi", DefaultButton = ContentDialogButton.Primary,
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    public async Task<string?> AskReasonAsync(string title, string message, string suggested, string primary)
+    {
+        var reason = new TextBox { Header = "Lý do", Text = suggested, MaxLength = 200 };
+        var panel = new StackPanel { Spacing = 12, Width = 340 };
+        panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(reason);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root, Title = title, Content = panel,
+            PrimaryButtonText = primary, CloseButtonText = "Thôi", DefaultButton = ContentDialogButton.Primary,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? reason.Text : null;
     }
 
     public async Task<(string Name, string Phone)?> AskCustomerAsync(string? initial)

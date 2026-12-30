@@ -68,8 +68,8 @@ public sealed class HardwareHubClient(HttpClient http)
     public Task<CartDto> AddCartItemAsync(Guid productId, Guid productUnitId, decimal quantity, CancellationToken ct = default) =>
         SendAsync<CartDto>(HttpMethod.Post, "cart/items", new AddCartItemRequest(productId, productUnitId, quantity), ct: ct);
 
-    public Task<CartDto> ChangeCartLineAsync(Guid lineId, decimal? quantity = null, Guid? productUnitId = null, CancellationToken ct = default) =>
-        SendAsync<CartDto>(HttpMethod.Patch, $"cart/items/{lineId}", new ChangeCartLineRequest(quantity, productUnitId), ct: ct);
+    public Task<CartDto> ChangeCartLineAsync(Guid lineId, decimal quantity, CancellationToken ct = default) =>
+        SendAsync<CartDto>(HttpMethod.Patch, $"cart/items/{lineId}", new ChangeCartLineRequest(quantity), ct: ct);
 
     public Task<CartDto> RemoveCartLineAsync(Guid lineId, CancellationToken ct = default) => SendAsync<CartDto>(HttpMethod.Delete, $"cart/items/{lineId}", ct: ct);
 
@@ -123,7 +123,6 @@ public sealed class HardwareHubClient(HttpClient http)
         GetAsync<IReadOnlyList<InvoiceListItem>>($"invoices?from={Day(from)}&to={Day(to)}&take={take}"
             + (string.IsNullOrWhiteSpace(number) ? "" : $"&number={Escape(number)}") + (customerId is { } id ? $"&customerId={id}" : ""), ct);
 
-    public Task<InvoiceDetailDto> GetInvoiceAsync(Guid id, CancellationToken ct = default) => GetAsync<InvoiceDetailDto>($"invoices/{id}", ct);
     /// <summary>Ghi nhận một lần in; từ lần thứ hai hóa đơn có chữ "Bản in lại".</summary>
     public Task<PrintableInvoice> PrintInvoiceAsync(Guid id, CancellationToken ct = default) => SendAsync<PrintableInvoice>(HttpMethod.Post, $"invoices/{id}/print", ct: ct);
     public Task<ReturnableInvoiceDto> GetReturnableInvoiceAsync(Guid id, CancellationToken ct = default) => GetAsync<ReturnableInvoiceDto>($"invoices/{id}/returnable", ct);
@@ -150,8 +149,14 @@ public sealed class HardwareHubClient(HttpClient http)
     /// <summary>Lấy ca đang mở của mình, chưa có thì mở ca mới.</summary>
     public Task<OpenShiftDto> EnsureShiftAsync(CancellationToken ct = default) => SendAsync<OpenShiftDto>(HttpMethod.Put, "shifts/current", ct: ct);
 
-    public Task RecordExpenseAsync(long amount, string note, string idempotencyKey, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "shifts/current/expenses", new RecordExpenseRequest(amount, note), idempotencyKey, ct);
+    public Task<IReadOnlyList<ShiftExpenseDto>> GetMyExpensesAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ShiftExpenseDto>>("shifts/current/expenses", ct);
+
+    public Task<ShiftExpenseDto> RecordExpenseAsync(long amount, string note, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<ShiftExpenseDto>(HttpMethod.Post, "shifts/current/expenses", new RecordExpenseRequest(amount, note), idempotencyKey, ct);
+
+    public Task CancelExpenseAsync(string number, string reason, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"shifts/current/expenses/{Escape(number)}/cancel", new CancelExpenseRequest(reason), idempotencyKey, ct);
 
     /// <summary>Gửi số tiền đếm được; doanh thu và chênh lệch chỉ có trong kết quả trả về.</summary>
     public Task<CloseOutDto> CloseShiftAsync(IReadOnlyList<CashCountLine> count, string idempotencyKey, CancellationToken ct = default) =>

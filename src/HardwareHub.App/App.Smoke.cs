@@ -75,6 +75,7 @@ public partial class App
                 shell.Select(tag);
                 await Task.Delay(1500);
                 if (shell.CurrentPage is Views.LookupPage lookup) await CheckLookupAsync(lookup.ViewModel);
+                if (shell.CurrentPage is Views.CloseOutPage closeOut) await CheckExpensesAsync(closeOut.ViewModel);
                 await SaveScreenshotAsync(tag);
                 Log.Information("SMOKE ok {Page}", tag);
             }
@@ -169,6 +170,35 @@ public partial class App
         await lookup.SubmitCommand.ExecuteAsync("bong den 9w");
         await Task.Delay(1000);
         Check(lookup.Info is { Code: SmokeCode } && lookup is { PriceText: "45.000đ", Selected: not null } && lookup.Facts.Count > 0, "tìm theo tên ra mã và thông tin hàng");
+    }
+
+    /// <summary>Đang đếm tiền thì nhớ ra khoản chi: ghi, hủy khoản gõ nhầm, quay lại đếm tiếp mà số tờ còn nguyên.</summary>
+    private async Task CheckExpensesAsync(CloseOutViewModel closeOut)
+    {
+        closeOut.Rows[0].CountText = "3";
+        var expenses = closeOut.Expenses;
+        await closeOut.OpenExpensesCommand.ExecuteAsync(null);
+        Check(closeOut.IsExpenseMode && expenses is { ErrorMessage: null, UnfinishedWork: null }, "mở chi vặt");
+        await expenses.RecordCommand.ExecuteAsync(null);
+        Check(expenses is { Items.Count: 0, ErrorMessage: not null }, "chi vặt thiếu số tiền và nội dung thì không ghi");
+        foreach (var key in new[] { "5", "00", "00", "00", "back" }) expenses.TypeAmount(key);
+        expenses.Note = "Tiền xăng";
+        Check(expenses is { AmountText: "500.000", UnfinishedWork: not null }, "phím số tách hàng nghìn, khoản chi chưa ghi thì chưa cho đăng xuất");
+        await expenses.RecordCommand.ExecuteAsync(null);
+        expenses.TypeAmount("30");
+        expenses.TypeAmount("00");
+        expenses.TypeAmount("0");
+        expenses.Note = "Ăn uống";
+        await expenses.RecordCommand.ExecuteAsync(null);
+        Check(expenses is { AmountText: "", Note: "", TotalText: "530.000đ", Items: [{ Note: "Ăn uống" }, { Note: "Tiền xăng" }] }, "ghi hai khoản chi");
+        await expenses.CancelAsync(expenses.Items[1], "Gõ dư một số 0");
+        Check(expenses is { ErrorMessage: null, TotalText: "30.000đ", Items: [_, { CancelReason: "Gõ dư một số 0" }] }, "hủy khoản ghi nhầm");
+        await Task.Delay(500);
+        await SaveScreenshotAsync("Chi-vat");
+        await expenses.CloseCommand.ExecuteAsync(null);
+        Check(!closeOut.IsExpenseMode && closeOut.CountedTotal == 1_500_000, "về kết toán vẫn còn số tờ đã đếm");
+        closeOut.Rows[0].CountText = "";
+        await Task.Delay(500);
     }
 
     /// <summary>Phiếu trả hàng: xóa trống ô số không làm sập app, đổi đơn vị thì đổi giá theo.</summary>

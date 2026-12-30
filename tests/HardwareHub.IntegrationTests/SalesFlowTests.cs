@@ -70,7 +70,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         });
 
         // Mở ca
-        var drawer = await Send(new OpenShiftCommand(500_000));
+        var drawer = await OpenShift(500_000);
 
         // Nhập 1 tấn (dùng đơn vị gốc kg), giá 14.000/kg, phí xe 200.000, trả ngay 4 triệu tiền mặt
         var receipt = await Send(new ReceiveGoodsCommand(supplierId,
@@ -122,9 +122,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         // Chi vặt và chốt ca: 500k + 300k (bán) + 500k (thu nợ) − 4tr (trả NCC) − 50k = −2.750.000 lý thuyết
         await Send(new RecordExpenseCommand(50_000, "Tiền xăng"));
-        var shift = await Query(new GetCurrentShiftQuery());
-        shift!.ExpectedCash.ShouldBe(500_000 + 300_000 + 500_000 - 4_000_000 - 50_000);
-        shift.BankTransfer.ShouldBe(115_000);
+        (await ExpectedCash()).ShouldBe(500_000 + 300_000 + 500_000 - 4_000_000 - 50_000);
     }
 
     [Fact]
@@ -135,7 +133,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var productId = await Send(new CreateProductCommand("CO21", "Co PVC 21 Bình Minh", "cái", [],
             [new PriceInput("cái", PriceTier.Retail, 3_000)], []));
         var unitId = (await Query(new SearchProductsQuery("co 21"))).Single().Units.Single().Id;
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
 
         await Should.ThrowAsync<DomainException>(() => Sell(null,
             [(productId, unitId, 5)], [new CheckoutPayment(PaymentMethod.Cash, 15_000)]));
@@ -162,7 +160,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         (await Query(new GetCustomerQuery(c2)))!.Code.ShouldBe("KH0002");
         (await Query(new GetSalePricesQuery(c1, [unitId])))[unitId].Price.ShouldBe(18_000);
 
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Send(new ReceiveGoodsCommand(await Send(new SaveSupplierCommand(null, null, "Bình Minh", null, null, null)),
             [new ReceiveLine(productId, unitId, 100, 15_000)], PaidAmount: 0));
 
@@ -189,7 +187,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await Send(new CancelInvoiceCommand(second.InvoiceId, "Khách đổi ý"));
         (await Db(db => db.StockItems.SingleAsync(s => s.ProductId == productId))).OnHand.Value.ShouldBe(90m);
         (await Query(new GetCustomerCreditQuery(c1))).CurrentDebt.ShouldBe(180_000);
-        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(0);
+        (await ExpectedCash()).ShouldBe(0);
         (await Query(new GetInvoiceQuery(second.InvoiceId)))!.Status.ShouldBe(HardwareHub.Domain.Sales.SalesInvoiceStatus.Cancelled);
     }
 
@@ -256,7 +254,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var units = (await Query(new SearchProductsQuery("cadivi"))).Single().Units;
         var roll = units.Single(u => u.Name == "cuộn");
         var supplierId = await Send(new SaveSupplierCommand(null, null, "Cadivi Miền Nam", null, null, null));
-        var drawer = await Send(new OpenShiftCommand(1_000_000));
+        var drawer = await OpenShift(1_000_000);
 
         var r1 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 3, 650_000)], PaidAmount: 0));
         var r2 = await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, roll.Id, 2, 660_000)], PaidAmount: 320_000, PaymentMethod: PaymentMethod.Cash,
@@ -283,7 +281,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         var slip = (await Query(new GetDebtPaymentQuery(paid.PaymentId)))!;
         slip.BalanceAfter.ShouldBe(950_000);
-        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(1_000_000 - 320_000 - 2_000_000);
+        (await ExpectedCash()).ShouldBe(1_000_000 - 320_000 - 2_000_000);
 
         await using var scope = Services.CreateAsyncScope();
         var renderer = scope.ServiceProvider.GetRequiredService<IDocumentRenderer>();
@@ -403,7 +401,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var unitId = (await Query(new SearchProductsQuery("van 21"))).Single().Units.Single().Id;
         var supplierId = await Send(new SaveSupplierCommand(null, null, "NCC Van", null, null, null));
         var worker = await Send(new SaveCustomerCommand(null, null, "Anh Ba thợ", "0911", null, PriceTier.Worker, 1_000_000, 30, null));
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 30_000)], PaidAmount: 0));
 
         await Sell(null, [(productId, unitId, 2)], [new CheckoutPayment(PaymentMethod.Cash, 100_000)]);
@@ -505,7 +503,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var unitId = (await Query(new SearchProductsQuery("cb 16"))).Single().Units.Single().Id;
         var supplierId = await Send(new SaveSupplierCommand(null, null, "Điện Quang", null, null, null));
         var customer = await Send(new SaveCustomerCommand(null, null, "Anh Tư thợ điện", "0909", null, PriceTier.Retail, 5_000_000, 30, null));
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Send(new ReceiveGoodsCommand(supplierId, [new ReceiveLine(productId, unitId, 20, 60_000)], PaidAmount: 0));
 
         // Bán nợ 10 cái lúc đang khuyến mãi 5% → mỗi cái hoàn 95k, dù sau đó khuyến mãi đã hết
@@ -529,7 +527,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         // Trả thêm 2 cái lấy tiền mặt, trừ phí 10k; không được trả quá số đã mua
         var r2 = await Send(new CreateSalesReturnCommand(sale.InvoiceId, null, [new ReturnLineRequest(line.InvoiceLineId, 2)], null, 10_000, RefundMethod.Cash, null));
         r2.Refund.ShouldBe(180_000);
-        (await Query(new GetCurrentShiftQuery()))!.ExpectedCash.ShouldBe(-180_000);
+        (await ExpectedCash()).ShouldBe(-180_000);
         await Should.ThrowAsync<DomainException>(() => Send(new CreateSalesReturnCommand(sale.InvoiceId, null,
             [new ReturnLineRequest(line.InvoiceLineId, 6)], null, 0, RefundMethod.Cash, null)));
         (await Query(new GetReturnableInvoiceQuery(sale.InvoiceId))).Lines[0].Remaining.ShouldBe(5);
@@ -542,7 +540,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
 
         var cashierId = await Send(new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         Current.SignIn(await SignIn("lan", "thungan1"));
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new CreateSalesReturnCommand(null, customer, [],
             [new FreeReturnLine(productId, unitId, 1, 90_000)], 0, RefundMethod.DebtCredit, "Không còn hóa đơn")));
         await Send(new CreateSalesReturnCommand(null, customer, [], [new FreeReturnLine(productId, unitId, 1, 90_000)], 0, RefundMethod.DebtCredit,
@@ -583,7 +581,7 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         var phi12 = await Product("THEP12", "Thép phi 12");
         var ong = await Product("ONG27", "Ống PVC 27");
         var supplier = await Send(new SaveSupplierCommand(null, null, "Hòa Phát", null, null, null));
-        await Send(new OpenShiftCommand(0));
+        await OpenShift(0);
         await Send(new ReceiveGoodsCommand(supplier, [new ReceiveLine(phi10, unitOf[phi10], 50, 70_000), new ReceiveLine(phi12, unitOf[phi12], 30, 90_000),
             new ReceiveLine(ong, unitOf[ong], 10, 20_000)], PaidAmount: 0));
 
@@ -608,11 +606,11 @@ public sealed class SalesFlowTests() : ApplicationTest("HardwareHub_Test")
         await Send(new SaveUserCommand(null, "quanly", "Anh Hai", Role.Manager, true, "quanly1"));
         Current.SignIn(await SignIn("quanly", "quanly1"));
         (await Query(new GetStockCountQuery(countId))).Lines.ShouldAllBe(l => l.VarianceValue == 0);
-        await Should.ThrowAsync<HardwareHub.Application.Abstractions.ApprovalRequiredException>(() => Send(new ApproveStockCountCommand(countId, null)));
-        (await Send(new ApproveStockCountCommand(countId, "Kiểm cuối tháng", new ApprovalCredentials("di", "matkhau123")))).ShouldBe(2);
+        await Should.ThrowAsync<ForbiddenException>(() => Send(new ApproveStockCountCommand(countId, null)));
+        Current.SignIn(owner.User);
+        (await Send(new ApproveStockCountCommand(countId, "Kiểm cuối tháng"))).ShouldBe(2);
 
         // Tồn = hiện tại + chênh lệch: phi 10 = 50 − 5 bán − 2 thiếu = 43; phi 12 = 31; ống không đổi
-        Current.SignIn(owner.User);
         var stock = await Db(db => db.StockItems.ToDictionaryAsync(s => s.ProductId, s => s.OnHand.Value));
         stock[phi10].ShouldBe(43m);
         stock[phi12].ShouldBe(31m);

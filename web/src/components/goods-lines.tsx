@@ -16,7 +16,7 @@ export interface GoodsLine {
 }
 
 const unitOf = (line: GoodsLine) => line.product.units.find((u) => u.id === line.unitId);
-export const lineAmount = (line: GoodsLine) => Math.round((parseDecimal(line.quantity) ?? 0) * (line.cost ?? 0));
+const lineAmount = (line: GoodsLine) => Math.round((parseDecimal(line.quantity) ?? 0) * (line.cost ?? 0));
 export const goodsTotal = (lines: GoodsLine[]) => lines.reduce((sum, l) => sum + lineAmount(l), 0);
 
 export const toLineRequest = (line: GoodsLine) => ({

@@ -24,7 +24,7 @@ public sealed class User : AggregateRoot
 
     private User() { }
 
-    public static User Create(string username, string displayName, string passwordHash, Role roles, decimal maxDiscountPercent = 0)
+    public static User Create(string username, string displayName, string passwordHash, Role roles)
     {
         if (roles == Role.None) throw new DomainException("Người dùng phải có ít nhất một vai trò.");
         return new User
@@ -33,7 +33,6 @@ public sealed class User : AggregateRoot
             DisplayName = Guard.NotBlank(displayName, "Tên hiển thị"),
             PasswordHash = Guard.NotBlank(passwordHash, "Mật khẩu"),
             Roles = roles,
-            MaxDiscountPercent = maxDiscountPercent,
         };
     }
 

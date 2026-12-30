@@ -4,7 +4,7 @@ import { addDays, monthStart, todayIso } from "@/lib/format";
 import { DateInput } from "./date-field";
 import { segmentClass, segmentsClass } from "./segments";
 
-export interface Range {
+interface Range {
   from: string;
   to: string;
 }
