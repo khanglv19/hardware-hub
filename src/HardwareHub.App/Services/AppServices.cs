@@ -20,5 +20,5 @@ public sealed class UserSession
 
     public void SignIn(SignedInUser user) { _user = user; Changed?.Invoke(this, EventArgs.Empty); }
     public void SignOut() { _user = null; ShiftOpenedAt = null; Changed?.Invoke(this, EventArgs.Empty); }
-    public void ShiftOpened(DateTime at) { ShiftOpenedAt = at; Changed?.Invoke(this, EventArgs.Empty); }
+    public void ShiftOpened(DateTime at) { if (_user is null) return; ShiftOpenedAt = at; Changed?.Invoke(this, EventArgs.Empty); }
 }
