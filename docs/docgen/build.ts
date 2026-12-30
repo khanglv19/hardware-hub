@@ -166,7 +166,7 @@ const content: Block[] = [
     ["Đăng nhập", "Lần đầu tạo tài khoản chủ cửa hàng. Các lần sau đăng nhập xong là vào thẳng Bán hàng và tự mở ca. Sai mật khẩu 5 lần thì khóa 15 phút."],
     ["Bán hàng", "Quét hàng, giỏ hàng, chọn khách và công trình, thêm nhanh khách mới, treo đơn, thanh toán, in hóa đơn, in lại hóa đơn vừa bán, xuất PDF gửi Zalo."],
     ["Khách trả hàng", "Trả theo hóa đơn hoặc không có hóa đơn (cần chủ duyệt), ghi số hỏng, phí trả hàng, hình thức hoàn. Xem lại phiếu trả trong 60 ngày."],
-    ["Tra cứu", "Tìm hàng theo tên (không cần dấu), tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng. Xem mã 6 số, giá từng đơn vị, khuyến mãi, tồn kho, quy cách, vị trí. Chỉ để xem, không đưa hàng vào giỏ và không có giá vốn."],
+    ["Tra cứu", "Tìm hàng theo tên (không cần dấu), tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng. Xem mã 6 số, giá từng đơn vị, khuyến mãi, tồn kho, quy cách, vị trí. Nút “Toàn bộ hàng” sổ ra bảng mọi mặt hàng, chọn một món thì bảng thu lại để xem thông tin. Chỉ để xem, không đưa hàng vào giỏ và không có giá vốn."],
     ["Thu nợ", "Tìm khách còn nợ, xem các khoản còn nợ, thu tiền mặt hoặc chuyển khoản, in phiếu thu K80."],
     ["Kết toán", "Đếm tiền theo mệnh giá rồi chốt ca. “Đếm dự phòng” chỉ để đếm thử, không lưu gì."],
     ["Cài đặt", "Đổi mật khẩu của mình; chọn máy in và khổ giấy của máy này."],

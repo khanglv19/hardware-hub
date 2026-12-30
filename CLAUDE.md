@@ -23,7 +23,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
   Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
 - Web chỉ gọi API qua `web/src/lib/api.ts`: phiên nằm trong cookie HttpOnly, yêu cầu phải kèm header `X-HardwareHub-Web`. Web là trang tĩnh, không dùng tính năng cần máy chủ Next.js.
 - Web chỉ viết TypeScript. Form trên web báo sửa dở qua `web/src/lib/unsaved.ts`.
-- Giao diện web: kính mờ (`.glass`, `.glass-tinted`, `.sheet` trong `globals.css`) chỉ cho khung và menu; bảng, ô nhập gần như đặc để dễ đọc. Màu lấy từ `@theme`, không viết mã màu trong trang.
+- Giao diện web: kính trắng mờ (`.glass`, `.glass-menu`, `.sheet` trong `globals.css`) chỉ cho khung và menu; bảng, ô nhập gần như đặc để dễ đọc. Nền trang là màu chuyển nhẹ, không dùng hình (chủ dự án đã bỏ hình nền). Màu lấy từ `@theme`, không viết mã màu trong trang.
   Bảng dùng `DataTable`, ngày dùng `DateInput`, tiền 0đ trong bảng dùng `moneyOrDash`, nút lưu của form dài nằm trong `ActionBar`.
 - Giao diện app: màu nhấn (đặt trong `App.xaml`, trùng web) chỉ dành cho nút chính của màn hình. Menu trái luôn có chữ dưới biểu tượng.
 - Màn hình Tra cứu ở quầy đọc `products/lookup` và `products/{id}/info`: hai chỗ này không bao giờ trả giá vốn hay giá của nhóm khách khác.

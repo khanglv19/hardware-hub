@@ -9,10 +9,11 @@ using HardwareHub.Domain.Pricing;
 namespace HardwareHub.App.ViewModels;
 
 /// <summary>Một hàng trong danh sách tìm được.</summary>
-public sealed record LookupItem(Guid Id, string Code, string Name, string PriceText, string StockText)
+public sealed record LookupItem(Guid Id, string Code, string Name, string Category, string PriceText, string OnHandText)
 {
     /// <summary>Lời phần mềm đọc màn hình đọc cho cả dòng.</summary>
     public override string ToString() => $"{Name}, mã {Code}, {PriceText}, {StockText}";
+    public string StockText => "Tồn " + OnHandText;
 }
 
 /// <summary>Một đơn vị bán của hàng đang xem.</summary>
@@ -28,6 +29,7 @@ public sealed record LookupFact(string Label, string Value);
 public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBase
 {
     private const int PageSize = 50;
+    private const int FullPageSize = 200; // máy chủ cho tối đa 200 hàng mỗi lần
     private static readonly NamedItem AllCategories = new(Guid.Empty, "Tất cả nhóm hàng");
 
     // Mỗi lần tìm lấy một số mới; kết quả về mà số đã cũ thì bỏ, vì người dùng đã gõ tiếp
@@ -45,6 +47,9 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
     [ObservableProperty] public partial NamedItem? Category { get; set; } = AllCategories;
     [ObservableProperty] public partial LookupItem? Selected { get; set; }
     [ObservableProperty] public partial bool HasMore { get; set; }
+    /// <summary>Đang sổ bảng toàn bộ hàng ra hết màn hình, thay cho danh sách ngắn và khung thông tin.</summary>
+    [ObservableProperty] public partial bool ShowingAll { get; set; }
+    [ObservableProperty] public partial string CountText { get; set; } = "";
     /// <summary>Lời nhắn khi danh sách trống.</summary>
     [ObservableProperty] public partial string? EmptyText { get; set; }
 
@@ -64,10 +69,27 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
     partial void OnSearchTextChanged(string value) { if (!_loading) _ = SearchSoonAsync(); }
     partial void OnCategoryChanged(NamedItem? value) { if (!_loading) _ = SearchAsync(openFirst: false); }
 
+    partial void OnShowingAllChanged(bool value)
+    {
+        if (!value) return;
+        _loading = true;
+        SearchText = "";
+        Category = AllCategories;
+        _loading = false;
+        _ = SearchAsync(openFirst: false);
+    }
+
     partial void OnSelectedChanged(LookupItem? value)
     {
         if (value is not null) _ = RunAsync(() => ShowAsync(value.Id));
         else if (!_loading) Info = null;
+    }
+
+    /// <summary>Chọn một món trong bảng toàn bộ hàng: thu bảng lại để xem thông tin của món đó.</summary>
+    public void Open(LookupItem item)
+    {
+        Selected = item;
+        ShowingAll = false;
     }
 
     /// <summary>Mở màn hình: hiện sẵn danh sách hàng để lướt xem khi chưa biết tìm gì.</summary>
@@ -107,7 +129,8 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
         var search = ++_search;
         var text = SearchText.Trim();
         var category = Category is { } c && c.Id != Guid.Empty ? c.Id : (Guid?)null;
-        var found = await api.LookupProductsAsync(text, category, take: PageSize);
+        var pageSize = ShowingAll ? FullPageSize : PageSize;
+        var found = await api.LookupProductsAsync(text, category, take: pageSize);
         if (search != _search) return;
 
         var keep = Selected?.Id;
@@ -117,7 +140,8 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
         Items.Clear();
         foreach (var p in found) Items.Add(ToItem(p));
         _loading = false;
-        HasMore = found.Count == PageSize;
+        HasMore = found.Count == pageSize;
+        CountText = "";
         EmptyText = found.Count > 0 ? null
             : category is not null ? $"Không có hàng nào khớp trong nhóm này. Chọn \"{AllCategories.Name}\" để tìm hết."
             : text.Length > 0 ? $"Không có hàng nào khớp \"{text}\". Thử gõ ít chữ hơn, không cần dấu."
@@ -128,6 +152,17 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
             ?? (Items.Count == 1 || openFirst ? Items.FirstOrDefault() : null)
             ?? Items.FirstOrDefault(i => i.Id == keep);
         if (Selected is null) Info = null;
+        if (openFirst && Selected is not null) ShowingAll = false;
+
+        // Bảng toàn bộ hàng: tải tiếp cho tới hết. Gõ tìm tiếp hoặc thu bảng lại thì dừng.
+        while (ShowingAll && HasMore)
+        {
+            var more = await api.LookupProductsAsync(text, category, Items.Count, FullPageSize);
+            if (search != _search) return;
+            foreach (var p in more) Items.Add(ToItem(p));
+            HasMore = more.Count == FullPageSize;
+        }
+        CountText = $"{Format.Quantity(Items.Count)} mặt hàng";
     });
 
     [RelayCommand]
@@ -144,9 +179,9 @@ public sealed partial class LookupViewModel(HardwareHubClient api) : ViewModelBa
     {
         var p = match.Product;
         var unit = p.Units.FirstOrDefault(u => match.Prices.ContainsKey(u.Id));
-        return new(p.Id, p.Code, p.Name,
+        return new(p.Id, p.Code, p.Name, p.Category ?? "",
             unit is null ? "chưa có giá" : $"{Format.Money(match.Prices[unit.Id].Price)}/{unit.Name}",
-            $"Tồn {Format.Quantity(p.OnHand)} {p.BaseUnit}" + (p.IsDiscontinued ? " · Ngừng bán" : ""));
+            $"{Format.Quantity(p.OnHand)} {p.BaseUnit}" + (p.IsDiscontinued ? " · Ngừng bán" : ""));
     }
 
     private async Task ShowAsync(Guid id)

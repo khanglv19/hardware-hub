@@ -146,6 +146,15 @@ test("menu mở từng nhóm, ngày gõ kiểu ngày/tháng/năm, bấm cả dò
   await expect(page.getByRole("dialog")).toContainText("Dì Hoa đã hủy lúc");
 });
 
+test("menu trái cách đều ba mép cả khi trang ngắn, nhóm dài nhất mở ra vẫn không phải cuộn", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 }); // màn hình 1920×1080 đặt cỡ chữ 150%
+  await open(page, "Kiểm kho");
+  const menu = page.getByRole("navigation");
+  const box = await page.getByRole("banner").boundingBox();
+  expect(box).toMatchObject({ x: 12, y: 12, height: 640 - 24 });
+  expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+});
+
 test("khuyến mãi đặt trên web thì quầy bán đúng giá giảm", async ({ page }) => {
   await open(page, "Khuyến mãi");
   await page.getByRole("button", { name: "Thêm chương trình" }).click();

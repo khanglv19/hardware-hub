@@ -40,11 +40,11 @@ export function ReportCopy() {
   return (
     <>
       <header className="mx-auto max-w-6xl px-3 pt-3 sm:px-8">
-        <div className="glass-tinted flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4 text-white">
+        <div className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
           <div>
             <h1 className="narrow text-2xl font-semibold">Bản sao báo cáo{m && `, ${m.storeName}`}</h1>
             {m && (
-              <p className="text-white/80">
+              <p className="text-muted">
                 Số liệu đến {time(m.asOf)} ngày {date(m.asOf)}. Chỉ để xem, không sửa được.
               </p>
             )}

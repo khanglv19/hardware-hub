@@ -82,11 +82,16 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
             .GroupBy(e => e.ProductUnitId)
             .ToDictionary(g => g.Key, g => g.MaxBy(e => e.EffectiveFrom)!.Price.Amount);
 
+        var categoryIds = products.Select(p => p.CategoryId).Distinct().ToList();
+        var categories = await db.Categories.AsNoTracking().Where(c => categoryIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name, ct);
+
         return products.Select(p => new ProductSearchItem(
             p.Id, p.Code, p.Name, p.Units.Single(u => u.IsBase).Name, stock.GetValueOrDefault(p.Id), p.IsDiscontinued,
             p.Units.OrderBy(u => u.Factor)
                 .Select(u => new ProductUnitDto(u.Id, u.Name, u.Factor, u.IsBase, retail.TryGetValue(u.Id, out var price) ? price : null))
-                .ToList())).ToList();
+                .ToList(),
+            p.CategoryId is { } category ? categories.GetValueOrDefault(category) : null)).ToList();
     }
 }
 

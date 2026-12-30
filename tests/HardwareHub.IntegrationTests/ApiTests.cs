@@ -157,6 +157,7 @@ public sealed partial class ApiTests : IAsyncLifetime
             (await _cashier.LookupProductsAsync(text)).ShouldHaveSingleItem().Product.Code.ShouldBe(pipe.Code, text);
         var found = (await _cashier.LookupProductsAsync("", category)).ShouldHaveSingleItem();
         found.Prices[pipe.Units.Single(u => u.IsBase).Id].Price.ShouldBe(27_000);
+        found.Product.Category.ShouldBe("10 · Ống nước");
         (await _cashier.LookupProductsAsync("8930001", Guid.NewGuid())).ShouldHaveSingleItem("quét mã vạch thì bỏ qua nhóm đang lọc");
         (await _cashier.LookupProductsAsync("")).Count.ShouldBe(2);
         (await _cashier.LookupProductsAsync("", skip: 1, take: 1)).ShouldHaveSingleItem().Product.Code.ShouldBe("LED9");

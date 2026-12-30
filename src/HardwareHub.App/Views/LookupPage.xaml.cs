@@ -21,9 +21,32 @@ public sealed partial class LookupPage : Page
         {
             // Màn hình thấp thì dành chỗ cho danh sách, cần mới bật phím số
             KeypadToggle.IsChecked = ActualHeight >= 760;
-            OnKeypadToggle(this, new RoutedEventArgs());
+            UpdateKeypad();
             SearchInput.Focus(FocusState.Programmatic);
         };
+        ViewModel.PropertyChanged += async (_, e) =>
+        {
+            if (e.PropertyName != nameof(ViewModel.ShowingAll)) return;
+            UpdateKeypad();
+            if (ViewModel.ShowingAll) await StopCameraAsync(); // khung camera nằm trong phần thông tin đang bị che
+            else DispatcherQueue.TryEnqueue(() => { if (ViewModel.Selected is { } item) Results.ScrollIntoView(item); });
+        };
+    }
+
+    private DataTemplate RowTemplate(bool all) => (DataTemplate)Resources[all ? "WideRow" : "ShortRow"];
+    private string AllButtonText(bool all) => all ? "Thu bảng lại" : "Toàn bộ hàng";
+    /// <summary>Bảng toàn bộ hàng tự tải tới hết nên không cần nút Xem thêm.</summary>
+    private Visibility MoreVisible(bool hasMore, bool all) => hasMore && !all ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnToggleAll(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ShowingAll = !ViewModel.ShowingAll;
+        SearchInput.Focus(FocusState.Programmatic);
+    }
+
+    private void OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (ViewModel.ShowingAll && e.ClickedItem is LookupItem item) ViewModel.Open(item);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadAsync();
@@ -56,8 +79,10 @@ public sealed partial class LookupPage : Page
         SearchInput.SelectAll();
     }
 
-    private void OnKeypadToggle(object sender, RoutedEventArgs e) =>
-        Keypad.Visibility = KeypadToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    private void OnKeypadToggle(object sender, RoutedEventArgs e) => UpdateKeypad();
+
+    private void UpdateKeypad() =>
+        Keypad.Visibility = KeypadToggle.IsChecked == true && !ViewModel.ShowingAll ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnKeypad(object sender, RoutedEventArgs e)
     {

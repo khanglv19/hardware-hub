@@ -12,6 +12,8 @@ public static class Format
     public static bool Not(bool value) => !value;
     public static Microsoft.UI.Xaml.Visibility Visible(bool value) => value ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
     public static Microsoft.UI.Xaml.Visibility Collapsed(bool value) => Visible(!value);
+    /// <summary>Số cột mà phần bên trái chiếm: sổ ra thì chiếm cả hai.</summary>
+    public static int Columns(bool wide) => wide ? 2 : 1;
     /// <summary>Chỉ hiện khi có tiền: 0đ quá hạn không phải là cảnh báo.</summary>
     public static Microsoft.UI.Xaml.Visibility VisibleIfAny(long amount) => Visible(amount > 0);
     public static Microsoft.UI.Xaml.Visibility VisibleIfNone(long amount) => Visible(amount <= 0);

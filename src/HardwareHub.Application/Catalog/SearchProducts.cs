@@ -18,7 +18,8 @@ public sealed record ProductSearchItem(
     string BaseUnit,
     decimal OnHand,
     bool IsDiscontinued,
-    IReadOnlyList<ProductUnitDto> Units);
+    IReadOnlyList<ProductUnitDto> Units,
+    string? Category = null);
 
 /// <summary>Tìm hàng theo một phần mã/tên/tên gọi tắt, không dấu ("ong 21 binh minh"), hoặc đúng mã vạch.</summary>
 /// <param name="CategoryId">Chỉ tìm trong một nhóm hàng; quét đúng mã vạch thì bỏ qua nhóm.</param>

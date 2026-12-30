@@ -71,9 +71,11 @@ Rà soát toàn dự án 30/12/2026, lỗi đã sửa:
 Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
 - Web theo phong cách Glassmorphism: menu gom 6 nhóm, mỗi lúc mở một nhóm; Tổng quan có doanh thu lớn, "Cần để ý", bán chạy trong tháng;
   bảng dài giữ tiêu đề khi cuộn và hiện 50 dòng một lần; bấm cả dòng để mở; ngày luôn là ngày/tháng/năm; nút lưu ghim ở đáy form dài.
+  Nền trang là màu chuyển nhẹ, không có hình; menu trái là kính trắng, cách đều ba mép; thanh cuộn mảnh.
   Máy tắt hiệu ứng trong suốt hoặc trình duyệt cũ thì khung chuyển sang nền đặc
 - App, màn hình Tra cứu (trước là Tra cứu giá): tìm theo tên không dấu, tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng, xem mã 6 số, giá từng đơn vị,
-  khuyến mãi, tồn kho, quy cách, vị trí, mã vạch. Hàng ngừng bán vẫn tra được. Thu ngân không thấy giá vốn, máy chủ không gửi xuống
+  khuyến mãi, tồn kho, quy cách, vị trí, mã vạch. Hàng ngừng bán vẫn tra được. Thu ngân không thấy giá vốn, máy chủ không gửi xuống.
+  Nút "Toàn bộ hàng" sổ ra bảng mọi mặt hàng (mã, tên, nhóm, giá, tồn), chọn một món thì bảng thu lại để xem thông tin
 - App, các màn khác: menu trái có chữ dưới biểu tượng; màu nhấn trùng web và chỉ dành cho nút chính; Thu nợ có tiêu đề cột, lời nhắc chọn khách và
   vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
 

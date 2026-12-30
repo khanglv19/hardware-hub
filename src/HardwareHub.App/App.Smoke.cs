@@ -136,12 +136,20 @@ public partial class App
     }
 
     /// <summary>Không nhớ mã thì gõ một phần tên, không dấu, là ra mã và thông tin hàng.</summary>
-    private static async Task CheckLookupAsync(LookupViewModel lookup)
+    private async Task CheckLookupAsync(LookupViewModel lookup)
     {
         Check(lookup.Items.Count > 0, "tra cứu hiện sẵn danh sách hàng");
         lookup.SearchText = "khong co mon nay";
         await Task.Delay(1000);
         Check(lookup is { Items.Count: 0, HasInfo: false, EmptyText: not null }, "gõ tên không có thì báo không tìm thấy");
+        lookup.ShowingAll = true;
+        await Task.Delay(2000);
+        Check(lookup is { SearchText: "", HasMore: false, CountText: var count } && count == $"{Format.Quantity(lookup.Items.Count)} mặt hàng" && lookup.Items.Any(i => i.Code == SmokeCode),
+            "sổ ra bảng toàn bộ hàng");
+        await SaveScreenshotAsync("Tra-cuu-toan-bo-hang");
+        lookup.Open(lookup.Items[0]);
+        await Task.Delay(1000);
+        Check(!lookup.ShowingAll && lookup.Info?.Code == lookup.Items[0].Code, "chọn một món trong bảng thì thu lại và hiện thông tin");
         await lookup.SubmitCommand.ExecuteAsync("bong den 9w");
         await Task.Delay(1000);
         Check(lookup.Info is { Code: SmokeCode } && lookup is { PriceText: "45.000đ", Selected: not null } && lookup.Facts.Count > 0, "tìm theo tên ra mã và thông tin hàng");
