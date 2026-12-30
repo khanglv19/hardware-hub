@@ -34,7 +34,7 @@ internal static class InvoiceEndpoints
         {
             var invoice = await app.QueryAsync(new GetInvoiceQuery(id), ct) ?? throw new NotFoundException("hóa đơn", id);
             if (invoice.Paid > 0 && r.RefundFrom is null) throw new ValidationException(["Chọn tiền hoàn cho khách lấy từ két của ca nào hay từ nguồn khác."]);
-            await app.SendAsync(new CancelInvoiceCommand(id, r.Reason, null, r.RefundFrom, r.RefundShiftId, key.Value), ct);
+            await app.SendAsync(new CancelInvoiceCommand(id, r.Reason, r.RefundFrom, r.RefundShiftId, key.Value), ct);
             return await app.QueryAsync(new GetInvoiceQuery(id), ct);
         }).Require(Permission.CancelCompletedInvoice);
         api.MapGet("/shifts/open", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new ListOpenShiftsQuery(), ct))

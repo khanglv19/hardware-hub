@@ -171,9 +171,9 @@ function Count({ count }: { count: StockCount }) {
               save.mutate();
             }}
           >
-            <DataTable<StockCountLine> label="Các mặt hàng cần đếm" rows={rows} rowKey={(l) => l.id} empty="Không có mặt hàng nào khớp." columns={columns} />
+            <DataTable<StockCountLine> label="Các mặt hàng cần đếm" rows={rows} rowKey={(l) => l.id} empty="Không có mặt hàng nào khớp." columns={columns} showAll />
             {counting && (
-              <div className="sticky bottom-0 -mx-4 mt-3 space-y-2 border-t border-line bg-white px-4 py-3 sm:-mx-5 sm:px-5">
+              <div className="sticky bottom-0 -mx-4 mt-3 space-y-2 glass-edge rounded-b-2xl border-t border-line px-4 py-3 sm:-mx-5 sm:px-5">
                 {invalid && <ErrorNote error="Số đếm phải là số không âm. Hàng lẻ gõ dấu phẩy, ví dụ 12,5." />}
                 <ErrorNote error={save.error} />
                 <Button type="submit" disabled={!dirty || invalid || save.isPending}>

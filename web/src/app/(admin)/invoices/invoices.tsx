@@ -6,7 +6,7 @@ import { DataTable, RowButton } from "@/components/data-table";
 import { DateRange } from "@/components/date-range";
 import { Badge, Checkbox, PageHeader, Panel, SearchBox } from "@/components/ui";
 import { api } from "@/lib/api";
-import { dateTime, money, todayIso } from "@/lib/format";
+import { dateTime, money, moneyOrDash, todayIso } from "@/lib/format";
 import { useDebounced } from "@/lib/hooks";
 import { useCan } from "@/lib/session";
 import type { InvoiceListItem } from "@/lib/types";
@@ -34,14 +34,12 @@ export function Invoices() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRange value={range} onChange={setRange} />
         <SearchBox label="Số hóa đơn, ví dụ 20261226.0001" value={number} onChange={setNumber} />
-        <Checkbox label="Chỉ hóa đơn đã hủy" checked={onlyCancelled} onChange={setOnlyCancelled} />
       </div>
       <Panel>
-        {seesTotals && invoices.data && (
-          <p className="mb-3 text-sm text-muted">
-            {done.length} hóa đơn, bán {sum((i) => i.total)}, đã thu {sum((i) => i.paid)}, ghi nợ {sum((i) => i.debt)}
-          </p>
-        )}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 text-sm text-muted">
+          <p>{seesTotals && invoices.data && `${done.length} hóa đơn, bán ${sum((i) => i.total)}, đã thu ${sum((i) => i.paid)}, ghi nợ ${sum((i) => i.debt)}`}</p>
+          <Checkbox label="Chỉ hóa đơn đã hủy" checked={onlyCancelled} onChange={setOnlyCancelled} />
+        </div>
         {invoices.data?.length === LIMIT && <p className="mb-3 text-sm text-oxide">Chỉ hiện {LIMIT} hóa đơn mới nhất. Hãy chọn khoảng ngày ngắn hơn để xem hết.</p>}
         <DataTable<InvoiceListItem>
           label="Danh sách hóa đơn"
@@ -56,6 +54,9 @@ export function Invoices() {
               cell: (i) => (
                 <>
                   <RowButton onClick={() => setOpenId(i.id)}>{i.number}</RowButton> {i.status === "Cancelled" && <Badge kind="danger">Đã hủy</Badge>}
+                  <span className="block whitespace-normal text-muted sm:hidden">
+                    {dateTime(i.completedAt)}, {i.customerName}
+                  </span>
                 </>
               ),
             },
@@ -63,8 +64,8 @@ export function Invoices() {
             { header: "Khách hàng", hideBelow: "sm", wrap: true, cell: (i) => i.customerName },
             { header: "Thu ngân", hideBelow: "lg", cell: (i) => i.cashierName },
             { header: "Tổng tiền", right: true, cell: (i) => <span className={i.status === "Cancelled" ? "text-muted line-through" : "font-medium"}>{money(i.total)}</span> },
-            { header: "Đã thu", right: true, hideBelow: "md", cell: (i) => money(i.paid) },
-            { header: "Ghi nợ", right: true, hideBelow: "md", cell: (i) => money(i.debt) },
+            { header: "Đã thu", right: true, hideBelow: "md", cell: (i) => moneyOrDash(i.paid) },
+            { header: "Ghi nợ", right: true, hideBelow: "md", cell: (i) => moneyOrDash(i.debt) },
           ]}
         />
       </Panel>

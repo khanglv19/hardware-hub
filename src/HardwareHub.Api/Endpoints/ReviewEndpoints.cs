@@ -14,5 +14,6 @@ internal static class ReviewEndpoints
         review.MapGet("/counter-actions", (DateOnly from, DateOnly to, Guid? shiftId, Domain.Sales.CounterActionKind? kind, string? search, int? take, IDispatcher app, CancellationToken ct) =>
             app.QueryAsync(new SearchCounterActionsQuery(from, to, shiftId, kind, search, take ?? 500), ct));
         review.MapGet("/shift-reviews", (DateOnly from, DateOnly to, IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetShiftReviewsQuery(from, to), ct));
+        review.MapGet("/shift-reviews/{shiftId:guid}/expenses", (Guid shiftId, IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetShiftExpensesQuery(shiftId), ct));
     }
 }

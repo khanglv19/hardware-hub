@@ -1,9 +1,10 @@
 "use client";
 
 import { addDays, monthStart, todayIso } from "@/lib/format";
-import { inputClass } from "./ui";
+import { DateInput } from "./date-field";
+import { segmentClass, segmentsClass } from "./segments";
 
-export interface Range {
+interface Range {
   from: string;
   to: string;
 }
@@ -24,23 +25,24 @@ const presets: { label: string; range: (today: string) => Range }[] = [
 
 export function DateRange({ value, onChange }: { value: Range; onChange: (range: Range) => void }) {
   const today = todayIso();
+  // Ngày 1 hay ngày 30 thì hai nút có thể ra cùng một khoảng: chỉ sáng nút đầu
+  const active = presets.findIndex((p) => {
+    const range = p.range(today);
+    return range.from === value.from && range.to === value.to;
+  });
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap rounded border border-line bg-white p-0.5" role="group" aria-label="Chọn nhanh khoảng ngày">
-        {presets.map((p) => {
-          const range = p.range(today);
-          const active = range.from === value.from && range.to === value.to;
-          return (
-            <button key={p.label} type="button" aria-pressed={active} onClick={() => onChange(range)} className={`min-h-9 rounded-sm px-3 text-sm ${active ? "bg-steel font-medium text-white" : "hover:bg-steel-wash"}`}>
-              {p.label}
-            </button>
-          );
-        })}
+    <div className="flex max-w-full flex-wrap items-center gap-2">
+      <div className={segmentsClass} role="group" aria-label="Chọn nhanh khoảng ngày">
+        {presets.map((p, index) => (
+          <button key={p.label} type="button" aria-pressed={index === active} onClick={() => onChange(p.range(today))} className={segmentClass(index === active)}>
+            {p.label}
+          </button>
+        ))}
       </div>
       <div className="flex items-center gap-2 text-sm">
-        <input type="date" aria-label="Từ ngày" className={`${inputClass} w-auto min-w-0 flex-1 px-2`} value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to: e.target.value > value.to ? e.target.value : value.to })} />
+        <DateInput aria-label="Từ ngày" className="w-34" value={value.from} onChange={(from) => onChange({ from, to: from > value.to ? from : value.to })} />
         đến
-        <input type="date" aria-label="Đến ngày" className={`${inputClass} w-auto min-w-0 flex-1 px-2`} value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ from: e.target.value < value.from ? e.target.value : value.from, to: e.target.value })} />
+        <DateInput aria-label="Đến ngày" className="w-34" value={value.to} onChange={(to) => onChange({ from: to < value.from ? to : value.from, to })} />
       </div>
     </div>
   );

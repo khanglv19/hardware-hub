@@ -9,7 +9,7 @@ import { DateRange } from "@/components/date-range";
 import { type MoneyChoice, MoneyChoiceField, moneyMethod, moneyShift, moneySource } from "@/components/money-choice";
 import { Badge, Button, Checkbox, ErrorNote, MoneyField, PageHeader, Panel, SearchBox, Sheet, SuccessNote, TextField } from "@/components/ui";
 import { api, newIdempotencyKey } from "@/lib/api";
-import { addDays, date, money, todayIso } from "@/lib/format";
+import { addDays, date, money, moneyOrDash, todayIso } from "@/lib/format";
 import { useDebounced } from "@/lib/hooks";
 import { useCan } from "@/lib/session";
 import type { Debtor, DebtStatement, OpenDebtItem } from "@/lib/types";
@@ -45,9 +45,9 @@ export function Debts({ party }: { party: Party }) {
   return (
     <>
       <PageHeader title={t.title} description={t.description} />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo tên, mã hoặc số điện thoại" value={search} onChange={setSearch} />
-        <Checkbox label="Kể cả nơi đã hết nợ" checked={everyone} onChange={setEveryone} />
+        <Checkbox boxed label="Kể cả nơi đã hết nợ" checked={everyone} onChange={setEveryone} />
       </div>
       <Panel title={debtors.data && `Tổng ${sum((d) => d.outstanding)}, quá hạn ${sum((d) => d.overdue)}`}>
         <DataTable<Debtor>
@@ -69,7 +69,7 @@ export function Debts({ party }: { party: Party }) {
               ),
             },
             { header: t.owes, right: true, cell: (d) => <span className="font-medium">{money(d.outstanding)}</span> },
-            { header: "Quá hạn", right: true, hideBelow: "sm", cell: (d) => <span className={d.overdue > 0 ? "text-oxide" : ""}>{money(d.overdue)}</span> },
+            { header: "Quá hạn", right: true, hideBelow: "sm", cell: (d) => <span className={d.overdue > 0 ? "text-oxide" : ""}>{moneyOrDash(d.overdue)}</span> },
             { header: "Nợ cũ nhất từ", hideBelow: "md", cell: (d) => d.oldestOpenAt && date(d.oldestOpenAt) },
             ...(party === "customer" ? [{ header: "Hạn mức", right: true, hideBelow: "md" as const, cell: (d: Debtor) => money(d.creditLimit) }] : []),
           ]}
@@ -242,7 +242,7 @@ function PayForm({ id, owed, onDirty, onDone, onCancel }: FormProps) {
   });
   return (
     <form
-      className="space-y-4 rounded border border-line p-4"
+      className="space-y-4 rounded-xl border border-line p-4"
       onSubmit={(e) => {
         e.preventDefault();
         pay.mutate();
@@ -283,7 +283,7 @@ function WriteOffForm({ id, owed, onDirty, onDone, onCancel }: FormProps) {
   });
   return (
     <form
-      className="space-y-4 rounded border border-oxide/40 p-4"
+      className="space-y-4 rounded-xl border border-oxide/40 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         writeOff.mutate();

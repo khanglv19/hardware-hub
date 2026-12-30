@@ -1,0 +1,9 @@
+@startuml
+!include _style.puml
+state "Hoàn tất" as C
+state "Đã hủy" as X
+[*] --> C : thanh toán\nđơn tại quầy
+C --> C : in lại, khách trả một phần
+C --> X : hủy, bắt buộc có lý do\n(chưa có phiếu trả hàng)
+X --> [*]
+@enduml

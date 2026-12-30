@@ -3,10 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
+import { DateInput } from "@/components/date-field";
 import { ProductFinder } from "@/components/product-finder";
-import { Button, Checkbox, ErrorNote, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
+import { ActionBar, Button, Checkbox, ErrorNote, Field, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { addDays, parseDecimal, todayIso } from "@/lib/format";
+import { decimalInput, addDays, parseDecimal, todayIso } from "@/lib/format";
 import type { Catalog, Promotion, PromotionKind, PromotionProduct } from "@/lib/types";
 
 export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Promotion | null; onClose: () => void; onSaved: (name: string) => void }) {
@@ -49,8 +50,8 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
       >
         <TextField label="Tên chương trình" required maxLength={200} value={form.name} onChange={(name) => set({ name })} />
         <div className="grid grid-cols-2 gap-4">
-          <TextField label="Từ ngày" type="date" required value={form.startDate} onChange={(startDate) => set({ startDate })} />
-          <TextField label="Đến hết ngày" type="date" required min={form.startDate} value={form.endDate} onChange={(endDate) => set({ endDate })} />
+          <Field label="Từ ngày">{(id) => <DateInput id={id} required value={form.startDate} onChange={(startDate) => set({ startDate })} />}</Field>
+          <Field label="Đến hết ngày">{(id) => <DateInput id={id} required min={form.startDate} value={form.endDate} onChange={(endDate) => set({ endDate })} />}</Field>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <SelectField
@@ -63,7 +64,7 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
             ]}
           />
           {form.kind === "Percent" ? (
-            <TextField label="Giảm bao nhiêu %" inputMode="decimal" required value={form.percent} onChange={(percent) => set({ percent })} />
+            <TextField label="Giảm bao nhiêu %" {...decimalInput} required value={form.percent} onChange={(percent) => set({ percent })} />
           ) : (
             <MoneyField label="Giảm bao nhiêu đồng" required value={form.amount} onChange={(amount) => set({ amount })} />
           )}
@@ -74,7 +75,7 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
           <legend className="font-medium">Mặt hàng được giảm ({form.products.length})</legend>
           <ProductPicker onAdd={addProducts} />
           {form.products.length > 0 && (
-            <ul className="divide-y divide-line rounded border border-line text-sm">
+            <ul className="divide-y divide-line rounded-xl border border-line text-sm">
               {form.products.map((p) => (
                 <li key={p.productId} className="flex items-center justify-between gap-2 py-1 pl-3">
                   <span>
@@ -89,11 +90,12 @@ export function PromotionSheet({ promotion, onClose, onSaved }: { promotion: Pro
           )}
         </fieldset>
 
-        <ErrorNote error={save.error} />
-        <Button type="submit" disabled={save.isPending || form.products.length === 0}>
-          {save.isPending ? "Đang lưu…" : "Lưu chương trình"}
-        </Button>
-        {form.products.length === 0 && <p className="text-sm text-muted">Chọn ít nhất một mặt hàng để lưu được.</p>}
+        <ActionBar notes={<ErrorNote error={save.error} />}>
+          <Button type="submit" disabled={save.isPending || form.products.length === 0}>
+            {save.isPending ? "Đang lưu…" : "Lưu chương trình"}
+          </Button>
+          {form.products.length === 0 && <p className="text-muted">Chọn ít nhất một mặt hàng để lưu được.</p>}
+        </ActionBar>
       </form>
     </Sheet>
   );

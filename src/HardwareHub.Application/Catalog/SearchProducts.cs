@@ -1,4 +1,5 @@
 using HardwareHub.Application.Abstractions.Messaging;
+using HardwareHub.Application.Sales;
 using HardwareHub.Application.Settings;
 using HardwareHub.Domain.Common;
 
@@ -17,19 +18,22 @@ public sealed record ProductSearchItem(
     string BaseUnit,
     decimal OnHand,
     bool IsDiscontinued,
-    IReadOnlyList<ProductUnitDto> Units);
+    IReadOnlyList<ProductUnitDto> Units,
+    string? Category = null);
 
 /// <summary>Tìm hàng theo một phần mã/tên/tên gọi tắt, không dấu ("ong 21 binh minh"), hoặc đúng mã vạch.</summary>
-public sealed record SearchProductsQuery(string Text, int Take = 30, bool IncludeDiscontinued = false)
+/// <param name="CategoryId">Chỉ tìm trong một nhóm hàng; quét đúng mã vạch thì bỏ qua nhóm.</param>
+public sealed record SearchProductsQuery(string Text, int Take = 30, bool IncludeDiscontinued = false, Guid? CategoryId = null, int Skip = 0)
     : IQuery<IReadOnlyList<ProductSearchItem>>;
 
 /// <summary>Phía đọc (CQRS): truy vấn tối ưu riêng, trả DTO, không tải aggregate.</summary>
 public interface IProductReadService
 {
-    Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, string rawText, int take, bool includeDiscontinued, CancellationToken ct);
-    Task<IReadOnlyList<ProductSearchItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, SearchProductsQuery query, CancellationToken ct);
     /// <summary>Khớp tuyệt đối mã vạch (kèm đơn vị gắn với mã vạch, nếu có) hoặc mã hàng.</summary>
     Task<ScanMatch?> FindByScanAsync(string code, CancellationToken ct);
+    /// <summary>Thông tin một mặt hàng, chưa kèm giá.</summary>
+    Task<ProductInfoDto?> GetInfoAsync(Guid id, CancellationToken ct);
 }
 
 /// <param name="UnitId">Đơn vị gắn với mã vạch (vd mã vạch của thùng); null = dùng đơn vị bán mặc định.</param>
@@ -44,11 +48,26 @@ internal sealed class FindProductByScanHandler(IProductReadService reader) : IQu
         string.IsNullOrWhiteSpace(query.Code) ? Task.FromResult<ScanMatch?>(null) : reader.FindByScanAsync(query.Code.Trim(), ct);
 }
 
-public sealed record GetProductItemsQuery(IReadOnlyCollection<Guid> Ids) : IQuery<IReadOnlyList<ProductSearchItem>>;
+/// <param name="Price">Giá quầy bán cho khách lẻ, kèm khuyến mãi đang chạy; null = chưa đặt giá.</param>
+public sealed record ProductInfoUnit(Guid Id, string Name, decimal Factor, bool IsBase, SalePrice? Price);
 
-internal sealed class GetProductItemsHandler(IProductReadService reader) : IQueryHandler<GetProductItemsQuery, IReadOnlyList<ProductSearchItem>>
+/// <summary>Mọi thông tin thu ngân được xem của một mặt hàng. Không có giá vốn và giá của nhóm khách khác: hai phần đó chỉ có ở <see cref="ProductDetailDto"/>.</summary>
+public sealed record ProductInfoDto(
+    Guid Id, string Code, string Name, string? Aliases, string? Specification, string? Category, string? Brand,
+    string? Location, bool SoldByWeight, bool AllowCutting, bool IsDiscontinued, string BaseUnit, decimal OnHand, decimal MinStock,
+    IReadOnlyList<ProductInfoUnit> Units, IReadOnlyList<string> Barcodes);
+
+public sealed record GetProductInfoQuery(Guid Id) : IQuery<ProductInfoDto?>;
+
+internal sealed class GetProductInfoHandler(IProductReadService reader, IQueryHandler<GetSalePricesQuery, IReadOnlyDictionary<Guid, SalePrice>> salePrices)
+    : IQueryHandler<GetProductInfoQuery, ProductInfoDto?>
 {
-    public Task<IReadOnlyList<ProductSearchItem>> HandleAsync(GetProductItemsQuery query, CancellationToken ct) => reader.GetByIdsAsync(query.Ids, ct);
+    public async Task<ProductInfoDto?> HandleAsync(GetProductInfoQuery query, CancellationToken ct)
+    {
+        if (await reader.GetInfoAsync(query.Id, ct) is not { } info) return null;
+        var prices = await salePrices.HandleAsync(new GetSalePricesQuery(null, info.Units.Select(u => u.Id).ToList()), ct);
+        return info with { Units = info.Units.Select(u => u with { Price = prices.GetValueOrDefault(u.Id) }).ToList() };
+    }
 }
 
 internal sealed class SearchProductsHandler(IProductReadService reader, IStoreSettings settings) : IQueryHandler<SearchProductsQuery, IReadOnlyList<ProductSearchItem>>
@@ -56,7 +75,7 @@ internal sealed class SearchProductsHandler(IProductReadService reader, IStoreSe
     public async Task<IReadOnlyList<ProductSearchItem>> HandleAsync(SearchProductsQuery query, CancellationToken ct)
     {
         var terms = TextNormalizer.ToSearchKey(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var products = await reader.SearchAsync(terms, query.Text.Trim(), Math.Clamp(query.Take, 1, 200), query.IncludeDiscontinued, ct);
+        var products = await reader.SearchAsync(terms, query with { Text = query.Text.Trim(), Take = Math.Clamp(query.Take, 1, 200), Skip = Math.Max(query.Skip, 0) }, ct);
         var rounding = (await settings.GetStoreAsync(ct)).Rounding();
         return products.Select(p => p with
         {

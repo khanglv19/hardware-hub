@@ -15,11 +15,26 @@ internal class Repository<T>(HardwareHubDbContext db) : IRepository<T> where T :
 {
     protected HardwareHubDbContext Db { get; } = db;
 
-    public async Task<T?> FindAsync(Guid id, CancellationToken ct) =>
+    public virtual async Task<T?> FindAsync(Guid id, CancellationToken ct) =>
         Db.Set<T>().Local.FirstOrDefault(e => e.Id == id)
         ?? await Db.Set<T>().FirstOrDefaultAsync(e => e.Id == id, ct);
 
     public void Add(T aggregate) => Db.Set<T>().Add(aggregate);
+}
+
+/// <summary>
+/// Dành cho chứng từ mà hai thao tác cùng lúc có thể làm sai nhưng <c>rowversion</c> không phát hiện, vì thao tác chỉ thêm dòng con
+/// (tiền vào ca đang kết toán) hoặc thêm chứng từ khác (trả hàng của hóa đơn đang hủy). Trong transaction, ai lấy ra trước thì
+/// giữ tới khi ghi xong; người sau đợi rồi đọc dữ liệu mới nhất.
+/// </summary>
+internal class ExclusiveRepository<T>(HardwareHubDbContext db) : Repository<T>(db) where T : AggregateRoot
+{
+    public override async Task<T?> FindAsync(Guid id, CancellationToken ct)
+    {
+        if (Db.Database.CurrentTransaction is not null && Db.Set<T>().Local.All(e => e.Id != id))
+            await Db.LockAsync($"{typeof(T).Name}:{id:N}", ct);
+        return await base.FindAsync(id, ct);
+    }
 }
 
 internal sealed class ProductRepository(HardwareHubDbContext db) : Repository<Product>(db), IProductRepository
@@ -67,11 +82,16 @@ internal sealed class UserRepository(HardwareHubDbContext db) : Repository<User>
     public Task<bool> AnyAsync(CancellationToken ct) => Db.Users.AnyAsync(ct);
 }
 
-internal sealed class ShiftRepository(HardwareHubDbContext db) : Repository<Shift>(db), IShiftRepository
+internal sealed class ShiftRepository(HardwareHubDbContext db) : ExclusiveRepository<Shift>(db), IShiftRepository
 {
-    public async Task<Shift?> GetOpenShiftAsync(Guid cashierId, CancellationToken ct) =>
-        Db.Shifts.Local.FirstOrDefault(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open)
-        ?? await Db.Shifts.FirstOrDefaultAsync(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open, ct);
+    public async Task<Shift?> GetOpenShiftAsync(Guid cashierId, CancellationToken ct)
+    {
+        if (Db.Shifts.Local.FirstOrDefault(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open) is { } known) return known;
+        // Khóa theo người: hai yêu cầu mở ca cùng lúc không được tạo ra hai ca
+        if (Db.Database.CurrentTransaction is not null) await Db.LockAsync($"open-shift:{cashierId:N}", ct);
+        // Trong lúc đợi khóa của ca, ca có thể vừa được kết toán
+        return await GetOpenShiftIdAsync(cashierId, ct) is { } id && await FindAsync(id, ct) is { Status: ShiftStatus.Open } shift ? shift : null;
+    }
 
     public async Task<Guid?> GetOpenShiftIdAsync(Guid cashierId, CancellationToken ct) =>
         await Db.Shifts.Where(s => s.CashierId == cashierId && s.Status == ShiftStatus.Open).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);

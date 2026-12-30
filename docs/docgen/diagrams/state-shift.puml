@@ -1,0 +1,9 @@
+@startuml
+!include _style.puml
+state "Đang mở" as O
+state "Đã kết toán" as C
+[*] --> O : cần ca mà chưa\ncó ca nào mở
+O --> O : thu, chi tiền
+O --> C : lưu số đếm
+C --> [*]
+@enduml

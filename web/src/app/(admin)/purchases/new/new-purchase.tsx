@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type GoodsLine, GoodsLines, goodsTotal, toLineRequest } from "@/components/goods-lines";
 import { type MoneyChoice, MoneyChoiceField, moneyMethod, moneyShift, moneySource } from "@/components/money-choice";
-import { BackLink, Button, DetailRow, ErrorNote, keepEnter, MoneyField, PageHeader, Panel, SelectField, TextField } from "@/components/ui";
+import { ActionBar, BackLink, Button, DetailRow, ErrorNote, keepEnter, MoneyField, PageHeader, Panel, SelectField, TextField } from "@/components/ui";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { money } from "@/lib/format";
 import { STOCK_KEYS } from "@/lib/refresh";
@@ -95,11 +95,18 @@ export function NewPurchase() {
             </dl>
           </div>
         </Panel>
-        <ErrorNote error={save.error} />
-        <Button type="submit" disabled={save.isPending || save.isSuccess || lines.length === 0}>
-          {save.isPending ? "Đang lưu…" : "Lưu và nhập kho"}
-        </Button>
-        {lines.length === 0 && <p className="text-sm text-muted">Thêm ít nhất một mặt hàng để lưu được.</p>}
+        <ActionBar notes={<ErrorNote error={save.error} />}>
+          <Button type="submit" disabled={save.isPending || save.isSuccess || lines.length === 0}>
+            {save.isPending ? "Đang lưu…" : "Lưu và nhập kho"}
+          </Button>
+          {lines.length === 0 ? (
+            <p className="text-muted">Thêm ít nhất một mặt hàng để lưu được.</p>
+          ) : (
+            <p>
+              {lines.length} mặt hàng, tổng <span className="font-semibold tabular-nums">{money(total)}</span>
+            </p>
+          )}
+        </ActionBar>
       </form>
     </>
   );

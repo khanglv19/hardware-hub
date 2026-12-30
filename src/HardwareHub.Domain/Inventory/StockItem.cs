@@ -68,18 +68,6 @@ public sealed class StockItem : AggregateRoot
         if (OnHand.IsNegative) Raise(new StockWentNegative(ProductId, OnHand, at));
         return StockMovement.Create(ProductId, at, StockMovementType.Adjustment, delta, AverageCost, OnHand, AverageCost, source, reason);
     }
-
-    /// <summary>Điều chỉnh theo số kiểm kho thực tế.</summary>
-    public StockMovement? AdjustTo(Quantity counted, DateTime at, string reason, DocumentRef? source = null)
-    {
-        Guard.NotBlank(reason, "Lý do điều chỉnh");
-        if (counted.IsNegative) throw new DomainException("Số đếm thực tế không được âm.");
-        var delta = counted - OnHand;
-        if (delta.IsZero) return null;
-
-        OnHand = counted;
-        return StockMovement.Create(ProductId, at, StockMovementType.Adjustment, delta, AverageCost, OnHand, AverageCost, source, reason);
-    }
 }
 
 public sealed record StockWentNegative(Guid ProductId, Quantity OnHand, DateTime OccurredAt) : IDomainEvent;

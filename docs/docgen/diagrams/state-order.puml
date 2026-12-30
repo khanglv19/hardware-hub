@@ -1,0 +1,15 @@
+@startuml
+!include _style.puml
+state "Đang bán" as A
+state "Đang treo" as H
+state "Đã tính tiền" as P
+state "Đã bỏ" as D
+[*] --> A : món đầu tiên\nvào giỏ
+A --> H : treo đơn (F4)
+H --> A : lấy lại đơn
+A --> P : thanh toán xong
+A --> D : xóa hết giỏ
+H --> D : bỏ đơn treo
+P --> [*]
+D --> [*]
+@enduml

@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media;
 namespace HardwareHub.App.Controls;
 
 /// <summary>
-/// Bàn phím ảo cho màn hình cảm ứng: chế độ số hoặc chữ và số. Phím bấm được gửi như bàn phím thật
+/// Bàn phím ảo cho màn hình cảm ứng: chế độ số, chữ và số, hoặc ký tự (mật khẩu hay có ! # $). Phím bấm được gửi như bàn phím thật
 /// vào ô đang nhập (nút không lấy focus), nên bộ gõ tiếng Việt (Telex) trên máy vẫn bỏ dấu được.
 /// </summary>
 public sealed partial class VirtualKeyboard : UserControl
@@ -17,12 +17,18 @@ public sealed partial class VirtualKeyboard : UserControl
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
+    /// <summary>Phím và Shift để gõ ra một ký tự theo kiểu bàn phím đang dùng của Windows; -1 = không gõ được.</summary>
+    [DllImport("user32.dll", EntryPoint = "VkKeyScanW", CharSet = CharSet.Unicode)]
+    private static extern short VkKeyScan(char ch);
+
+    private enum Page { Letters, Numbers, Symbols }
+
     private readonly StackPanel _root = new() { Spacing = 6 };
     private bool _shift;
-    private bool _numeric;
+    private Page _page;
 
     public event EventHandler? CloseRequested;
-    /// <summary>Đổi giữa bàn phím số và bàn phím chữ.</summary>
+    /// <summary>Đổi giữa bàn phím số, chữ và ký tự.</summary>
     public event EventHandler? ModeChanged;
 
     public VirtualKeyboard()
@@ -31,16 +37,20 @@ public sealed partial class VirtualKeyboard : UserControl
         Build();
     }
 
-    public bool IsNumeric
+    /// <summary>Bàn phím số chỉ cần hẹp; hai kiểu còn lại rộng.</summary>
+    public double PanelWidth => _page == Page.Numbers ? 340 : 820;
+
+    private void Open(Page page)
     {
-        get => _numeric;
-        set { _numeric = value; Build(); ModeChanged?.Invoke(this, EventArgs.Empty); }
+        _page = page;
+        Build();
+        ModeChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Build()
     {
         _root.Children.Clear();
-        if (_numeric)
+        if (_page == Page.Numbers)
         {
             Row(("7", 1), ("8", 1), ("9", 1), ("⌫", 1));
             Row(("4", 1), ("5", 1), ("6", 1), ("Xóa", 1));
@@ -48,13 +58,21 @@ public sealed partial class VirtualKeyboard : UserControl
             Row(("0", 1), ("00", 1), (",", 1), ("Enter", 1));
             Row(("ABC", 2), ("Ẩn", 2));
         }
+        else if (_page == Page.Symbols)
+        {
+            Row(("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1), ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("⌫", 1.5));
+            Row(("!", 1), ("@", 1), ("#", 1), ("$", 1), ("%", 1), ("^", 1), ("&", 1), ("*", 1), ("(", 1), (")", 1));
+            Row(("-", 1), ("_", 1), ("=", 1), ("+", 1), ("[", 1), ("]", 1), ("{", 1), ("}", 1), ("\\", 1), ("|", 1));
+            Row((";", 1), (":", 1), ("'", 1), ("\"", 1), (",", 1), (".", 1), ("<", 1), (">", 1), ("/", 1), ("?", 1), ("~", 1));
+            Row(("ABC", 2), ("Cách", 5), ("Enter", 2), ("Ẩn", 2));
+        }
         else
         {
             Row(("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1), ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("⌫", 1.5));
             Row(("Tab", 1.5), ("q", 1), ("w", 1), ("e", 1), ("r", 1), ("t", 1), ("y", 1), ("u", 1), ("i", 1), ("o", 1), ("p", 1));
             Row(("a", 1), ("s", 1), ("d", 1), ("f", 1), ("g", 1), ("h", 1), ("j", 1), ("k", 1), ("l", 1), ("Enter", 2));
             Row(("⇧", 1.5), ("z", 1), ("x", 1), ("c", 1), ("v", 1), ("b", 1), ("n", 1), ("m", 1), (",", 1), (".", 1), ("-", 1), ("/", 1));
-            Row(("123", 2), ("Cách", 6), ("@", 1), ("Ẩn", 2));
+            Row(("123", 1.5), ("!#$", 1.5), ("Cách", 5), ("@", 1), ("Ẩn", 2));
         }
     }
 
@@ -86,8 +104,9 @@ public sealed partial class VirtualKeyboard : UserControl
         switch (key)
         {
             case "Ẩn": CloseRequested?.Invoke(this, EventArgs.Empty); return;
-            case "ABC": IsNumeric = false; return;
-            case "123": IsNumeric = true; return;
+            case "ABC": Open(Page.Letters); return;
+            case "123": Open(Page.Numbers); return;
+            case "!#$": Open(Page.Symbols); return;
             case "⇧": _shift = !_shift; Build(); return;
             case "⌫": Tap(VkBack); return;
             case "Tab": Tap(VkTab); return;
@@ -111,15 +130,11 @@ public sealed partial class VirtualKeyboard : UserControl
             return;
         }
         if (char.IsDigit(ch)) { Tap((byte)ch); return; }
-        // Dấu câu theo bàn phím Mỹ
-        (byte vk, bool shift) = ch switch
-        {
-            ',' => ((byte)0xBC, false), '.' => ((byte)0xBE, false), '-' => ((byte)0xBD, false),
-            '/' => ((byte)0xBF, false), '@' => ((byte)'2', true), _ => ((byte)0, false),
-        };
-        if (vk == 0) return;
+        var scan = VkKeyScan(ch);
+        if (scan == -1) return;
+        var shift = (scan & 0x100) != 0;
         if (shift) keybd_event(VkShift, 0, 0, 0);
-        Tap(vk);
+        Tap((byte)scan);
         if (shift) keybd_event(VkShift, 0, KeyEventUp, 0);
     }
 

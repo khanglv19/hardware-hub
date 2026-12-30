@@ -136,10 +136,7 @@ public sealed class PurchaseReceiptLine : Entity
     /// <summary>Số kg cân thực tế (thép); null = tính theo barem.</summary>
     public Quantity? ActualBaseQuantity { get; private set; }
 
-    public Quantity TheoreticalBaseQuantity => Quantity * ConversionFactor;
-    public Quantity BaseQuantity => ActualBaseQuantity ?? TheoreticalBaseQuantity;
-    /// <summary>Chênh lệch cân thực so với barem, để theo dõi hao hụt.</summary>
-    public Quantity WeightVariance => BaseQuantity - TheoreticalBaseQuantity;
+    public Quantity BaseQuantity => ActualBaseQuantity ?? Quantity * ConversionFactor;
     public Money Amount => Money.FromDecimal(Quantity.Value * UnitCost.Amount);
 
     private PurchaseReceiptLine() { }

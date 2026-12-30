@@ -1,0 +1,25 @@
+@startuml
+!include _style.puml
+actor "Thu ngân" as U
+participant "App\nPosViewModel" as A
+participant "Máy chủ" as S
+database "SQL Server" as D
+U -> A : quét mã hàng 1
+A -> S : GET /products/scan?code=...
+S --> A : mặt hàng, đơn vị, giá
+A -> S : POST /cart/items
+S -> D : thêm dòng vào CounterOrder\nghi CounterActions (AddItem)
+S --> A : giỏ mới, giá do máy chủ tính
+A --> U : món 1 nằm ở khung chờ,\nchưa cộng vào tổng
+U -> A : quét mã hàng 2
+A -> A : món 1 lên danh sách,\ntổng tiền tính món 1
+A -> S : GET /products/scan, POST /cart/items
+S --> A : giỏ mới
+A --> U : món 2 nằm ở khung chờ
+U -> A : Enter
+A --> U : món 2 lên danh sách
+note over U, D
+  Gõ số lượng rồi Enter thì app gọi PATCH /cart/items/{lineId}.
+  Tắt app hay mất điện, mở lại thì giỏ vẫn còn vì máy chủ đang giữ.
+end note
+@enduml

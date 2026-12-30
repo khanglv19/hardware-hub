@@ -1,3 +1,4 @@
+using HardwareHub.Application.Cash;
 using HardwareHub.Application.Sales;
 using HardwareHub.Domain.Cash;
 using HardwareHub.Domain.Sales;
@@ -53,8 +54,11 @@ internal sealed class CounterLogReadService(HardwareHubDbContext db) : ICounterL
             var closed = s.Status != ShiftStatus.Open;
             var variance = s.Variance?.Amount;
             return new ShiftReviewDto(s.Id, cashiers.GetValueOrDefault(s.CashierId, ""), s.OpenedAt, s.ClosedAt,
-                closed ? s.ExpectedCash.Amount : null, s.CountedCash?.Amount, variance,
+                closed ? s.ExpectedCash.Amount : null, s.CountedCash?.Amount, variance, s.ExpenseTotal.Amount, s.Expenses.Count,
                 removals, Count(s.Id, CounterActionKind.Reprint), quickReturns, rules.Evaluate(variance, removals, quickReturns));
         }).ToList();
     }
+
+    public async Task<IReadOnlyList<ShiftExpenseDto>?> GetShiftExpensesAsync(Guid shiftId, CancellationToken ct) =>
+        await db.Shifts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == shiftId, ct) is { } shift ? ShiftExpenseDto.ListOf(shift) : null;
 }

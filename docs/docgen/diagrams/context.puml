@@ -1,0 +1,21 @@
+@startuml
+!include _style.puml
+actor "Thu ngân" as C
+actor "Chủ, quản lý,\nthủ kho" as M
+actor "Chủ ở nơi khác" as O
+rectangle "**HardwareHub**\nBán hàng, kho, công nợ, quỹ, báo cáo\ncho cửa hàng sắt thép và vật tư" as S #E4EDF2
+rectangle "**Máy in**\nK80, A5" as P
+rectangle "**Máy quét mã vạch**\n(gõ như bàn phím)" as B
+rectangle "**Tệp Excel**\ndanh mục, số dư đầu" as X
+rectangle "**Cloudflare**\nAccess, Workers, D1, Tunnel" as CF #FDF3D3
+rectangle "**LogHub**\nnhận log (tùy chọn)" as L #FDF3D3
+C --> S : bán hàng, thu nợ,\nkết toán
+M --> S : quản trị trên web
+O --> CF : xem web từ xa
+CF --> S : chuyển yêu cầu
+B --> S : mã hàng
+S --> P : hóa đơn, phiếu
+S --> X : nhập, xuất
+S --> CF : bản sao báo cáo
+S --> L : log
+@enduml

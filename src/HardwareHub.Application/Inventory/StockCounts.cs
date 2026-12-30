@@ -95,27 +95,19 @@ internal sealed class RecordStockCountsHandler(IRepository<StockCount> counts) :
     }
 }
 
-/// <summary>Chủ duyệt chênh lệch → sinh điều chỉnh kho. Người kiểm không có quyền duyệt thì nhập tài khoản chủ.</summary>
-public sealed record ApproveStockCountCommand(Guid CountId, string? Note, ApprovalCredentials? Approval = null) : ICommand<int>, IRequirePermission
+/// <summary>Người có quyền duyệt kiểm kho duyệt chênh lệch → sinh điều chỉnh kho.</summary>
+public sealed record ApproveStockCountCommand(Guid CountId, string? Note) : ICommand<int>, IRequirePermission
 {
-    public Permission RequiredPermission => Permission.AdjustStock;
+    public Permission RequiredPermission => Permission.ApproveStockCount;
 }
 
-internal sealed class ApproveStockCountHandler(IRepository<StockCount> counts, IApprovalService approvals, ICurrentUser user, IClock clock)
+internal sealed class ApproveStockCountHandler(IRepository<StockCount> counts, ICurrentUser user, IClock clock)
     : ICommandHandler<ApproveStockCountCommand, int>
 {
     public async Task<int> HandleAsync(ApproveStockCountCommand cmd, CancellationToken ct)
     {
         var count = await counts.FindAsync(cmd.CountId, ct) ?? throw new NotFoundException("phiếu kiểm kho", cmd.CountId);
-        var by = user.UserId;
-        if (!user.Can(Permission.ApproveStockCount))
-        {
-            if (cmd.Approval is null) throw new ApprovalRequiredException("Duyệt chênh lệch kiểm kho cần chủ cửa hàng.");
-            var approver = await approvals.VerifyAsync(cmd.Approval, ct);
-            if (!approver.Can(Permission.ApproveStockCount)) throw new ForbiddenException("Tài khoản duyệt không có quyền duyệt kiểm kho.");
-            by = approver.Id;
-        }
-        count.Approve(by, clock.Now, cmd.Note);
+        count.Approve(user.UserId, clock.Now, cmd.Note);
         return count.VarianceLines;
     }
 }

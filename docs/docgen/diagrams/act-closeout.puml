@@ -1,0 +1,31 @@
+@startuml
+!include _style.puml
+|Thu ngân|
+start
+:Ghi nốt khoản chi vặt chưa ghi;
+:Đếm tiền trong két theo từng mệnh giá,
+gồm cả tiền dự phòng;
+note right
+  App không hiện tiền lý thuyết
+  hay doanh thu trước khi lưu
+  (đếm mù).
+end note
+:Bấm Lưu, xác nhận tổng tiền đếm;
+|Máy chủ|
+:Khóa ca, tính tiền lý thuyết =
+dự phòng + tiền mặt thu vào - tiền mặt chi ra;
+:Lưu số đếm và tiền lệch;
+if (Lệch quá ngưỡng, xóa nhiều món,
+trả hàng ngay sau khi bán?) then (có)
+  :Đánh dấu ca đáng chú ý
+  trên web;
+else (không)
+endif
+:Gửi bản sao báo cáo;
+|Thu ngân|
+:App lưu phiếu kết toán PDF A5,
+hiện số lệch, mở ca mới;
+:Nộp tiền = tiền đếm được
+trừ tiền dự phòng;
+stop
+@enduml

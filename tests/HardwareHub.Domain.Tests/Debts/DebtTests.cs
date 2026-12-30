@@ -27,16 +27,16 @@ public class DebtTests
     }
 
     [Fact]
-    public void Chosen_invoice_is_paid_instead_of_oldest()
+    public void Returned_goods_pay_off_their_own_invoice_before_older_ones()
     {
         var older = Item("HD-0001", 1, 500_000);
         var newer = Item("HD-0002", 5, 800_000);
 
-        DebtPayment.Record("PT-0001", PartyType.Customer, Customer, new Money(300_000), PaymentMethod.Cash,
-            [older, newer], Guid.NewGuid(), DateTime.Now, chosenItemIds: [newer.Id]);
+        DebtPayment.ReturnCredit("TH-0001", PartyType.Customer, Customer, new Money(900_000), [older, newer],
+            newer.SourceDocumentId, Guid.NewGuid(), DateTime.Now, "Trả hàng");
 
-        older.Outstanding.ShouldBe(new Money(500_000));
-        newer.Outstanding.ShouldBe(new Money(500_000));
+        newer.IsSettled.ShouldBeTrue();
+        older.Outstanding.ShouldBe(new Money(400_000));
     }
 
     [Fact]

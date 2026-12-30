@@ -4,6 +4,8 @@ const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 
 export const money = (value: number) => number.format(value) + "đ";
+/** Số 0 trong bảng tiền viết thành gạch ngang, để mắt chỉ dừng ở những số đáng xem. */
+export const moneyOrDash = (value: number) => (value === 0 ? "–" : money(value));
 export const quantity = (value: number) => number.format(value);
 export const percent = (value: number) => (value * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
 
@@ -31,7 +33,20 @@ export function addDays(iso: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** Đọc ngày người Việt gõ: 5/12/2026, 05-12-26 hoặc 05122026. Không có ngày đó trong lịch thì trả null. */
+export function parseDate(text: string): string | null {
+  const match = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4}|\d{2})$/.exec(text.trim()) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const [day, month, year] = [match[1].padStart(2, "0"), match[2].padStart(2, "0"), match[3].length === 2 ? `20${match[3]}` : match[3]];
+  const iso = `${year}-${month}-${day}`;
+  const value = new Date(iso + "T00:00:00Z");
+  return !Number.isNaN(value.getTime()) && value.toISOString().startsWith(iso) ? iso : null;
+}
+
 export const monthStart = (iso: string) => iso.slice(0, 8) + "01";
+
+/** Thuộc tính cho ô nhập số lẻ: gõ sai kiểu thì trình duyệt báo ngay, thay vì số bị hiểu thành trống hoặc 0. */
+export const decimalInput = { inputMode: "decimal", pattern: "\\s*-?\\d+([.,]\\d+)?\\s*", title: "Gõ số, không tách hàng nghìn. Phần lẻ gõ dấu phẩy, ví dụ 1234,5" } as const;
 
 /** Đọc số người Việt hay gõ: "7,21" hoặc "7.21" là số lẻ. Không phải số thì trả null. */
 export function parseDecimal(text: string): number | null {

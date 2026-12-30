@@ -1,0 +1,29 @@
+@startuml
+!include _style.puml
+participant "App" as A
+participant "Pipeline" as P
+participant "CheckoutOrder\nHandler" as H
+participant "Bộ xử lý sự kiện\nkho, nợ, quỹ" as E
+database "SQL\nServer" as D
+A -> P : POST /cart/checkout\nIdempotency-Key, ExpectedTotal
+P -> P : quyền, kiểm tra dữ liệu
+P -> D : BEGIN TRANSACTION
+P -> D : giữ khóa chống lặp
+alt khóa đã dùng, nội dung giống
+  P --> A : trả lại kết quả lần trước
+else lần đầu
+  P -> H : CheckoutOrderCommand
+  H -> D : đọc giỏ, ca, hàng, giá
+  H -> H : tính lại giá, so với ExpectedTotal,\nkiểm tra hạn mức nợ
+  H -> D : cấp số hóa đơn yyyyMMdd.NNNN
+  H --> P : hóa đơn Hoàn tất, sự kiện SaleCompleted
+  P -> E : phát SaleCompleted
+  E -> D : trừ kho, ghi nợ, ghi tiền vào ca
+  P -> D : nhật ký thao tác, lưu kết quả theo khóa
+  P -> D : COMMIT
+  P --> A : số hóa đơn, tổng, đã trả, còn nợ
+end
+A -> P : POST /invoices/{id}/print
+P --> A : dữ liệu in, số lần in
+A -> A : vẽ và gửi máy in
+@enduml

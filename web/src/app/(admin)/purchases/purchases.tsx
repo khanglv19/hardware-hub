@@ -9,7 +9,7 @@ import { DataTable, RowButton } from "@/components/data-table";
 import { DateRange } from "@/components/date-range";
 import { Button, buttonClass, DetailRow, ErrorNote, inputClass, PageHeader, Panel, Sheet, SuccessNote } from "@/components/ui";
 import { api } from "@/lib/api";
-import { addDays, dateTime, methodName, money, quantity, todayIso } from "@/lib/format";
+import { addDays, dateTime, methodName, money, moneyOrDash, quantity, todayIso } from "@/lib/format";
 import type { PurchaseDetail, PurchaseListItem, Supplier } from "@/lib/types";
 
 const LIMIT = 500;
@@ -60,13 +60,18 @@ export function Purchases() {
             rowKey={(p) => p.id}
             empty="Không có phiếu nhập nào trong khoảng này."
             columns={[
-              { header: "Số phiếu", cell: (p) => <RowButton onClick={() => setOpenId(p.id)}>{p.number}</RowButton> },
+              { header: "Số phiếu", cell: (p) => (
+                <>
+                  <RowButton onClick={() => setOpenId(p.id)}>{p.number}</RowButton>
+                  <span className="block text-muted sm:hidden">{dateTime(p.receivedAt)}</span>
+                </>
+              ) },
               { header: "Lúc", hideBelow: "sm", cell: (p) => dateTime(p.receivedAt) },
               { header: "Nhà cung cấp", wrap: true, cell: (p) => p.supplierName },
               { header: "Số phiếu giao", hideBelow: "lg", cell: (p) => p.supplierReference },
               { header: "Tổng tiền", right: true, cell: (p) => <span className="font-medium">{money(p.total)}</span> },
-              { header: "Trả ngay", right: true, hideBelow: "md", cell: (p) => money(p.paid) },
-              { header: "Ghi nợ", right: true, hideBelow: "md", cell: (p) => money(p.payable) },
+              { header: "Trả ngay", right: true, hideBelow: "md", cell: (p) => moneyOrDash(p.paid) },
+              { header: "Ghi nợ", right: true, hideBelow: "md", cell: (p) => moneyOrDash(p.payable) },
             ]}
           />
         </Panel>

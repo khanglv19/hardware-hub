@@ -1,0 +1,84 @@
+@startuml
+!include _style.puml
+skinparam linetype polyline
+skinparam defaultTextAlignment left
+entity "partners.Customers" as partners_Customers {
+  PK Id
+  --
+  Code
+  CreditLimit
+  Name
+  Tier
+}
+entity "partners.CustomerProjects" as partners_CustomerProjects {
+  PK Id
+  --
+  FK CustomerId ?
+  Name
+}
+entity "partners.Suppliers" as partners_Suppliers {
+  PK Id
+  --
+  Code
+  Name
+}
+entity "debts.DebtItems" as debts_DebtItems {
+  PK Id
+  --
+  OriginalAmount
+  PartyId
+  PartyType
+  SettledAmount
+  SourceDocumentId ?
+}
+entity "debts.DebtPayments" as debts_DebtPayments {
+  PK Id
+  --
+  Amount
+  Kind
+  Method ?
+  Number
+  PartyId
+  PartyType
+}
+entity "debts.DebtAllocations" as debts_DebtAllocations {
+  PK Id
+  --
+  Amount
+  FK DebtItemId
+  FK DebtPaymentId ?
+}
+entity "cash.Shifts" as cash_Shifts {
+  PK Id
+  --
+  FK CashierId
+  CountedCash ?
+  OpeningCash
+  Status
+}
+entity "cash.CashTransactions" as cash_CashTransactions {
+  PK Id
+  --
+  Amount
+  Direction
+  Method
+  FK ShiftId ?
+}
+entity "identity.Users" as identity_Users {
+  PK Id
+  --
+  Username
+}
+entity "identity.LoginSessions" as identity_LoginSessions {
+  PK Id
+  --
+  TokenHash
+  FK UserId
+}
+cash_Shifts |o--o{ cash_CashTransactions
+identity_Users ||--o{ cash_Shifts
+debts_DebtItems ||--o{ debts_DebtAllocations
+debts_DebtPayments |o--o{ debts_DebtAllocations
+identity_Users ||--o{ identity_LoginSessions
+partners_Customers |o--o{ partners_CustomerProjects
+@enduml

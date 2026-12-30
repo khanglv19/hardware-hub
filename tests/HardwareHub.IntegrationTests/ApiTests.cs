@@ -7,6 +7,7 @@ using HardwareHub.Application.Cash;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Partners;
+using HardwareHub.Application.Pricing;
 using HardwareHub.Application.Purchasing;
 using HardwareHub.Application.Sales;
 using HardwareHub.Contracts;
@@ -57,7 +58,7 @@ public sealed partial class ApiTests : IAsyncLifetime
 
         var admin = new Admin(owner);
         _product = await SendAs(admin, new CreateProductCommand("LED9", "Bóng đèn LED 9W", "cái", [], [new PriceInput("cái", PriceTier.Retail, 45_030)], []));
-        await SendAs(admin, new OpenShiftCommand(0));
+        await SendAs(admin, new EnsureShiftOpenCommand());
         var supplier = await SendAs(admin, new SaveSupplierCommand(null, null, "Rạng Đông", null, null, null));
         await SendAs(admin, new SaveUserCommand(null, "lan", "Chị Lan", Role.Cashier, true, "thungan1"));
         await _cashier.SignInAsync("lan", "thungan1");
@@ -96,7 +97,7 @@ public sealed partial class ApiTests : IAsyncLifetime
 
     private static string NewKey() => Guid.NewGuid().ToString("N");
     private static CheckoutRequest Pay(CartDto cart, long amount, PaymentMethod method = PaymentMethod.Cash) => new(cart.Total, [new CheckoutPayment(method, amount)]);
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private static DateOnly Today => DateOnly.FromDateTime(ShopTime.Now);
 
     [Fact]
     public async Task Counter_day_over_http()
@@ -128,11 +129,77 @@ public sealed partial class ApiTests : IAsyncLifetime
         refund.Refund.ShouldBe(45_000);
 
         // Chi vặt rồi kết toán: đếm 1 tờ 50.000đ; doanh thu và chênh lệch chỉ có sau khi lưu
-        await _cashier.RecordExpenseAsync(10_000, "Mua nước", NewKey());
+        var typo = await _cashier.RecordExpenseAsync(100_000, "Mua nước", NewKey());
+        await _cashier.CancelExpenseAsync(typo.Number, "Gõ dư một số 0", NewKey());
+        var water = await _cashier.RecordExpenseAsync(10_000, "Mua nước", NewKey());
+        (await _cashier.GetMyExpensesAsync()).ShouldBe([typo with { CancelReason = "Gõ dư một số 0" }, water]);
         var shift = await _cashier.EnsureShiftAsync();
         var result = await _cashier.CloseShiftAsync([new CashCountLine(50_000, 1)], NewKey());
         result.ShiftId.ShouldBe(shift.ShiftId);
         result.Variance.ShouldBe(50_000 - (shift.Float + 135_000 - 45_000 - 10_000));
+        using var web = await WebAsync();
+        (await GetAsync<List<ShiftExpenseDto>>(web, $"shift-reviews/{shift.ShiftId}/expenses")).ShouldBe(result.Expenses);
+    }
+
+    [Fact]
+    public async Task Cashier_finds_a_product_code_by_name_and_sees_everything_but_the_cost()
+    {
+        using var web = await WebAsync();
+        var category = (await ReadAsync<Saved>(await PostAsync(web, "categories", new { name = "Ống nước" }))).Id;
+        var brand = (await ReadAsync<Saved>(await PostAsync(web, "brands", new { name = "Bình Minh" }))).Id;
+        var pipe = await ReadAsync<ProductDetailDto>(await PostAsync(web, "products", new
+        {
+            code = "", name = "Ống PVC 21", baseUnit = "cây", categoryId = category, brandId = brand, units = new[] { new { name = "bó", factor = 10 } },
+            prices = new[] { new { unitName = "cây", tier = "Retail", price = 30_000 }, new { unitName = "cây", tier = "Dealer", price = 26_000 } },
+        }));
+        ProductUpdateRequest Pipe(bool discontinued) => new("Ống PVC 21", "ống nhựa 21", "dày 1,6mm", category, brand, 8, "Kệ 3", true, true, discontinued,
+            pipe.Units.Select(u => new UnitEdit(u.Id, u.Name, u.Factor)).ToList(), discontinued ? [] : ["8930001"]);
+        (await PutAsync(web, $"products/{pipe.Id}", Pipe(discontinued: false))).EnsureSuccessStatusCode();
+        await PostAsync(web, "promotions", new PromotionRequest("Khai trương", Today, Today, PromotionKind.Percent, 10, true, [pipe.Id]));
+
+        // Không nhớ mã: gõ tên không dấu, tên gọi khác, quét mã vạch hoặc lọc theo nhóm đều ra
+        foreach (var text in new[] { "ong 21", "nhua 21", "8930001", pipe.Code })
+            (await _cashier.LookupProductsAsync(text)).ShouldHaveSingleItem().Product.Code.ShouldBe(pipe.Code, text);
+        var found = (await _cashier.LookupProductsAsync("", category)).ShouldHaveSingleItem();
+        found.Prices[pipe.Units.Single(u => u.IsBase).Id].Price.ShouldBe(27_000);
+        found.Product.Category.ShouldBe("10 · Ống nước");
+        (await _cashier.LookupProductsAsync("8930001", Guid.NewGuid())).ShouldHaveSingleItem("quét mã vạch thì bỏ qua nhóm đang lọc");
+        (await _cashier.LookupProductsAsync("")).Count.ShouldBe(2);
+        (await _cashier.LookupProductsAsync("", skip: 1, take: 1)).ShouldHaveSingleItem().Product.Code.ShouldBe("LED9");
+        (await _cashier.GetCategoriesAsync()).ShouldHaveSingleItem().Id.ShouldBe(category);
+
+        var info = await _cashier.GetProductInfoAsync(pipe.Id);
+        (info.Code, info.Name, info.Aliases, info.Specification).ShouldBe((pipe.Code, "Ống PVC 21", "ống nhựa 21", "dày 1,6mm"));
+        (info.Category, info.Brand, info.Location, info.MinStock).ShouldBe(("10 · Ống nước", "Bình Minh", "Kệ 3", 8));
+        (info.SoldByWeight, info.AllowCutting, info.IsDiscontinued, info.OnHand).ShouldBe((true, true, false, 0));
+        info.Barcodes.ShouldBe(["8930001"]);
+        info.Units.Select(u => (u.Name, u.Factor, u.Price?.RegularPrice, u.Price?.Price, u.Price?.PromotionName))
+            .ShouldBe([("cây", 1, 30_000L, 27_000L, "Khai trương"), ("bó", 10, null, null, null)]);
+
+        // Giá vốn và giá của nhóm khách khác không được gửi xuống quầy
+        using var counter = await WebAsync("lan", "thungan1");
+        var raw = await counter.GetStringAsync($"/api/v1/products/{pipe.Id}/info");
+        raw.ShouldNotContain("cost", Case.Insensitive);
+        raw.ShouldNotContain("26000");
+        (await counter.GetAsync($"/api/v1/products/{Guid.NewGuid()}/info")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        // Hàng ngừng bán vẫn tra được và có ghi rõ
+        (await PutAsync(web, $"products/{pipe.Id}", Pipe(discontinued: true))).EnsureSuccessStatusCode();
+        (await _cashier.LookupProductsAsync("ong 21")).ShouldHaveSingleItem().Product.IsDiscontinued.ShouldBeTrue();
+        (await _cashier.SearchProductsAsync("ong 21")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Search_puts_names_that_start_with_the_typed_words_first()
+    {
+        using var web = await WebAsync();
+        foreach (var (code, name, aliases) in new[] { ("210008", "Xi phông chậu rửa", "ống xả"), ("300001", "Ống PVC 21", ""), ("300002", "Kìm 210008 mm", "") })
+            (await PostAsync(web, "products", new { code, name, aliases, baseUnit = "cái" })).EnsureSuccessStatusCode();
+
+        // Mã 210008 bắt đầu bằng 21 và xi phông có tên gọi khác là ống xả, nhưng người tìm "ong 21" cần ống 21
+        (await _cashier.LookupProductsAsync("ong 21")).Select(p => p.Product.Code).ShouldBe(["300001", "210008"]);
+        (await _cashier.LookupProductsAsync("210008")).Select(p => p.Product.Code).ShouldBe(["210008", "300002"], "gõ đúng mã thì món đó đứng đầu");
+        (await _cashier.LookupProductsAsync("")).Select(p => p.Product.Code).ShouldBe(["210008", "300001", "300002", "LED9"]);
     }
 
     [Fact]

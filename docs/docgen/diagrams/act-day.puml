@@ -1,0 +1,32 @@
+@startuml
+!include _style.puml
+|Chủ, quản lý (web)|
+start
+:Cập nhật hàng, giá, khuyến mãi,
+khách hàng, hạn mức nợ;
+|Thu ngân (app)|
+:Đăng nhập, vào Bán hàng.
+Chưa có ca thì ca tự mở;
+repeat
+  :Bán hàng, thu nợ,
+  nhận hàng trả, ghi chi vặt;
+|Chủ, quản lý (web)|
+  :Nhập hàng, trả nhà cung cấp,
+  kiểm kho khi cần;
+|Thu ngân (app)|
+repeat while (Hết giờ bán?) is (chưa) not (rồi)
+:Tính tiền hoặc bỏ hết giỏ hàng,
+đơn treo (còn thì không đăng xuất,
+không tắt app được);
+:Đếm tiền theo mệnh giá,
+lưu kết toán;
+|Máy chủ|
+:Tính tiền lý thuyết, tiền lệch,
+đánh dấu ca đáng chú ý;
+:Gửi bản sao báo cáo
+lên Cloudflare;
+|Chủ, quản lý (web)|
+:Soi các ca bán hàng,
+nhật ký tại quầy;
+stop
+@enduml

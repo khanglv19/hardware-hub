@@ -55,8 +55,6 @@ public sealed class Promotion : AggregateRoot
         foreach (var id in ids.Where(id => _items.All(i => i.ProductId != id))) _items.Add(PromotionItem.Create(id));
     }
 
-    public bool IsRunningOn(DateOnly day) => IsActive && StartDate <= day && day <= EndDate;
-
     /// <summary>Giá sau khuyến mãi của một đơn vị bán có hệ số quy đổi <paramref name="factor"/>, không âm.</summary>
     public long Apply(long price, decimal factor)
     {

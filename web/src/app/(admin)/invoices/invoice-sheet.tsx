@@ -29,7 +29,7 @@ export function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void 
       {i && (
         <div className="space-y-5 text-sm">
           {i.status === "Cancelled" && (
-            <div className="rounded bg-oxide-wash px-3 py-2 text-oxide">
+            <div className="rounded-xl bg-oxide-wash px-3 py-2 text-oxide">
               <p className="font-medium">
                 {i.cancelledBy} đã hủy lúc {i.cancelledAt && dateTime(i.cancelledAt)}
               </p>
@@ -126,7 +126,7 @@ function CancelForm({ invoice, onDirty, onDone }: { invoice: InvoiceDetail; onDi
 
   return (
     <form
-      className="space-y-4 rounded border border-oxide/40 p-4"
+      className="space-y-4 rounded-xl border border-oxide/40 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         cancel.mutate();

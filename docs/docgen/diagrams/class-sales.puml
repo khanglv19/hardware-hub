@@ -1,0 +1,53 @@
+@startuml
+!include _style.puml
+class CounterOrder {
+  Number, CashierId, CustomerId
+  Status, HeldAt, InvoiceId
+  --
+  AddItem(), ChangeQuantity()
+  RemoveLine(), Hold(), Resume()
+  Discard(), MarkPaid()
+}
+class CounterOrderLine {
+  ProductId, ProductUnitId
+  Quantity, Position
+}
+class CounterAction {
+  At, Kind, ShiftId
+  QuantityBefore, QuantityAfter
+}
+class SalesInvoice {
+  Number, Status, ShiftId
+  RoundingDiscount, PrintCount
+  /Subtotal, /Total
+  /PaidAmount, /DebtAmount
+  --
+  AddLine(), RoundTotal()
+  Complete(), Cancel()
+}
+class SalesInvoiceLine {
+  Quantity, ConversionFactor
+  UnitPrice, PriceSource
+  /BaseQuantity, /Amount
+}
+class SalesPayment {
+  Method
+  Amount
+}
+class SalesReturn {
+  Number, InvoiceId, Reason
+  RefundMethod, ReturnFee
+  /RefundAmount
+}
+class SalesReturnLine {
+  InvoiceLineId, Quantity
+  UnitPrice, Restock
+}
+CounterOrder "1" *-- "*" CounterOrderLine
+CounterOrder "1" .. "*" CounterAction : ghi nhật ký
+CounterOrder "1" -right- "0..1" SalesInvoice : thanh toán thành
+SalesInvoice "1" *-- "1..*" SalesInvoiceLine
+SalesInvoice "1" *-- "*" SalesPayment
+SalesInvoice "0..1" -right- "*" SalesReturn
+SalesReturn "1" *-- "1..*" SalesReturnLine
+@enduml

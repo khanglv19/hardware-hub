@@ -21,9 +21,9 @@ export function Stock() {
   return (
     <>
       <PageHeader title="Tồn kho" />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo mã hoặc tên hàng" value={search} onChange={setSearch} />
-        <Checkbox label="Chỉ hàng sắp hết hoặc tồn âm" checked={onlyLow} onChange={setOnlyLow} />
+        <Checkbox boxed label="Chỉ hàng sắp hết hoặc tồn âm" checked={onlyLow} onChange={setOnlyLow} />
       </div>
       <Panel title={stock.data && `${stock.data.length} mặt hàng${seesCost ? `, trị giá ${money(stock.data.reduce((n, s) => n + s.value, 0))}` : ""}`}>
         <StockTable rows={stock.data} showCost={seesCost} empty={onlyLow ? "Không có mặt hàng nào sắp hết." : "Không tìm thấy mặt hàng nào."} error={stock.error} busy={stock.isPlaceholderData} />

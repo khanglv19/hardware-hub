@@ -6,7 +6,6 @@ public enum ShiftStatus
 {
     Open = 1,
     Closed = 2,    // Thu ngân đã đếm tiền và chốt
-    Confirmed = 3, // Chủ đã xem và xác nhận chênh lệch
 }
 
 public enum CashDirection
@@ -20,7 +19,7 @@ public enum CashCategory
     Sale = 1,
     DebtCollection = 2,
     SupplierPayment = 4,
-    Expense = 5,     // Chi vặt: xăng, ăn uống, bốc vác thuê
+    Expense = 5,     // Chi vặt: xăng, ăn uống, bốc vác thuê; chiều thu là hủy khoản ghi nhầm
     SaleRefund = 6,
     SupplierRefund = 7, // NCC hoàn tiền khi trả hàng
     Other = 9,
@@ -40,21 +39,18 @@ public sealed class Shift : AggregateRoot
     public ShiftStatus Status { get; private set; }
     public DateTime? ClosedAt { get; private set; }
     public Money? CountedCash { get; private set; }
+    /// <summary>Không còn dùng: chênh lệch in trên phiếu, không bắt ghi lý do. Giữ cột để không mất dữ liệu cũ.</summary>
     public string? VarianceNote { get; private set; }
 
     /// <summary>Số tờ từng mệnh giá lúc kết toán, dạng "500000x5;200000x11" (để in lại phiếu kết toán).</summary>
     public string? CashCount { get; private set; }
+    /// <summary>Không còn dùng: đã bỏ bước chủ xác nhận ca. Giữ cột để không mất dữ liệu cũ.</summary>
     public Guid? ConfirmedBy { get; private set; }
 
     public IReadOnlyList<CashTransaction> Transactions => _transactions;
 
     public Money ExpectedCash => OpeningCash + _transactions
         .Where(t => t.Method == PaymentMethod.Cash)
-        .Aggregate(Money.Zero, (s, t) => s + t.SignedAmount);
-
-    /// <summary>Tiền không qua két: chuyển khoản, MoMo, ZaloPay.</summary>
-    public Money TotalBankTransfer => _transactions
-        .Where(t => !t.Method.IsCash())
         .Aggregate(Money.Zero, (s, t) => s + t.SignedAmount);
 
     public Money? Variance => CountedCash is { } counted ? counted - ExpectedCash : null;
@@ -78,23 +74,40 @@ public sealed class Shift : AggregateRoot
         return tx;
     }
 
+    /// <summary>Chi vặt của ca, khoản đã hủy vẫn còn trong danh sách kèm lý do.</summary>
+    public IReadOnlyList<ShiftExpense> Expenses => _transactions
+        .Where(t => t is { Category: CashCategory.Expense, Direction: CashDirection.Out })
+        .OrderBy(t => t.OccurredAt).ThenBy(t => t.DocumentNumber)
+        .Select(t => new ShiftExpense(t.DocumentNumber ?? "", t.OccurredAt, t.Amount, t.Note ?? "", CancellationOf(t.DocumentNumber)?.Note))
+        .ToList();
+
+    public Money ExpenseTotal => Expenses.Where(e => e.CancelReason is null).Aggregate(Money.Zero, (s, e) => s + e.Amount);
+
+    /// <summary>Chi vặt lấy tiền trong két: xăng, ăn uống, thuê bốc vác.</summary>
+    public void RecordExpense(Money amount, string note, string number, DateTime at) =>
+        Record(CashDirection.Out, CashCategory.Expense, PaymentMethod.Cash, amount, at, note, number);
+
+    /// <summary>Ghi nhầm thì hủy kèm lý do: thêm một dòng thu lại đúng số tiền, dòng cũ giữ nguyên để quản trị thấy.</summary>
+    public void CancelExpense(string number, string reason, DateTime at)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Hủy khoản chi cần ghi lý do.");
+        var expense = Expenses.FirstOrDefault(e => e.Number == number) ?? throw new DomainException($"Không tìm thấy khoản chi {number} trong ca này.");
+        if (expense.CancelReason is not null) throw new DomainException($"Khoản chi {number} đã hủy rồi.");
+        Record(CashDirection.In, CashCategory.Expense, PaymentMethod.Cash, expense.Amount, at, reason, number);
+    }
+
+    private CashTransaction? CancellationOf(string? number) => number is null ? null
+        : _transactions.FirstOrDefault(t => t is { Category: CashCategory.Expense, Direction: CashDirection.In } && t.DocumentNumber == number);
+
     /// <summary>Kết toán: chốt tiền mặt đếm được. Chênh lệch in trên phiếu kết toán để chủ xem, không bắt ghi lý do.</summary>
-    public void Close(Money countedCash, string? varianceNote, DateTime now, string? cashCount = null)
+    public void Close(Money countedCash, DateTime now, string? cashCount = null)
     {
         if (Status != ShiftStatus.Open) throw new DomainException("Ca này đã chốt.");
         CountedCash = Guard.NotNegative(countedCash, "Tiền mặt đếm được");
-        VarianceNote = string.IsNullOrWhiteSpace(varianceNote) ? null : varianceNote.Trim();
         CashCount = cashCount;
         ClosedAt = now;
         Status = ShiftStatus.Closed;
         Raise(new ShiftClosed(Id, CashierId, ExpectedCash, countedCash, now));
-    }
-
-    public void Confirm(Guid ownerId)
-    {
-        if (Status != ShiftStatus.Closed) throw new DomainException("Chỉ xác nhận được ca đã chốt.");
-        ConfirmedBy = ownerId;
-        Status = ShiftStatus.Confirmed;
     }
 }
 
@@ -125,5 +138,8 @@ public sealed class CashTransaction : Entity
         };
     }
 }
+
+/// <param name="CancelReason">Khác null là khoản này đã hủy, tiền đã tính trả lại két.</param>
+public sealed record ShiftExpense(string Number, DateTime SpentAt, Money Amount, string Note, string? CancelReason);
 
 public sealed record ShiftClosed(Guid ShiftId, Guid CashierId, Money ExpectedCash, Money CountedCash, DateTime OccurredAt) : IDomainEvent;

@@ -1,0 +1,25 @@
+@startuml
+!include _style.puml
+skinparam wrapWidth 260
+rectangle "Ngoài cùng: giao diện và vào ra" as OUT #F3F6F8 {
+  rectangle "**HardwareHub.App**\nWinUI 3, MVVM" as APP
+  rectangle "**web/**\nNext.js, TypeScript" as WEB
+  rectangle "**HardwareHub.Api**\nphiên, quyền, endpoint,\nviệc chạy nền" as API
+}
+rectangle "**HardwareHub.Contracts**\nHardwareHubClient, kiểu gửi và nhận" as CLI
+rectangle "**HardwareHub.Infrastructure**\nEF Core, sao lưu,\nExcel, mật khẩu" as INF
+rectangle "**HardwareHub.Printing**\nvẽ hóa đơn, phiếu\n(QuestPDF)" as PRN
+rectangle "**HardwareHub.Application**\nlệnh, truy vấn, pipeline, cổng (interface)" as APPL #E4EDF2
+rectangle "**HardwareHub.Domain**\nquy tắc nghiệp vụ, không phụ thuộc gì" as DOM #1F4C68;text:white
+APP -down-> CLI
+APP -down-> PRN
+WEB -right-> API : HTTP
+CLI .up.> API : HTTP
+API -down-> CLI
+API -down-> INF
+INF -down-> APPL
+API -down-> PRN
+CLI -down-> APPL : kiểu dữ liệu
+PRN -down-> APPL
+APPL -down-> DOM
+@enduml

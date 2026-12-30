@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNote, Field, inputClass, Panel, SelectField, SuccessNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { parseDecimal } from "@/lib/format";
+import { decimalInput, parseDecimal } from "@/lib/format";
 import { useUnsavedWarning } from "@/lib/unsaved";
 import type { Catalog, ProductDetail } from "@/lib/types";
 
@@ -95,7 +95,7 @@ export function ProductForm({ product, catalog, justCreated }: { product: Produc
           <CatalogSelect label="Thương hiệu" path="brands" items={catalog.brands} value={form.brandId} onChange={(brandId) => set({ brandId })} />
           <TextField label="Tên gọi tắt" className="sm:col-span-2" hint="Để tìm nhanh, cách nhau bằng dấu phẩy: sat 10, phi 10" value={form.aliases} onChange={(aliases) => set({ aliases })} />
           <TextField label="Quy cách" className="sm:col-span-2" value={form.specification} onChange={(specification) => set({ specification })} />
-          <TextField label="Tồn tối thiểu" inputMode="decimal" hint="Tới mức này thì báo sắp hết" value={form.minStock} onChange={(minStock) => set({ minStock })} />
+          <TextField label="Tồn tối thiểu" {...decimalInput} hint="Tới mức này thì báo sắp hết" value={form.minStock} onChange={(minStock) => set({ minStock })} />
           {product && <TextField label="Vị trí trong kho" value={form.location} onChange={(location) => set({ location })} />}
         </div>
 
@@ -111,7 +111,7 @@ export function ProductForm({ product, catalog, justCreated }: { product: Produc
                 </span>
                 <span>bằng</span>
                 <span className="w-28">
-                  <input aria-label={`Một ${u.name || "đơn vị"} bằng bao nhiêu ${form.baseUnit || "đơn vị gốc"}`} className={`${inputClass} text-right`} inputMode="decimal" required placeholder="7,21" value={u.factor} onChange={(e) => setUnit(index, { factor: e.target.value })} />
+                  <input aria-label={`Một ${u.name || "đơn vị"} bằng bao nhiêu ${form.baseUnit || "đơn vị gốc"}`} className={`${inputClass} text-right`} {...decimalInput} required placeholder="7,21" value={u.factor} onChange={(e) => setUnit(index, { factor: e.target.value })} />
                 </span>
                 <span>{form.baseUnit || "đơn vị gốc"}</span>
                 {u.id === null && (

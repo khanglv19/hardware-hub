@@ -5,9 +5,18 @@
   "description": "Tạo file docs/HardwareHub-tai-lieu-du-an.docx. Cần Node 22.18 trở lên.",
   "scripts": {
     "build": "node build.ts",
+    "toc": "node build.ts && node toc.ts && node build.ts",
+    "diagrams": "node diagrams.ts",
     "shots": "node shots.ts",
-    "check": "tsc --noEmit --strict --module nodenext --target esnext --types node --allowImportingTsExtensions --skipLibCheck build.ts shots.ts"
+    "check": "tsc --noEmit --strict --module nodenext --target esnext --types node --allowImportingTsExtensions --skipLibCheck build.ts toc.ts diagrams.ts shots.ts"
   },
-  "dependencies": { "docx": "9.7.1" },
-  "devDependencies": { "@types/node": "^24", "playwright": "1.63.0", "typescript": "^5" }
+  "dependencies": {
+    "docx": "9.7.1",
+    "jszip": "3.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "playwright": "1.63.0",
+    "typescript": "^5"
+  }
 }

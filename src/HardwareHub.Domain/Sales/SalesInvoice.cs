@@ -70,17 +70,6 @@ public sealed class SalesInvoice : AggregateRoot
         return line;
     }
 
-    public void ChangeLineQuantity(Guid lineId, Quantity quantity) { EnsureEditable(); GetLine(lineId).ChangeQuantity(quantity); ResetRounding(); }
-    public void ChangeLinePrice(Guid lineId, Money price) { EnsureEditable(); GetLine(lineId).ChangePrice(price); ResetRounding(); }
-    public void ApplyLineDiscount(Guid lineId, Money discount) { EnsureEditable(); GetLine(lineId).ApplyDiscount(discount); ResetRounding(); }
-
-    public void RemoveLine(Guid lineId)
-    {
-        EnsureEditable();
-        _lines.Remove(GetLine(lineId));
-        ResetRounding();
-    }
-
     public void ApplyOrderDiscount(Money discount)
     {
         EnsureEditable();
@@ -104,18 +93,6 @@ public sealed class SalesInvoice : AggregateRoot
         if (Status is not (SalesInvoiceStatus.Completed or SalesInvoiceStatus.Cancelled))
             throw new DomainException("Chỉ in được hóa đơn đã chốt.");
         return ++PrintCount;
-    }
-
-    public void Hold()
-    {
-        if (Status != SalesInvoiceStatus.Draft) throw new DomainException("Chỉ giữ tạm được đơn đang lập.");
-        Status = SalesInvoiceStatus.OnHold;
-    }
-
-    public void Resume()
-    {
-        if (Status != SalesInvoiceStatus.OnHold) throw new DomainException("Đơn này không ở trạng thái giữ tạm.");
-        Status = SalesInvoiceStatus.Draft;
     }
 
     /// <summary>Chốt đơn: nhận tiền, phần thiếu ghi nợ (nếu khách được phép), phát sinh sự kiện trừ kho.</summary>
@@ -163,9 +140,6 @@ public sealed class SalesInvoice : AggregateRoot
                 _payments.Select(p => new PaymentInput(p.Method, p.Amount)).ToList(),
                 _lines.Select(l => new SoldItem(l.ProductId, l.BaseQuantity)).ToList(), RefundedFrom, refundShiftId));
     }
-
-    private SalesInvoiceLine GetLine(Guid lineId) =>
-        _lines.SingleOrDefault(l => l.Id == lineId) ?? throw new DomainException("Không tìm thấy dòng hàng.");
 
     private void EnsureEditable()
     {

@@ -27,7 +27,14 @@ async function signIn(page: Page) {
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 }
 
-const open = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+/** Menu gập theo nhóm: trang nằm trong nhóm đang đóng thì mở nhóm đó trước. */
+async function open(page: Page, name: string) {
+  const menu = page.getByRole("navigation");
+  const link = page.getByRole("link", { name, exact: true, includeHidden: true });
+  const group = menu.locator("div", { has: link }).getByRole("button", { expanded: false });
+  if ((await group.count()) > 0) await group.click();
+  await menu.getByRole("link", { name, exact: true }).click();
+}
 
 test.beforeAll(async ({ playwright }) => {
   const setup = await playwright.request.newContext();
@@ -42,6 +49,14 @@ test.beforeAll(async ({ playwright }) => {
   expect(created.ok(), await created.text()).toBe(true);
   product = await created.json();
   expect((await counter.put("/api/v1/shifts/current")).ok()).toBe(true);
+  const spend = async (amount: number, note: string) => {
+    const saved = await counter.post("/api/v1/shifts/current/expenses", { data: { amount, note }, headers: { "Idempotency-Key": `e2e-expense-${amount}` } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    return (await saved.json()).number as string;
+  };
+  await spend(30_000, "Ăn uống");
+  const typo = await spend(500_000, "Tiền xăng");
+  expect((await counter.post(`/api/v1/shifts/current/expenses/${typo}/cancel`, { data: { reason: "Gõ dư số 0" }, headers: { "Idempotency-Key": "e2e-huy" } })).ok()).toBe(true);
 });
 
 // Các kịch bản dùng chung dữ liệu tạo ở trên nên chạy lần lượt, một cái hỏng thì dừng
@@ -115,6 +130,44 @@ test("hủy hóa đơn phải chọn nguồn tiền hoàn, báo cáo và nhật 
   await expect(page.getByRole("region", { name: "Nhật ký tại quầy" })).toContainText("Bóng đèn LED 9W");
   await open(page, "Các ca bán hàng");
   await expect(page.getByRole("region", { name: "Các ca bán hàng" })).toContainText("Dì Hoa");
+  await page.getByRole("button", { name: "Xem chi vặt của ca, tổng 30.000đ" }).click();
+  await expect(sheet.getByRole("row", { name: /Ăn uống/ })).toContainText("30.000đ");
+  await expect(sheet.getByRole("row", { name: /Tiền xăng/ })).toContainText("Đã hủy: Gõ dư số 0");
+  await sheet.getByRole("button", { name: "Đóng" }).click();
+});
+
+test("menu mở từng nhóm, ngày gõ kiểu ngày/tháng/năm, bấm cả dòng để xem", async ({ page }) => {
+  const menu = page.getByRole("navigation");
+  const [sales, stock] = ["Bán ra", "Hàng và kho"].map((name) => menu.getByRole("button", { name }));
+  await sales.click();
+  await stock.click();
+  await expect(stock).toHaveAttribute("aria-expanded", "true");
+  await expect(sales).toHaveAttribute("aria-expanded", "false");
+
+  await open(page, "Hóa đơn");
+  await expect(sales).toHaveAttribute("aria-expanded", "true");
+  const from = page.getByLabel("Từ ngày");
+  await from.fill("31/02/2026");
+  await expect(from).toHaveAttribute("aria-invalid", "true"); // không có ngày này
+  await from.fill("1/2/2026");
+  await from.press("Enter");
+  await expect(from).toHaveValue("01/02/2026");
+
+  const row = page.getByRole("row", { name: /Đã hủy/ });
+  await row.getByText("Đã hủy").click();
+  await expect(page.getByRole("dialog")).toContainText("Dì Hoa đã hủy lúc");
+});
+
+test("menu trái cách đều ba mép cả khi trang ngắn, nhóm dài nhất mở ra vẫn không phải cuộn", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 }); // màn hình 1920×1080 đặt cỡ chữ 150%
+  await open(page, "Kiểm kho");
+  const menu = page.getByRole("navigation");
+  const box = await page.getByRole("banner").boundingBox();
+  expect(box).toMatchObject({ x: 12, y: 12, height: 640 - 24 });
+  expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await page.setViewportSize({ width: 1240, height: 640 }); // thu cửa sổ lại một chút thì tiêu đề bảng vẫn ghim
+  await open(page, "Hàng và giá bán");
+  await expect(page.getByRole("columnheader", { name: "Tên hàng" })).toHaveCSS("position", "sticky");
 });
 
 test("khuyến mãi đặt trên web thì quầy bán đúng giá giảm", async ({ page }) => {
@@ -165,6 +218,10 @@ test("nhập hàng, trả hàng và trả nợ nhà cung cấp, chọn tiền c�
   await line.getByLabel("Giá nhập").fill("300000");
   await line.getByLabel("Giá nhập").press("Enter");
   await expect(line).toContainText("Để trống thì lấy 20 cây theo quy đổi");
+  // Số cân gõ sai kiểu thì phải báo, không âm thầm lấy theo quy đổi
+  await line.getByLabel("Số cây thực tế").fill("1.234,5");
+  expect(await line.getByLabel("Số cây thực tế").evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false);
+  await line.getByLabel("Số cây thực tế").fill("");
   await page.getByLabel("Trả ngay").fill("100000");
   await page.getByLabel(/két ca của Dì Hoa/).check();
   await page.getByRole("button", { name: "Lưu và nhập kho" }).click();
@@ -252,7 +309,7 @@ test("nhập Excel phải xem trước, nhập lại không thêm trùng", async
   await choose();
   await expect(page.getByRole("button", { name: "Nhập 0 dòng" })).toBeDisabled();
   await page.getByLabel("File Excel (.xlsx)").setInputFiles({ name: "hong.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("không phải excel") });
-  await expect(page.getByRole("alert").filter({ hasText: "Excel" })).toBeVisible();
+  await expect(page.getByText("Không đọc được file")).toBeVisible();
   const report = page.waitForEvent("download");
   await page.getByRole("button", { name: "Doanh thu và lãi" }).click();
   expect((await report).suggestedFilename()).toMatch(/\.xlsx$/);

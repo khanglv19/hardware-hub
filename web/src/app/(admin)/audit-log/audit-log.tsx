@@ -21,6 +21,7 @@ const actions: Record<string, string> = {
   EnsureShiftOpen: "Mở ca",
   OpenShift: "Mở ca với tiền dự phòng khác",
   RecordExpense: "Chi vặt từ két",
+  CancelExpense: "Hủy khoản chi vặt",
   CloseOutShift: "Kết toán ca",
   CheckoutOrder: "Bán hàng",
   CancelInvoice: "Hủy hóa đơn",

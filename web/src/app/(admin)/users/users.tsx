@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { DataTable, RowButton } from "@/components/data-table";
-import { Badge, Button, Checkbox, ErrorNote, PageHeader, Panel, Sheet, SuccessNote, TextField } from "@/components/ui";
+import { ActionBar, Badge, Button, Checkbox, ErrorNote, PageHeader, Panel, Sheet, SuccessNote, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { SESSION_KEY, useCan, useSession } from "@/lib/session";
 import type { Permission, UserAccount } from "@/lib/types";
@@ -208,11 +208,12 @@ function UserSheet({ user, iAmAdmin, onClose, onSaved }: { user: UserAccount | n
             </>
           )}
         </fieldset>
-        <ErrorNote error={save.error} />
+        <ActionBar notes={<ErrorNote error={save.error} />}>
         <Button type="submit" disabled={locked || save.isPending || (!form.isAdmin && form.permissions.length === 0)}>
           {save.isPending ? "Đang lưu…" : "Lưu tài khoản"}
         </Button>
-        {!form.isAdmin && form.permissions.length === 0 && <p className="text-sm text-muted">Chọn ít nhất một quyền để lưu được.</p>}
+        {!form.isAdmin && form.permissions.length === 0 && <p className="text-muted">Chọn ít nhất một quyền để lưu được.</p>}
+        </ActionBar>
       </form>
     </Sheet>
   );

@@ -14,7 +14,7 @@ export const TABLES: TableInfo[] = [
     name: "cash.CashTransactions",
     about: "Từng khoản tiền vào/ra trong ca (bán hàng, thu nợ, trả nhà cung cấp, chi vặt, hoàn tiền).",
     stores: "Từng khoản tiền vào hoặc ra két trong ca: loại, hình thức, số tiền, chứng từ.",
-    writtenBy: "Tự ghi khi bán, thu nợ, trả hàng, chi vặt; việc trên web chỉ ghi khi chọn tiền lấy từ két của ca.",
+    writtenBy: "Tự ghi khi bán, thu nợ, trả hàng, chi vặt; hủy khoản chi thì thêm dòng ngược lại. Việc trên web chỉ ghi khi chọn tiền lấy từ két của ca.",
     usedBy: "Tính tiền mặt lý thuyết khi kết toán.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
@@ -32,7 +32,7 @@ export const TABLES: TableInfo[] = [
     name: "cash.Shifts",
     about: "Ca làm việc của thu ngân: tiền dự phòng, trạng thái, tiền đếm được, số tờ theo mệnh giá.",
     stores: "Ca của thu ngân: giờ mở, tiền dự phòng đầu ca, trạng thái, giờ chốt, tiền đếm được, số tờ từng mệnh giá.",
-    writtenBy: "App: đăng nhập thì mở ca, kết toán thì chốt ca.",
+    writtenBy: "App: vào Bán hàng hoặc Kết toán mà chưa có ca thì mở ca; kết toán thì chốt ca.",
     usedBy: "Kết toán, web Các ca bán hàng.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
@@ -42,8 +42,8 @@ export const TABLES: TableInfo[] = [
       ["Status", "int", "Trạng thái"],
       ["ClosedAt", "datetime2, có thể trống", "Giờ chốt ca"],
       ["CountedCash", "bigint, có thể trống", "Tiền mặt đếm được"],
-      ["VarianceNote", "nvarchar(500), có thể trống", "Ghi chú chênh lệch"],
-      ["ConfirmedBy", "uniqueidentifier, có thể trống", "Người xác nhận"],
+      ["VarianceNote", "nvarchar(500), có thể trống", "Không còn ghi, giữ cho dữ liệu cũ"],
+      ["ConfirmedBy", "uniqueidentifier, có thể trống", "Không còn ghi, giữ cho dữ liệu cũ"],
       ["RowVersion", "rowversion", "Khóa lạc quan"],
       ["CashCount", "varchar(300), có thể trống", "Số tờ theo mệnh giá"],
     ],
@@ -79,7 +79,7 @@ export const TABLES: TableInfo[] = [
     about: "Mã vạch của mặt hàng, gắn với một đơn vị.",
     stores: "Mã vạch, mỗi mã gắn một đơn vị (quét mã thùng ra đơn vị thùng).",
     writtenBy: "Web: Hàng và giá bán, nhập Excel.",
-    usedBy: "Quét mã ở Bán hàng, Tra cứu giá, Nhập hàng.",
+    usedBy: "Quét mã ở Bán hàng, Tra cứu, Nhập hàng.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Code", "nvarchar(64)", "Mã"],
@@ -106,7 +106,7 @@ export const TABLES: TableInfo[] = [
     about: "Mặt hàng.",
     stores: "Mỗi dòng là một mặt hàng: mã 6 số, tên, tên gọi tắt, quy cách, nhóm, thương hiệu, tồn tối thiểu, vị trí, cách bán (theo cân, cắt lẻ), ngưng bán, chuỗi tìm kiếm không dấu.",
     writtenBy: "Thêm/sửa ở Hàng và giá bán; nhập từ Excel; dữ liệu mẫu.",
-    usedBy: "Tìm hàng ở Bán hàng, Tra cứu giá, Nhập hàng, Trả hàng, Kiểm kho, Khuyến mãi; báo cáo.",
+    usedBy: "Tìm hàng ở Bán hàng, Tra cứu, Nhập hàng, Trả hàng, Kiểm kho, Khuyến mãi; báo cáo.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Code", "nvarchar(50)", "Mã"],
@@ -127,7 +127,7 @@ export const TABLES: TableInfo[] = [
   {
     name: "debts.DebtAllocations",
     about: "Phân bổ một phiếu thu/chi vào từng khoản nợ.",
-    stores: "Một phiếu thu/chi trả cho khoản nợ nào, bao nhiêu (FIFO hoặc chọn tay).",
+    stores: "Một phiếu thu/chi trả cho khoản nợ nào, bao nhiêu. Khoản cũ nhất được trừ trước.",
     writtenBy: "Cùng lúc với DebtPayments.",
     usedBy: "Sao kê, biết khoản nào đã trả hết.",
     columns: [
@@ -259,7 +259,7 @@ export const TABLES: TableInfo[] = [
     about: "Tồn hiện tại và giá vốn bình quân của mỗi mặt hàng.",
     stores: "Tồn hiện tại (theo đơn vị gốc) và giá vốn bình quân của từng mặt hàng. Là số dư tính sẵn để đọc nhanh.",
     writtenBy: "Mọi thao tác làm đổi kho: bán, hủy, nhập, trả, kiểm kho, tồn đầu kỳ.",
-    usedBy: "Số tồn ở Bán hàng/Tra cứu giá, chặn bán âm (nếu tắt), báo cáo tồn.",
+    usedBy: "Số tồn ở Bán hàng/Tra cứu, chặn bán âm (nếu tắt), báo cáo tồn.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -347,7 +347,7 @@ export const TABLES: TableInfo[] = [
     about: "Bảng giá có hiệu lực theo ngày (cũng là lịch sử giá).",
     stores: "Giá bán của một đơn vị: theo nhóm (Lẻ/Thợ/Nhà thầu/Đại lý) hoặc riêng một khách, kèm ngày hiệu lực, lý do, người đổi. Không sửa đè: mỗi lần đổi giá thêm dòng mới, dòng mới nhất có hiệu lực là giá hiện hành.",
     writtenBy: "Lưu giá ở Hàng và giá bán, Đổi giá hàng loạt, nhập Excel.",
-    usedBy: "Tính giá khi bán, Tra cứu giá, Lịch sử giá.",
+    usedBy: "Tính giá khi bán, Tra cứu, Lịch sử giá.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -366,7 +366,7 @@ export const TABLES: TableInfo[] = [
     about: "Mặt hàng thuộc chương trình khuyến mãi.",
     stores: "Mặt hàng nào thuộc chương trình nào.",
     writtenBy: "Web: Khuyến mãi.",
-    usedBy: "Bán hàng và Tra cứu giá áp giá khuyến mãi.",
+    usedBy: "Bán hàng và Tra cứu áp giá khuyến mãi.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["ProductId", "uniqueidentifier", "Mặt hàng → catalog.Products"],
@@ -378,7 +378,7 @@ export const TABLES: TableInfo[] = [
     about: "Chương trình khuyến mãi.",
     stores: "Chương trình khuyến mãi: tên, từ ngày đến ngày, cách giảm (% hoặc số tiền/đơn vị gốc), mức giảm, bật/tắt.",
     writtenBy: "Web: Khuyến mãi.",
-    usedBy: "Bán hàng và Tra cứu giá áp giá khuyến mãi.",
+    usedBy: "Bán hàng và Tra cứu áp giá khuyến mãi.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
       ["Name", "nvarchar(200)", "Tên"],
@@ -483,7 +483,7 @@ export const TABLES: TableInfo[] = [
       ["ShiftId", "uniqueidentifier, có thể trống", "Ca → cash.Shifts"],
       ["OrderId", "uniqueidentifier, có thể trống", "Đơn tại quầy"],
       ["DocumentNumber", "nvarchar(30)", "Số đơn hoặc số hóa đơn"],
-      ["Kind", "int", "1 thêm hàng, 2 tăng, 3 giảm, 4 xóa dòng, 5 xóa cả giỏ, 6 bỏ đơn treo, 7 đổi khách, 8 đổi đơn vị, 9 in lại, 10 treo, 11 mở lại"],
+      ["Kind", "int", "1 thêm hàng, 2 tăng, 3 giảm, 4 xóa dòng, 5 xóa cả giỏ, 6 bỏ đơn treo, 7 đổi khách, 8 đổi đơn vị (chỉ còn trong dữ liệu cũ), 9 in lại, 10 treo, 11 mở lại"],
       ["ProductId", "uniqueidentifier, có thể trống", "Mặt hàng"],
       ["ProductName", "nvarchar(300), có thể trống", "Tên hàng"],
       ["UnitName", "nvarchar(50), có thể trống", "Đơn vị"],
@@ -496,7 +496,7 @@ export const TABLES: TableInfo[] = [
     name: "sales.CounterOrderLines",
     about: "Dòng hàng của giỏ hàng và đơn treo.",
     stores: "Mặt hàng, đơn vị, số lượng đang có trong giỏ.",
-    writtenBy: "Quét hàng, đổi số lượng, đổi đơn vị, xóa dòng.",
+    writtenBy: "Quét hàng, đổi số lượng, xóa dòng.",
     usedBy: "Bán hàng.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
@@ -639,7 +639,7 @@ export const TABLES: TableInfo[] = [
     writtenBy: "Tự ghi mỗi khi một lệnh chạy thành công.",
     usedBy: "Web: Nhật ký thao tác.",
     columns: [
-      ["Id", "bigint", "Khóa chính (Guid v7)"],
+      ["Id", "bigint", "Khóa chính, số tự tăng"],
       ["At", "datetime2", "Thời điểm"],
       ["UserId", "uniqueidentifier", "Người dùng"],
       ["UserName", "nvarchar(100)", "Tên người dùng"],

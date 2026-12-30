@@ -1,0 +1,22 @@
+@startuml
+!include _style.puml
+actor "Thu ngân" as U
+participant "App" as A
+participant "Máy chủ" as S
+database "SQL Server" as D
+participant "Cloudflare" as C
+U -> A : mở Kết toán
+A -> S : PUT /shifts/current
+S --> A : ca đang mở, tiền dự phòng\n(không có doanh thu, tiền lý thuyết)
+U -> A : nhập số tờ từng mệnh giá, bấm Lưu
+A --> U : hỏi lại tổng tiền đếm được
+U -> A : đồng ý
+A -> S : POST /shifts/current/close\nIdempotency-Key
+S -> D : khóa dòng ca, chốt ca,\nlưu số đếm và tiền lệch
+S --> A : doanh thu, tiền lý thuyết,\ntiền lệch, tiền cần nộp
+S -> C : gửi bản sao báo cáo ngay
+A -> A : lưu phiếu kết toán PDF A5
+A -> S : PUT /shifts/current
+S -> D : mở ca mới với tiền dự phòng
+A --> U : "Đã kết toán ca. Chênh lệch ..."
+@enduml

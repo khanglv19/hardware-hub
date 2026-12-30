@@ -347,7 +347,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     /// <summary>
     /// Quét mã vạch (camera hoặc máy quét) hoặc gõ mã 6 số rồi Enter/OK: hàng hiện ở khung chờ để sửa số lượng.
     /// Enter lần nữa, hoặc quét hàng khác, thì hàng đang chờ lên danh sách.
-    /// Muốn xem giá mà không bán thì dùng màn hình Tra cứu giá.
+    /// Muốn xem giá mà không bán thì dùng màn hình Tra cứu.
     /// </summary>
     [RelayCommand]
     private Task SubmitScanAsync(string? code) => RunAsync(async () =>

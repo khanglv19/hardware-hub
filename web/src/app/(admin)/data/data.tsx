@@ -71,13 +71,14 @@ function ImportPanel() {
           />
           <Field label="File Excel (.xlsx)" hint="Nhiều nhất 10 MB. Xem trước xong mới nhập.">
             {(id) => (
+              <span className="relative block">
               <input
                 // Đổi loại hoặc nhập xong thì ô chọn file trở về trống
                 key={`${kind}${file === null}`}
                 id={id}
                 type="file"
                 accept=".xlsx"
-                className={`${inputClass} file:mr-3 file:rounded file:border-0 file:bg-steel-wash file:px-2 file:text-steel`}
+                className="peer sr-only"
                 onChange={(e) => {
                   const chosen = e.target.files?.[0] ?? null;
                   if (chosen === null) return;
@@ -86,6 +87,12 @@ function ImportPanel() {
                   preview.mutate(chosen);
                 }}
               />
+                {/* Nút chọn file có sẵn hiện chữ theo ngôn ngữ của trình duyệt nên vẽ lại bằng tiếng Việt */}
+                <label htmlFor={id} className={`${inputClass} flex cursor-pointer items-center gap-3 peer-focus-visible:outline-3 peer-focus-visible:outline-tape`}>
+                  <span className="rounded-lg bg-steel-wash px-2 font-medium text-steel">Chọn file</span>
+                  <span className="truncate text-muted">{file?.name ?? "Chưa chọn"}</span>
+                </label>
+              </span>
             )}
           </Field>
         </div>
@@ -113,6 +120,7 @@ function ImportPanel() {
                 rows={p.rows}
                 rowKey={(r) => String(r.rowNumber)}
                 empty="File không có dòng dữ liệu nào."
+                pinned={false}
                 columns={[
                   { header: "Dòng", right: true, cell: (r) => r.rowNumber },
                   { header: "Kết quả", cell: (r) => <Badge kind={rowStates[r.status][0]}>{rowStates[r.status][1]}</Badge> },

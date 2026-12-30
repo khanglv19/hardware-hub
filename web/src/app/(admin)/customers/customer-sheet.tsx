@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Checkbox, ErrorNote, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
+import { ActionBar, Button, Checkbox, ErrorNote, MoneyField, SelectField, Sheet, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, TIERS } from "@/lib/format";
 import { useCan } from "@/lib/session";
@@ -77,10 +77,11 @@ export function CustomerSheet({ customer, onClose, onSaved }: { customer: Custom
         )}
         <TextField label="Ghi chú" maxLength={1000} value={form.note} onChange={(note) => set({ note })} />
         {customer && !walkIn && <Checkbox label="Đang giao dịch" checked={form.isActive} onChange={(isActive) => set({ isActive })} />}
-        <ErrorNote error={save.error} />
-        <Button type="submit" disabled={form === initial || save.isPending}>
-          {save.isPending ? "Đang lưu…" : "Lưu khách"}
-        </Button>
+        <ActionBar notes={<ErrorNote error={save.error} />}>
+          <Button type="submit" disabled={form === initial || save.isPending}>
+            {save.isPending ? "Đang lưu…" : "Lưu khách"}
+          </Button>
+        </ActionBar>
       </form>
       {customer && !walkIn && <Projects customerId={customer.id} onDirty={setProjectDirty} />}
     </Sheet>

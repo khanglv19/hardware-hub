@@ -1,0 +1,27 @@
+@startuml
+!include _style.puml
+skinparam wrapWidth 260
+node "Máy tính quầy, Windows 11 x64" as PC {
+  rectangle "Trong phiên của người dùng" as USER {
+    rectangle "**App tính tiền**\nHardwareHub.exe" as APP #E4EDF2
+    rectangle "**Trình duyệt**\n127.0.0.1:5180" as BR #E4EDF2
+  }
+  rectangle "Dịch vụ Windows" as SVC {
+    rectangle "**HardwareHubApi**\nchạy bằng tài khoản ảo\nC:\\Program Files\\HardwareHub\\Api" as API #E4EDF2
+    database "**SQL Server**\nCSDL HardwareHub" as DB
+    rectangle "**cloudflared**" as CFD
+  }
+  rectangle "Tệp trên đĩa\n%LOCALAPPDATA%\\HardwareHub\n(máy in, log của app)\n%PROGRAMDATA%\\HardwareHub\\logs\n(log của máy chủ)\nC:\\HardwareHub\\Backup\n(bản sao lưu)" as FS
+}
+rectangle "**Máy in**\nK80, A5" as PR
+rectangle "**Máy quét**\nUSB" as SC
+rectangle "**Cloudflare**\nAccess, Worker, D1" as CF #FDF3D3
+SC -down-> APP
+APP -up-> PR : driver Windows
+APP -down-> API : HTTP
+BR -down-> API : HTTP
+API -right-> DB
+API -down-> FS
+CFD -down-> CF : chỉ nối ra
+API -down-> CF : HTTPS
+@enduml

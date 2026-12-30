@@ -1,0 +1,53 @@
+@startuml
+!include _style.puml
+class Category {
+  Name, CodePrefix
+}
+class Brand {
+  Name
+}
+class Product {
+  Code, Name, Aliases, SearchKey
+  MinStock, Location
+  SoldByWeight, AllowCutting
+  IsDiscontinued
+  --
+  AddUnit(), AddBarcode()
+  Discontinue(), Reactivate()
+}
+class ProductUnit {
+  Name, Factor, IsBase
+  --
+  ToBase()
+}
+class ProductBarcode {
+  Code, ProductUnitId
+}
+class PriceEntry {
+  Tier, CustomerId, Price
+  EffectiveFrom, Reason
+}
+class Promotion {
+  Name, StartDate, EndDate
+  Kind, Value, IsActive
+  --
+  IsRunningOn(), Apply()
+}
+class PriceResolver <<dịch vụ miền>> {
+  Resolve()
+  ApplyPromotions()
+}
+class PriceRounding <<giá trị>> {
+  UnitPrice()
+  Total()
+}
+Category "0..1" -- "*" Product
+Brand "0..1" -- "*" Product
+Product "1" *-- "1..*" ProductUnit
+Product "1" *-- "*" ProductBarcode
+ProductUnit "1" -- "*" PriceEntry
+Promotion "*" -- "*" Product
+PriceResolver ..> PriceEntry
+PriceResolver ..> Promotion
+
+@enduml

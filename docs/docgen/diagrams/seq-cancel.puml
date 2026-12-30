@@ -1,0 +1,22 @@
+@startuml
+!include _style.puml
+actor "Chủ" as U
+participant "Web" as W
+participant "Máy chủ" as S
+participant "Bộ xử lý\nsự kiện" as E
+database "SQL Server" as D
+U -> W : Hủy hóa đơn, lý do,\nnguồn tiền hoàn
+W -> S : POST /invoices/{id}/cancel
+S -> D : khóa dòng hóa đơn
+alt đã có hàng trả lại
+  S --> W : 422, lập phiếu trả cho phần còn lại
+else hủy được
+  S -> S : hóa đơn chuyển Đã hủy,\nphát SaleCancelled
+  S -> E
+  E -> D : nhập kho lại theo giá vốn lúc bán
+  E -> D : hủy khoản nợ của hóa đơn
+  E -> D : hoàn tiền: ghi chi vào ca được chọn\nhoặc nguồn khác
+  S -> D : nhật ký thao tác, COMMIT
+  S --> W : 204
+end
+@enduml

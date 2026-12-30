@@ -44,7 +44,9 @@ public sealed partial class DebtsViewModel(HardwareHubClient api, PrintService p
     private Task LoadAsync() => RunAsync(async () =>
     {
         var keep = Selected?.PartyId;
-        var list = await api.GetDebtorsAsync(SearchText, OnlyWithDebt);
+        var (text, onlyWithDebt) = (SearchText, OnlyWithDebt);
+        var list = await api.GetDebtorsAsync(text, onlyWithDebt);
+        if (text != SearchText || onlyWithDebt != OnlyWithDebt) return; // đã gõ tiếp, danh sách này cũ rồi
         Debtors.Clear();
         foreach (var d in list) Debtors.Add(d);
         TotalText = $"{list.Count} khách, tổng nợ {Format.Money(list.Sum(d => d.Outstanding))}, quá hạn {Format.Money(list.Sum(d => d.Overdue))}";
@@ -78,12 +80,23 @@ public sealed partial class DebtsViewModel(HardwareHubClient api, PrintService p
         Note = "";
         Amount = 0;
         InfoMessage = info;
+        // Tiền đã ghi ở máy chủ nên in lỗi thì chỉ báo, không để thu ngân tưởng chưa thu mà thu lần nữa
+        string? printError = null;
         if (PrintSlip)
         {
-            var slip = await api.GetDebtReceiptAsync(result.PaymentId);
-            await printer.PrintAsync(new DebtPaymentPrint(slip), PaperSize.K80, slip.Number);
+            try
+            {
+                var slip = await api.GetDebtReceiptAsync(result.PaymentId);
+                await printer.PrintAsync(new DebtPaymentPrint(slip), PaperSize.K80, slip.Number);
+            }
+            catch (Exception ex) when (ex is not SessionExpiredException)
+            {
+                Serilog.Log.Error(ex, "Không in được phiếu thu {Number}", result.Number);
+                printError = "Đã thu tiền nhưng in phiếu lỗi: " + ex.Message;
+            }
         }
         await LoadAsync();
         InfoMessage = info;
+        ErrorMessage = printError ?? ErrorMessage;
     });
 }

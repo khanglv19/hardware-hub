@@ -68,8 +68,6 @@ public class PricingTests
         // Giá không bao giờ âm
         var huge = Promotion.Create("Giảm sâu", day, day, PromotionKind.AmountPerBaseUnit, 100_000, [Guid.NewGuid()]);
         PriceResolver.ApplyPromotions(customer, [huge], 1).Price.Price.ShouldBe(Money.Zero);
-        perKg.IsRunningOn(day.AddDays(1)).ShouldBeFalse();
-        percent.IsRunningOn(day.AddDays(5)).ShouldBeTrue();
     }
 
     [Fact]

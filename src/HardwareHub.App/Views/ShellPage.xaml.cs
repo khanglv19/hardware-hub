@@ -11,7 +11,7 @@ public sealed partial class ShellPage : Page
     private static readonly Dictionary<string, Type> Pages = new()
     {
         ["Pos"] = typeof(PosPage),
-        ["Lookup"] = typeof(PriceLookupPage),
+        ["Lookup"] = typeof(LookupPage),
         ["CloseOut"] = typeof(CloseOutPage),
         ["Debts"] = typeof(DebtsPage),
         ["Returns"] = typeof(ReturnsPage),
@@ -20,12 +20,12 @@ public sealed partial class ShellPage : Page
 
     private readonly INavigationService _navigation = App.Services.GetRequiredService<INavigationService>();
 
-    private object? _pendingParameter;
+    private string? _currentTag;
 
     /// <summary>Shell đang hiển thị, để màn hình khác chuyển sang màn hình khác kèm tham số.</summary>
     public static ShellPage? Current { get; private set; }
 
-    /// <summary>Tính năng cần có để thấy mục menu; mục không có ở đây (Tra cứu giá, Cài đặt) ai cũng dùng được.</summary>
+    /// <summary>Tính năng cần có để thấy mục menu; mục không có ở đây (Tra cứu, Cài đặt) ai cũng dùng được.</summary>
     private static readonly Dictionary<string, Permission> MenuPermissions = new()
     {
         ["Pos"] = Permission.SellAtCounter,
@@ -41,30 +41,29 @@ public sealed partial class ShellPage : Page
         InitializeComponent();
         Current = this;
         _navigation.Attach(ContentFrame);
-        UserText.Text = "Đăng xuất (" + _session.DisplayName + ")";
-        // Thanh menu thu gọn (chỉ biểu tượng) để màn hình rộng hơn; chữ bên cạnh biểu tượng chỉ hiện khi mở menu.
-        SetFooterText(Nav.IsPaneOpen);
-        Nav.PaneOpening += (_, _) => SetFooterText(true);
-        Nav.PaneClosing += (_, _) => SetFooterText(false);
+        ToolTipService.SetToolTip(SignOutButton, $"Đăng xuất tài khoản {_session.DisplayName}");
         ContentFrame.Navigated += OnContentNavigated;
 
         // Chỉ hiện các màn hình người này được admin cho dùng
-        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
+        foreach (var item in MenuItems)
             if (MenuPermissions.TryGetValue((string)item.Tag, out var p) && !_session.Can(p)) item.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         // Đăng nhập xong vào bán hàng ngay (ca tự mở); không được bán thì vào màn hình đầu tiên được dùng
-        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => i.Visibility == Microsoft.UI.Xaml.Visibility.Visible);
+        Select((string)MenuItems.First(i => i.Visibility == Microsoft.UI.Xaml.Visibility.Visible).Tag);
         Keyboard.CloseRequested += (_, _) => KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         Keyboard.ModeChanged += (_, _) => SizeKeyboard();
     }
 
-    private void SetFooterText(bool open)
-    {
-        var v = open ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        UserText.Visibility = v;
-        KeyboardText.Visibility = v;
-    }
+    private bool _signingOut;
 
     private async void OnSignOut(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        if (_signingOut) return; // bấm đúp: mỗi lúc chỉ mở được một hộp thoại
+        _signingOut = true;
+        try { await SignOutAsync(sender); }
+        finally { _signingOut = false; }
+    }
+
+    private async Task SignOutAsync(object sender)
     {
         var dialogs = App.Services.GetRequiredService<IDialogService>();
         // Rời ô đang gõ để giá trị vừa nhập được ghi vào màn hình trước khi kiểm tra việc dở
@@ -109,16 +108,21 @@ public sealed partial class ShellPage : Page
             if (vm?.UnfinishedWork is { } work) yield return work;
     }
 
-    // Bán hàng, kết toán, tra cứu giá đã có bàn phím số riêng: ẩn nút bàn phím ảo.
-    private static readonly HashSet<Type> PagesWithOwnKeypad = [typeof(PosPage), typeof(CloseOutPage), typeof(PriceLookupPage)];
+    // Bán hàng, kết toán chỉ cần gõ số và đã có bàn phím số riêng: ẩn nút bàn phím ảo. Tra cứu cần gõ chữ nên vẫn hiện.
+    private static readonly HashSet<Type> PagesWithOwnKeypad = [typeof(PosPage), typeof(CloseOutPage)];
 
     private void OnContentNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         // Mốc để biết người dùng đã sửa gì trên form của màn hình vừa mở
         (e.Content?.GetType().GetProperty("ViewModel")?.GetValue(e.Content) as ViewModels.ViewModelBase)?.EnsureBaseline();
-        var own = PagesWithOwnKeypad.Contains(e.SourcePageType);
-        KeyboardButton.Visibility = own ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-        if (own) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        ShowKeyboardButton(!PagesWithOwnKeypad.Contains(e.SourcePageType));
+    }
+
+    /// <summary>Hiện hay ẩn nút bàn phím ảo trên menu; ẩn nút thì đóng luôn bàn phím đang mở.</summary>
+    public void ShowKeyboardButton(bool show)
+    {
+        KeyboardButton.Visibility = show ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        if (!show) KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
     }
 
     private void OnCalculatorKey(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs e)
@@ -143,7 +147,7 @@ public sealed partial class ShellPage : Page
         KeyboardPanel.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
     }
 
-    private void SizeKeyboard() => KeyboardPanel.Width = Keyboard.IsNumeric ? 340 : 820;
+    private void SizeKeyboard() => KeyboardPanel.Width = Keyboard.PanelWidth;
 
     private void OnKeyboardDrag(object sender, Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs e)
     {
@@ -151,26 +155,28 @@ public sealed partial class ShellPage : Page
         KeyboardMove.Y += e.Delta.Translation.Y;
     }
 
-    private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItem is not NavigationViewItem { Tag: string tag } item) return;
-        var parameter = _pendingParameter;
-        _pendingParameter = null;
-        if (Pages.TryGetValue(tag, out var page)) _navigation.Navigate(page, parameter);
-        else _navigation.Navigate(typeof(PlaceholderPage), item.Content);
-    }
+    private IEnumerable<ListViewItem> MenuItems => Rail.Items.OfType<ListViewItem>();
 
-    public IReadOnlyList<string> MenuTags => Nav.MenuItems.OfType<NavigationViewItem>().Select(i => (string)i.Tag).ToList();
+    public IReadOnlyList<string> MenuTags => MenuItems.Select(i => (string)i.Tag).ToList();
+
+    /// <summary>Màn hình đang mở.</summary>
+    public object? CurrentPage => ContentFrame.Content;
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Đổi bằng Select thì màn hình đã mở rồi
+        if (Rail.SelectedItem is ListViewItem { Tag: string tag } && tag != _currentTag) Show(tag, null);
+    }
 
     public void Select(string tag, object? parameter = null)
     {
-        _pendingParameter = parameter;
-        var item = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == tag);
-        if (ReferenceEquals(Nav.SelectedItem, item) && Pages.TryGetValue(tag, out var page))
-        {
-            _pendingParameter = null;
-            _navigation.Navigate(page, parameter);
-        }
-        else Nav.SelectedItem = item;
+        Show(tag, parameter);
+        Rail.SelectedItem = MenuItems.First(i => (string)i.Tag == tag);
+    }
+
+    private void Show(string tag, object? parameter)
+    {
+        _currentTag = tag;
+        _navigation.Navigate(Pages[tag], parameter);
     }
 }

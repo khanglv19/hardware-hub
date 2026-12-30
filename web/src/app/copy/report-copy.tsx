@@ -39,13 +39,12 @@ export function ReportCopy() {
 
   return (
     <>
-      <header className="bg-steel-deep text-white">
-        <div className="ruler h-2" aria-hidden />
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8">
+      <header className="mx-auto max-w-6xl px-3 pt-3 sm:px-8">
+        <div className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
           <div>
             <h1 className="narrow text-2xl font-semibold">Bản sao báo cáo{m && `, ${m.storeName}`}</h1>
             {m && (
-              <p className="text-white/80">
+              <p className="text-muted">
                 Số liệu đến {time(m.asOf)} ngày {date(m.asOf)}. Chỉ để xem, không sửa được.
               </p>
             )}
@@ -55,7 +54,7 @@ export function ReportCopy() {
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+      <main className="mx-auto max-w-6xl px-3 py-5 sm:px-8">
         <ErrorNote error={manifest.error} />
         {!m && !manifest.error && <p className="text-muted">Đang mở…</p>}
         {m && (
@@ -139,9 +138,9 @@ function Stock({ asOf }: { asOf: string }) {
   const rows = stock.data?.filter((s) => (!onlyLow || s.isLow || s.isNegative) && words.every((w) => plain(`${s.code} ${s.name}`).includes(w)));
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox label="Tìm theo mã hoặc tên hàng" value={search} onChange={setSearch} />
-        <Checkbox label="Chỉ hàng sắp hết hoặc tồn âm" checked={onlyLow} onChange={setOnlyLow} />
+        <Checkbox boxed label="Chỉ hàng sắp hết hoặc tồn âm" checked={onlyLow} onChange={setOnlyLow} />
       </div>
       <Panel title={rows && `${rows.length} mặt hàng, trị giá ${money(rows.reduce((n, s) => n + s.value, 0))}`}>
         <StockTable rows={rows} showCost empty="Không có mặt hàng nào phù hợp." error={stock.error} />

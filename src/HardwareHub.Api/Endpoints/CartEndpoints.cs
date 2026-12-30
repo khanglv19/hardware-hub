@@ -17,7 +17,7 @@ internal static class CartEndpoints
         cart.MapPost("/items", (AddCartItemRequest r, IDispatcher app, CancellationToken ct) =>
             app.SendAsync(new AddCartItemCommand(r.ProductId, r.ProductUnitId, r.Quantity), ct));
         cart.MapPatch("/items/{lineId:guid}", (Guid lineId, ChangeCartLineRequest r, IDispatcher app, CancellationToken ct) =>
-            app.SendAsync(new ChangeCartLineCommand(lineId, r.Quantity, r.ProductUnitId), ct));
+            app.SendAsync(new ChangeCartLineCommand(lineId, r.Quantity), ct));
         cart.MapDelete("/items/{lineId:guid}", (Guid lineId, IDispatcher app, CancellationToken ct) => app.SendAsync(new RemoveCartLineCommand(lineId), ct));
         cart.MapPut("/customer", (ChangeCartCustomerRequest r, IDispatcher app, CancellationToken ct) =>
             app.SendAsync(new ChangeCartCustomerCommand(r.CustomerId), ct));

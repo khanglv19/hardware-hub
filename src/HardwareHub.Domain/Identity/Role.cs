@@ -11,12 +11,14 @@ public enum Role
     Warehouse = 8, // Thủ kho / bốc xếp
 }
 
-/// <summary>Quyền lưu theo số bit của từng người dùng: giữ nguyên số, không đánh lại khi bỏ quyền.</summary>
+/// <summary>
+/// Quyền lưu theo số bit của từng người dùng: giữ nguyên số, không đánh lại khi bỏ quyền.
+/// Các bit đã bỏ, không dùng lại: 2 (duyệt giảm giá vượt mức), 12 (xác nhận ca), 18 (giao hàng), 20 (báo giá).
+/// </summary>
 public enum Permission
 {
     SellAtCounter = 0,
     SellOnCredit = 1,
-    ApproveOverLimitDiscount = 2, // Không còn dùng: quầy bán đúng giá hệ thống
     ApproveOverCreditLimit = 3,
     CancelCompletedInvoice = 4,
     ManageProducts = 5,
@@ -26,13 +28,11 @@ public enum Permission
     CollectDebt = 9,
     WriteOffDebt = 10,
     ManageShift = 11,
-    ConfirmShift = 12,
     AdjustStock = 13,
     ViewReports = 14,
     ImportData = 15,
     ManageUsers = 16,
     ApproveStockCount = 17,
-    // 18: Giao hàng, 20: Báo giá (đã bỏ)
     ViewInvoices = 19,
     ProcessReturns = 21,
     ManageCustomers = 22,

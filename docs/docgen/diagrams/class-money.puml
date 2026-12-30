@@ -1,0 +1,56 @@
+@startuml
+!include _style.puml
+class Shift {
+  CashierId, OpenedAt, ClosedAt
+  OpeningCash, CountedCash, CashCount
+  /ExpectedCash, /Variance
+  --
+  Record(), Close()
+  RecordExpense(), CancelExpense()
+}
+class CashTransaction {
+  Direction, Category, Method
+  Amount, DocumentNumber
+}
+class DebtItem {
+  PartyType, PartyId, Source
+  DueDate, OriginalAmount
+  SettledAmount, /Outstanding
+  --
+  Void(), IsOverdue()
+}
+class DebtPayment {
+  Number, PartyType, Kind
+  Amount, /UnallocatedAmount
+}
+class DebtAllocation {
+  DebtItemId, Amount
+}
+class StockItem {
+  OnHand, AverageCost
+  --
+  Receive(), Issue()
+  Restore(), AdjustBy()
+}
+class StockMovement {
+  Type, Quantity, UnitCost
+  BalanceAfter, AverageCostAfter
+}
+class StockCount {
+  Number, Scope, Status
+  --
+  RecordCount(), Approve()
+}
+class StockCountLine {
+  SnapshotQuantity, Counted
+  /Variance
+}
+Shift "0..1" *-- "*" CashTransaction
+Shift "0..1" -right- "*" DebtPayment
+DebtPayment "1" *-- "*" DebtAllocation
+DebtItem "1" -- "*" DebtAllocation
+StockItem .right.> StockMovement : ghi sổ
+StockCount "1" *-right- "*" StockCountLine
+CashTransaction -[hidden]down- StockItem
+DebtAllocation -[hidden]down- StockCount
+@enduml

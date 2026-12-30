@@ -1,0 +1,83 @@
+' Kiểu dáng chung cho mọi sơ đồ. Màu trùng với web và app của HardwareHub.
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam roundCorner 8
+skinparam ArrowColor #1F4C68
+skinparam ArrowFontSize 12
+skinparam ArrowFontColor #3B4A54
+skinparam defaultTextAlignment center
+skinparam wrapWidth 300
+skinparam activity {
+  BackgroundColor #E4EDF2
+  BorderColor #1F4C68
+  DiamondBackgroundColor #FDF3D3
+  DiamondBorderColor #C98F00
+  DiamondFontSize 13
+  StartColor #1F4C68
+  EndColor #1F4C68
+}
+skinparam swimlane {
+  BorderColor #A9B6BE
+  TitleFontSize 14
+  TitleFontStyle bold
+}
+skinparam sequence {
+  ParticipantBackgroundColor #E4EDF2
+  ParticipantBorderColor #1F4C68
+  LifeLineBorderColor #A9B6BE
+  GroupBorderColor #A9B6BE
+  GroupBackgroundColor #F3F6F8
+  GroupBodyBackgroundColor transparent
+  MessageAlignment left
+}
+skinparam state {
+  BackgroundColor #E4EDF2
+  BorderColor #1F4C68
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E4EDF2
+  BorderColor #1F4C68
+  AttributeFontSize 12
+  FontStyle bold
+}
+skinparam usecase {
+  BackgroundColor #E4EDF2
+  BorderColor #1F4C68
+}
+skinparam actor {
+  BackgroundColor #FDF3D3
+  BorderColor #1F4C68
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4C68
+}
+skinparam node {
+  BackgroundColor #F3F6F8
+  BorderColor #56656F
+}
+skinparam component {
+  BackgroundColor #E4EDF2
+  BorderColor #1F4C68
+}
+skinparam database {
+  BackgroundColor #C9DAE4
+  BorderColor #1F4C68
+}
+skinparam package {
+  BorderColor #A9B6BE
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FDF3D3
+  BorderColor #C98F00
+  FontSize 12
+}
+hide circle
+hide footbox
+hide empty members
+hide empty description

@@ -146,6 +146,7 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Transactions).WithOne().HasForeignKey("ShiftId").OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Transactions).AutoInclude();
+        b.Ignore(x => x.Expenses);
     }
 }
 

@@ -1,0 +1,81 @@
+@startuml
+!include _style.puml
+skinparam linetype polyline
+skinparam defaultTextAlignment left
+entity "sales.CounterOrders" as sales_CounterOrders {
+  PK Id
+  --
+  FK CashierId
+  FK CustomerId ?
+  FK InvoiceId ?
+  Number
+  Status
+}
+entity "sales.CounterOrderLines" as sales_CounterOrderLines {
+  PK Id
+  --
+  FK CounterOrderId
+  FK ProductId
+  Quantity
+}
+entity "sales.CounterActions" as sales_CounterActions {
+  PK Id
+  --
+  FK CashierId
+  Kind
+  FK ShiftId ?
+}
+entity "sales.SalesInvoices" as sales_SalesInvoices {
+  PK Id
+  --
+  FK CashierId
+  FK CustomerId
+  Number ?
+  FK ShiftId ?
+  Status
+}
+entity "sales.SalesInvoiceLines" as sales_SalesInvoiceLines {
+  PK Id
+  --
+  FK ProductId
+  Quantity
+  FK SalesInvoiceId ?
+  UnitPrice
+}
+entity "sales.SalesPayments" as sales_SalesPayments {
+  PK Id
+  --
+  Amount
+  Method
+  FK SalesInvoiceId ?
+}
+entity "sales.SalesReturns" as sales_SalesReturns {
+  PK Id
+  --
+  FK CustomerId
+  FK InvoiceId ?
+  Number
+}
+entity "sales.SalesReturnLines" as sales_SalesReturnLines {
+  PK Id
+  --
+  FK ProductId
+  Quantity
+  Restock
+  FK SalesReturnId ?
+  UnitPrice
+}
+entity "cash.Shifts" as cash_Shifts #F3F6F8
+entity "partners.Customers" as partners_Customers #F3F6F8
+cash_Shifts |o--o{ sales_CounterActions
+partners_Customers |o--o{ sales_CounterOrders
+sales_SalesInvoices |o--o{ sales_CounterOrders
+sales_CounterOrders ||--o{ sales_CounterOrderLines
+partners_Customers ||--o{ sales_SalesInvoices
+cash_Shifts |o--o{ sales_SalesInvoices
+sales_SalesInvoices |o--o{ sales_SalesInvoiceLines
+sales_SalesInvoices |o--o{ sales_SalesPayments
+partners_Customers ||--o{ sales_SalesReturns
+sales_SalesInvoices |o--o{ sales_SalesReturns
+sales_SalesReturns |o--o{ sales_SalesReturnLines
+@enduml

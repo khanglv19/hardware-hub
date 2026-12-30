@@ -29,6 +29,7 @@ public sealed partial class ReturnLineViewModel(ReturnableLineDto line, Action c
 
     partial void OnQuantityChanged(double value)
     {
+        if (double.IsNaN(value)) { Quantity = 0; return; } // xóa trống ô số
         if (value > (double)Line.Remaining) Quantity = (double)Line.Remaining;
         if (Damaged > Quantity) Damaged = Quantity;
         OnPropertyChanged(nameof(Amount));
@@ -38,6 +39,7 @@ public sealed partial class ReturnLineViewModel(ReturnableLineDto line, Action c
 
     partial void OnDamagedChanged(double value)
     {
+        if (double.IsNaN(value)) { Damaged = 0; return; }
         if (value > Quantity) Damaged = Quantity;
     }
 
@@ -75,8 +77,20 @@ public sealed partial class FreeReturnLineViewModel : ObservableObject
     public long Amount => (long)Math.Round(Quantity * UnitPrice, MidpointRounding.AwayFromZero);
     public string AmountText => Format.Money(Amount);
 
-    partial void OnQuantityChanged(double value) => Notify();
-    partial void OnUnitPriceChanged(double value) => Notify();
+    partial void OnQuantityChanged(double value)
+    {
+        if (double.IsNaN(value)) Quantity = 0; // xóa trống ô số
+        else Notify();
+    }
+
+    partial void OnUnitPriceChanged(double value)
+    {
+        if (double.IsNaN(value)) UnitPrice = 0;
+        else Notify();
+    }
+
+    /// <summary>Đổi đơn vị thì lấy lại giá quầy của đơn vị đó, không giữ giá của đơn vị cũ.</summary>
+    partial void OnSelectedUnitChanged(ProductUnitDto value) => UnitPrice = value?.CounterPrice ?? value?.RetailPrice ?? 0;
 
     private void Notify()
     {
@@ -89,6 +103,7 @@ public sealed partial class FreeReturnLineViewModel : ObservableObject
 public sealed partial class ReturnsViewModel(HardwareHubClient api) : ViewModelBase
 {
     private readonly RetryKey _customerReturnKey = new();
+    private int _suggestRequest;
 
     public ObservableCollection<ReturnLineViewModel> Lines { get; } = [];
     public ObservableCollection<FreeReturnLineViewModel> FreeLines { get; } = [];
@@ -123,11 +138,16 @@ public sealed partial class ReturnsViewModel(HardwareHubClient api) : ViewModelB
 
     public static string[] RefundOptions { get; } = ["Tiền mặt", "Chuyển khoản", "Trừ vào công nợ"];
 
-    partial void OnFeeChanged(double value) => Recalculate();
+    partial void OnFeeChanged(double value)
+    {
+        if (double.IsNaN(value)) Fee = 0;
+        else Recalculate();
+    }
     partial void OnWithoutInvoiceChanged(bool value)
     {
         Invoice = null;
         Lines.Clear();
+        FreeLines.Clear(); // không để lại dòng đang ẩn làm app báo còn việc dở
         OnPropertyChanged(nameof(CanCreditDebt));
         Recalculate();
     }
@@ -181,9 +201,17 @@ public sealed partial class ReturnsViewModel(HardwareHubClient api) : ViewModelB
 
     public async Task SuggestProductsAsync(string text)
     {
+        var request = ++_suggestRequest;
         ProductSuggestions.Clear();
         if (string.IsNullOrWhiteSpace(text)) return;
-        foreach (var p in await api.SearchProductsAsync(text)) ProductSuggestions.Add(p);
+        try
+        {
+            var found = await api.SearchProductsAsync(text);
+            if (request != _suggestRequest) return; // đã gõ tiếp
+            foreach (var p in found) ProductSuggestions.Add(p);
+        }
+        // Gợi ý lỗi thì bỏ qua: bấm Enter sẽ tìm lại và báo lỗi trên màn hình
+        catch (Exception ex) { Serilog.Log.Warning(ex, "Không lấy được gợi ý hàng"); }
     }
 
     public Task AddProductAsync(ProductSearchItem? chosen) => RunAsync(async () =>
@@ -192,7 +220,6 @@ public sealed partial class ReturnsViewModel(HardwareHubClient api) : ViewModelB
         var product = chosen ?? (await api.SearchProductsAsync(text, 1)).FirstOrDefault();
         if (product is null) { ErrorMessage = $"Không tìm thấy hàng \"{text}\"."; return; }
         var line = new FreeReturnLineViewModel(product, Recalculate);
-        line.UnitPrice = line.SelectedUnit.RetailPrice ?? 0;
         FreeLines.Add(line);
         ProductSearchText = "";
         ProductSuggestions.Clear();

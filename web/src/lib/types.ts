@@ -18,7 +18,6 @@ export type Permission =
   | "CollectDebt"
   | "WriteOffDebt"
   | "ManageShift"
-  | "ConfirmShift"
   | "AdjustStock"
   | "ApproveStockCount"
   | "ImportData"
@@ -53,7 +52,6 @@ export interface SalesDay {
   date: string;
   invoices: number;
   revenue: number;
-  discounts: number;
   cost: number;
   grossProfit: number;
   cash: number;
@@ -113,7 +111,7 @@ export interface DebtAging {
   overdue: number;
 }
 
-export type InvoiceStatus = "Draft" | "OnHold" | "Completed" | "Cancelled";
+export type InvoiceStatus = "Completed" | "Cancelled";
 export type MoneySource = "Drawer" | "Other";
 
 export interface InvoiceListItem {
@@ -166,8 +164,6 @@ export interface ReturnItem {
   returnedAt: string;
   partyName: string;
   sourceNumber: string | null;
-  goodsAmount: number;
-  fee: number;
   refund: number;
   method: string;
   reason: string | null;
@@ -292,7 +288,6 @@ export interface CustomerProject {
   id: string;
   name: string;
   address: string | null;
-  isClosed: boolean;
 }
 
 export interface Supplier {
@@ -314,11 +309,24 @@ export interface ShiftReview {
   expectedCash: number | null;
   countedCash: number | null;
   variance: number | null;
+  /** Tiền chi vặt còn hiệu lực. */
+  expenses: number;
+  /** Số khoản chi vặt đã ghi, tính cả khoản đã hủy. */
+  expenseCount: number;
   removals: number;
   reprints: number;
   quickReturns: number;
   /** Các dấu hiệu, cách nhau bằng dấu phẩy, hoặc "None". */
   flags: string;
+}
+
+export interface ShiftExpense {
+  number: string;
+  at: string;
+  amount: number;
+  note: string;
+  /** Khác null là khoản này đã hủy. */
+  cancelReason: string | null;
 }
 
 export interface CounterAction {

@@ -10,7 +10,6 @@ public sealed class UserSession
 
     public event EventHandler? Changed;
 
-    public Guid UserId => _user?.Id ?? Guid.Empty;
     public string DisplayName => _user?.DisplayName ?? "(chưa đăng nhập)";
     public Role Roles => _user?.Roles ?? Role.None;
     public bool Can(Permission permission) => _user?.Permissions.Contains(permission) ?? false;

@@ -7,6 +7,8 @@ using HardwareHub.Application.Abstractions.Services;
 using HardwareHub.Application.Documents;
 using HardwareHub.Application.Identity;
 using HardwareHub.Application.Sales;
+using HardwareHub.Domain.Cash;
+using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Infrastructure;
 using HardwareHub.Infrastructure.Persistence;
@@ -64,6 +66,20 @@ public abstract class ApplicationTest : IAsyncLifetime
         foreach (var (productId, unitId, quantity) in lines) cart = await Send(new AddCartItemCommand(productId, unitId, quantity));
         return await Send(new CheckoutOrderCommand(cart.Total, payments));
     }
+
+    /// <summary>Mở ca với số tiền đầu ca cho trước; khi chạy thật ca tự mở với tiền dự phòng trong cài đặt.</summary>
+    protected async Task<Guid> OpenShift(long openingCash)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<HardwareHubDbContext>();
+        var shift = db.Shifts.Add(Shift.Open(Current.UserId, new Money(openingCash), ShopTime.Now)).Entity;
+        await db.SaveChangesAsync();
+        return shift.Id;
+    }
+
+    /// <summary>Tiền mặt lý thuyết của ca đang mở. API cố ý không trả số này trước khi thu ngân đếm xong.</summary>
+    protected Task<long> ExpectedCash() => Db(async db =>
+        (await db.Shifts.AsNoTracking().SingleAsync(s => s.CashierId == Current.UserId && s.Status == ShiftStatus.Open)).ExpectedCash.Amount);
 
     protected async Task<SignedInUser> SignIn(string username, string password) => (await Send(new SignInCommand(username, password))).User;
 

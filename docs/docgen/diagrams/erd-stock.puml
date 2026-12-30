@@ -1,0 +1,70 @@
+@startuml
+!include _style.puml
+skinparam linetype polyline
+skinparam defaultTextAlignment left
+entity "purchasing.PurchaseReceipts" as purchasing_PurchaseReceipts {
+  PK Id
+  --
+  Number ?
+  Status
+  FK SupplierId
+}
+entity "purchasing.PurchaseReceiptLines" as purchasing_PurchaseReceiptLines {
+  PK Id
+  --
+  FK ProductId
+  FK PurchaseReceiptId ?
+  Quantity
+  UnitCost
+}
+entity "purchasing.PurchaseReturns" as purchasing_PurchaseReturns {
+  PK Id
+  --
+  Number
+  FK SupplierId
+}
+entity "purchasing.PurchaseReturnLines" as purchasing_PurchaseReturnLines {
+  PK Id
+  --
+  FK ProductId
+  FK PurchaseReturnId ?
+  Quantity
+  UnitCost
+}
+entity "inventory.StockItems" as inventory_StockItems {
+  PK Id
+  --
+  AverageCost
+  OnHand
+  FK ProductId
+}
+entity "inventory.StockMovements" as inventory_StockMovements {
+  PK Id
+  --
+  FK ProductId
+  Quantity
+  SourceDocumentId ?
+  Type
+  UnitCost
+}
+entity "inventory.StockCounts" as inventory_StockCounts {
+  PK Id
+  --
+  Number
+  Status
+}
+entity "inventory.StockCountLines" as inventory_StockCountLines {
+  PK Id
+  --
+  Counted ?
+  FK ProductId
+  SnapshotQuantity
+  FK StockCountId ?
+}
+entity "partners.Suppliers" as partners_Suppliers #F3F6F8
+inventory_StockCounts |o--o{ inventory_StockCountLines
+partners_Suppliers ||--o{ purchasing_PurchaseReceipts
+purchasing_PurchaseReceipts |o--o{ purchasing_PurchaseReceiptLines
+partners_Suppliers ||--o{ purchasing_PurchaseReturns
+purchasing_PurchaseReturns |o--o{ purchasing_PurchaseReturnLines
+@enduml

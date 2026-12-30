@@ -13,15 +13,18 @@ internal static class ShiftEndpoints
     public static void MapShifts(this IEndpointRouteBuilder api)
     {
         var shift = api.MapGroup("/shifts/current").Require(Permission.ManageShift).AtShopOnly();
-        // Đăng nhập là có ca: đang mở thì trả ca đó, chưa có thì mở với tiền dự phòng
+        // Vào Bán hàng hoặc Kết toán là có ca: đang mở thì trả ca đó, chưa có thì mở với tiền dự phòng
         shift.MapPut("/", async (IDispatcher app, CancellationToken ct) =>
         {
             await app.SendAsync(new EnsureShiftOpenCommand(), ct);
             return await app.QueryAsync(new GetOpenShiftQuery(), ct);
         });
-        shift.MapPost("/expenses", async (RecordExpenseRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
+        shift.MapGet("/expenses", (IDispatcher app, CancellationToken ct) => app.QueryAsync(new GetMyExpensesQuery(), ct));
+        shift.MapPost("/expenses", (RecordExpenseRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
+            app.SendAsync(new RecordExpenseCommand(r.Amount, r.Note, key.Value), ct));
+        shift.MapPost("/expenses/{number}/cancel", async (string number, CancelExpenseRequest r, IdempotencyKey key, IDispatcher app, CancellationToken ct) =>
         {
-            await app.SendAsync(new RecordExpenseCommand(r.Amount, r.Note, IdempotencyKey: key.Value), ct);
+            await app.SendAsync(new CancelExpenseCommand(number, r.Reason, key.Value), ct);
             return Results.NoContent();
         });
         shift.MapPost("/close", async (CloseShiftRequest r, IdempotencyKey key, IDispatcher app, ReportCopyMonitor copy, CancellationToken ct) =>

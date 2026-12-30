@@ -1,3 +1,4 @@
+using HardwareHub.App.Controls;
 using HardwareHub.App.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -16,7 +17,15 @@ public sealed partial class CloseOutPage : Page
     public CloseOutPage()
     {
         InitializeComponent();
+        Expenses.ViewModel = ViewModel.Expenses;
         ViewModel.Exited += () => ShellPage.Current?.Select("Pos");
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ViewModel.IsExpenseMode)) return;
+            // Đếm tiền đã có phím số riêng; ghi chi vặt thì cần gõ chữ
+            ShellPage.Current?.ShowKeyboardButton(ViewModel.IsExpenseMode);
+            if (ViewModel.IsExpenseMode) DispatcherQueue.TryEnqueue(Expenses.FocusAmount);
+        };
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -64,7 +73,7 @@ public sealed partial class CloseOutPage : Page
         }
         // Ô vừa chọn (đang bôi đen) thì gõ số mới thay số cũ.
         var text = _target.SelectionLength == _target.Text.Length && _target.Text.Length > 0 && key is not ("back" or "clear") ? "" : row.CountText;
-        row.CountText = key switch { "back" => text.Length > 0 ? text[..^1] : "", "clear" => "", _ => (text + key).TrimStart('0') };
+        row.CountText = NumberPad.Type(text, key).TrimStart('0');
         _target.SelectionStart = row.CountText.Length;
         _target.SelectionLength = 0;
     }

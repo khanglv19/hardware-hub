@@ -1,0 +1,12 @@
+@startuml
+!include _style.puml
+state "Đang kiểm" as A
+state "Đã duyệt" as B
+state "Đã hủy" as C
+[*] --> A : tạo phiếu,\nchụp tồn kho
+A --> A : lưu số đếm
+A --> B : duyệt,\nđiều chỉnh kho
+A --> C : hủy phiếu
+B --> [*]
+C --> [*]
+@enduml

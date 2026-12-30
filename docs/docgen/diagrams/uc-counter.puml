@@ -1,0 +1,34 @@
+@startuml
+!include _style.puml
+left to right direction
+actor "Thu ngân" as C
+rectangle "App tính tiền tại quầy" {
+  usecase "UC-01 Đăng nhập, đăng xuất" as U1
+  usecase "UC-02 Bán hàng" as U2
+  usecase "UC-03 Treo, lấy lại đơn" as U3
+  usecase "UC-04 Bán nợ" as U4
+  usecase "UC-05 Tra cứu hàng" as U5
+  usecase "UC-06 Khách trả hàng" as U6
+  usecase "UC-07 Thu nợ khách" as U7
+  usecase "UC-08 Kết toán" as U8
+  usecase "UC-33 Ghi chi vặt" as U33
+  usecase "UC-09 In lại hóa đơn" as U9
+  usecase "UC-10 Đổi mật khẩu" as U10
+  usecase "Duyệt tại quầy" as AP #FDF3D3
+}
+actor "Người có\nquyền duyệt" as M
+C -- U1
+C -- U2
+C -- U5
+C -- U6
+C -- U7
+C -- U8
+C -- U33
+C -- U9
+C -- U10
+U3 .> U2 : <<extend>>
+U2 <. U4 : <<extend>>
+U4 <.. AP : <<extend>>\nvượt hạn mức, quá hạn
+U6 <.. AP : <<extend>>\nhóa đơn cũ, không hóa đơn
+AP -- M
+@enduml

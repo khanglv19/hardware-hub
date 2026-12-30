@@ -13,10 +13,27 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = false;
+        // Thanh tiêu đề sáng tối theo Windows như phần còn lại của app
+        if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
+            AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1366, 820)); // cỡ khi bỏ phóng to
-        // Mở ứng dụng là phóng to toàn màn hình (vẫn còn thanh tiêu đề để thu nhỏ/đóng).
-        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Maximize();
+        SetFullScreen(true);
         AppWindow.Closing += OnClosing;
+    }
+
+    public bool IsFullScreen => AppWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen;
+
+    /// <summary>Toàn màn hình thì che cả thanh taskbar và không có thanh tiêu đề. Thu lại thì là cửa sổ phóng to như bình thường.</summary>
+    public void SetFullScreen(bool on)
+    {
+        AppWindow.SetPresenter(on ? Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen : Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped);
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter window) window.Maximize();
+    }
+
+    private void OnFullScreenKey(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs e)
+    {
+        e.Handled = true;
+        SetFullScreen(!IsFullScreen);
     }
 
     private bool _closing;

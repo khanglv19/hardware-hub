@@ -26,13 +26,13 @@ Giai đoạn 2, web quản trị (`web/`, Next.js xuất trang tĩnh, API phục
 - Trang hàng và giá bán ghi rõ "Quầy bán ..." khi giá làm tròn khác giá đã đặt; báo cáo ghi rõ mặt hàng bán khi chưa có giá vốn
 - Đã thử trên Windows 26/12/2026: build, 111 test, `--smoke`, kịch bản trình duyệt đều đạt. Next.js build trên Windows đặt sai tên tệp tải trước,
   `web/scripts/fix-windows-export.mts` sửa lại sau mỗi lần build
-- Chưa thử: `deploy/install-api.ps1`, in ra máy in thật
+- Chưa thử: in ra máy in thật
 
 Giai đoạn 3, phần quản trị còn lại lên web, app chỉ còn việc ở quầy:
 - Trang mới: phiếu nhập hàng, trả nhà cung cấp, kiểm kho, công nợ khách, công nợ nhà cung cấp, nhập/xuất Excel (kèm nạp dữ liệu mẫu),
   người dùng và phân quyền, nhật ký thao tác, sao lưu, cài đặt cửa hàng
 - App bỏ các màn hình đó cùng hóa đơn, hàng hóa, khuyến mãi, khách hàng, nhà cung cấp, báo cáo. Còn: bán hàng, khách trả hàng,
-  tra cứu giá, thu nợ, kết toán, cài đặt (máy in, đổi mật khẩu). App không còn nối vào SQL Server, không cập nhật CSDL
+  tra cứu hàng, thu nợ, kết toán, cài đặt (máy in, đổi mật khẩu). App không còn nối vào SQL Server, không cập nhật CSDL
 - Trả tiền nhập hàng, trả nhà cung cấp, nhận tiền nhà cung cấp hoàn lại phải chọn tiền từ két của ca đang mở hay nguồn khác
 - Người được cấp quyền quản lý người dùng nhưng không phải admin thì không đặt lại được mật khẩu của người có quyền cao hơn mình
 - PDF trên web in đúng tên cửa hàng đã đặt; sao kê ghi đúng "Trả hàng, trừ vào nợ"; nhật ký đăng nhập ghi tên người đăng nhập
@@ -56,8 +56,47 @@ Màn hình bán hàng, theo góp ý của chủ dự án 27/12/2026:
 Giai đoạn 5, cài đặt và tài liệu:
 - File Word viết lại theo bản tách app và web, tạo từ `docs/docgen` (sửa ở đó rồi `npm run build`); đã bỏ mật khẩu quản trị khỏi tài liệu
 - `install-api.ps1`: `-BackupDir` giờ là thư mục sao lưu mặc định của máy chủ, cài lại với `-InstallDir` khác thì dịch vụ chạy đúng bản mới
-- Chưa làm, cần chủ dự án vì phải có quyền quản trị Windows và tài khoản Cloudflare: chạy `install-api.ps1`, thử dịch vụ tự chạy lại
+- Chưa làm, cần chủ dự án vì phải có quyền quản trị Windows và tài khoản Cloudflare (`install-api.ps1` đã chạy được 27/12/2026): thử dịch vụ tự chạy lại
   khi mở máy, chạy `setup-cloud.ps1`, thử tắt máy với địa chỉ thật; in ra máy in thật
+
+Rà soát toàn dự án 30/12/2026, lỗi đã sửa:
+- Hai việc cùng lúc: phiếu chi hoặc tiền bán không lọt vào ca vừa đếm tiền xong, một thu ngân không mở được hai ca, một hóa đơn không vừa trả hàng
+  vừa hủy. Hóa đơn, ca, phiếu kiểm kho được khóa theo từng chứng từ khi ghi (`ExclusiveRepository`); luôn khóa hóa đơn trước rồi mới tới ca
+- Kết toán: bảng đếm tiền sai mệnh giá hoặc trùng mệnh giá thì báo lỗi rõ ràng. Trạng thái khuyến mãi theo ngày của cửa hàng
+- App: xóa trống ô số ở màn trả hàng không còn làm tắt app; trả không hóa đơn đổi đơn vị thì đổi giá theo;
+  thu nợ hoặc kết toán đã lưu mà in lỗi thì báo rõ là đã lưu
+- Web: ô số lẻ gõ sai kiểu (như 1.234,5) thì báo, trước đây âm thầm hiểu là để trống hoặc 0
+- Test lấy ngày theo giờ Việt Nam (`ShopTime`), chạy đúng cả sau nửa đêm trên máy ở múi giờ khác
+
+Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
+- Web theo phong cách Glassmorphism: menu gom 6 nhóm, mỗi lúc mở một nhóm; Tổng quan có doanh thu lớn, "Cần để ý", bán chạy trong tháng;
+  bảng dài giữ tiêu đề khi cuộn và hiện 50 dòng một lần; bấm cả dòng để mở; ngày luôn là ngày/tháng/năm; nút lưu ghim ở đáy form dài.
+  Nền trang là màu chuyển nhẹ, không có hình; menu trái là kính trắng, cách đều ba mép; thanh cuộn mảnh.
+  Máy tắt hiệu ứng trong suốt hoặc trình duyệt cũ thì khung chuyển sang nền đặc
+- App, màn hình Tra cứu (trước là Tra cứu giá): tìm theo tên không dấu, tên gọi khác, mã hoặc mã vạch, lọc theo nhóm hàng, xem mã 6 số, giá từng đơn vị,
+  khuyến mãi, tồn kho, quy cách, vị trí, mã vạch. Hàng ngừng bán vẫn tra được. Thu ngân không thấy giá vốn, máy chủ không gửi xuống.
+  Nút "Toàn bộ hàng" sổ ra bảng mọi mặt hàng (mã, tên, nhóm, giá, tồn), chọn một món thì bảng thu lại để xem thông tin
+- App, thanh trạng thái dưới cùng ở mọi màn hình (kể cả đăng nhập): tài khoản, máy chủ, máy in, pin (nếu máy có), Caps Lock (khi đang bật),
+  ngày, giờ. Máy chủ mất kết nối, máy in hỏng hoặc pin yếu thì chữ đỏ kèm dấu cảnh báo. Không hiện doanh thu vì kết toán là đếm mù
+- App mở toàn màn hình, che thanh taskbar; F11 (hoặc nút ở màn đăng nhập) để thu lại, nút "Thoát ứng dụng" ở màn đăng nhập
+- App, màn đăng nhập: nút bật/tắt bàn phím trên màn hình; bàn phím ảo có thêm trang ký tự (!#$) để gõ được mọi mật khẩu
+- App, các màn khác: menu trái có chữ dưới biểu tượng; màu nhấn trùng web và chỉ dành cho nút chính; Thu nợ có tiêu đề cột, lời nhắc chọn khách và
+  vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
+
+Tài liệu dự án viết lại 30/12/2026 (`docs/HardwareHub-tai-lieu-du-an.docx`, nguồn ở `docs/docgen`):
+- Có phân tích nghiệp vụ, 46 quy tắc (BR), 33 use case, 35 yêu cầu (FR) nối tới kiểm thử, 35 sơ đồ, 38 bảng, 113 endpoint, giao diện,
+  cài đặt, hướng dẫn, bảo mật, kiểm thử, công thức sửa code. Lúc sinh tệp, từ điển dữ liệu và danh sách endpoint được đối chiếu với code
+- Đối chiếu ra hai lỗi phân quyền, đã sửa: lập phiếu trả hàng và thêm công trình đòi thêm quyền Bán hàng dù đã có đúng quyền
+- Hạn chế tìm được, chưa sửa (mục 13.3 của tài liệu): tiền khách trả dư không tự trừ vào nợ sau;
+  giá riêng từng khách chưa có chỗ đặt; ca mới mở ngay sau kết toán; thư mục sao lưu ai dùng máy cũng xóa được; chưa có script cài app
+
+Chi vặt và dọn code thừa, theo yêu cầu của chủ dự án 30/12/2026:
+- App, màn hình Kết toán có nút "Chi vặt": nhập số tiền, chọn nhanh hoặc gõ nội dung, xem các khoản trong ca, hủy khoản ghi nhầm kèm lý do.
+  Đang đếm tiền mà mở Chi vặt thì số tờ đã đếm vẫn còn
+- Mỗi khoản có số CV-2026-0001. Hủy thì sổ quỹ thêm dòng ngược lại, dòng cũ giữ nguyên. Không cần duyệt
+- Phiếu kết toán liệt kê từng khoản. Web, trang Các ca bán hàng có cột Chi vặt, bấm vào để xem từng khoản. Bản sao trên cloud chỉ có tổng
+- Dọn code: hai bàn phím số giống nhau ở Bán hàng và Tra cứu gộp thành `Controls/NumberPad`; bỏ lệnh, trường, quyền, trạng thái không ai dùng ở
+  app, web và máy chủ. Không xóa cột nào của CSDL; phần giữ lại có chủ ý ghi ở mục 13.3 của tài liệu
 
 ## Đã xong
 

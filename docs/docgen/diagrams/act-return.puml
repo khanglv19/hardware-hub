@@ -1,0 +1,36 @@
+@startuml
+!include _style.puml
+|Tại quầy (app)|
+start
+if (Khách có hóa đơn?) then (có)
+  :Nhập số hóa đơn, chọn hàng,
+  số lượng trả, số bị hỏng;
+else (không)
+  :Chọn khách và hàng, nhập giá hoàn,
+  chọn có nhập kho hay không;
+endif
+if (Hóa đơn ngày trước hoặc không
+có hóa đơn, thu ngân không có
+quyền hủy hóa đơn?) then (đúng)
+  :Người có quyền nhập tài khoản,
+  mật khẩu để duyệt; <<#FDF3D3>>
+else (không)
+endif
+:Nhập lý do, phí trả hàng,
+chọn cách hoàn tiền;
+|Máy chủ|
+:Tính giá hoàn theo giá
+khách đã trả thật;
+if (Cách hoàn?) then (trừ công nợ)
+  :Trừ vào nợ của khách,
+  không quá số đang nợ;
+else (trả tiền)
+  :Ghi khoản chi
+  vào ca đang mở;
+endif
+:Hàng tốt nhập lại kho theo giá vốn
+lúc bán, hàng hỏng không nhập kho;
+|Tại quầy (app)|
+:Trả tiền hoặc báo số nợ còn lại;
+stop
+@enduml

@@ -31,6 +31,18 @@ public sealed class HardwareHubClient(HttpClient http)
     // ---------- Phiên ----------
     public async Task<bool> IsSetupRequiredAsync(CancellationToken ct = default) => (await GetAsync<SetupState>("setup", ct)).Required;
 
+    /// <summary>Máy chủ có trả lời không. Hỏi một việc có đọc CSDL nên SQL Server tắt cũng là không.</summary>
+    public async Task<bool> IsReachableAsync(TimeSpan timeout)
+    {
+        using var limit = new CancellationTokenSource(timeout);
+        try
+        {
+            await IsSetupRequiredAsync(limit.Token);
+            return true;
+        }
+        catch (Exception) { return false; } // trả lời sai, từ chối hay quá giờ đều như nhau với người đứng quầy
+    }
+
     public async Task<SignedInUser> CreateOwnerAsync(CreateOwnerRequest request, CancellationToken ct = default) =>
         Remember(await SendAsync<SignInResult>(HttpMethod.Post, "setup", request, ct: ct));
 
@@ -56,8 +68,8 @@ public sealed class HardwareHubClient(HttpClient http)
     public Task<CartDto> AddCartItemAsync(Guid productId, Guid productUnitId, decimal quantity, CancellationToken ct = default) =>
         SendAsync<CartDto>(HttpMethod.Post, "cart/items", new AddCartItemRequest(productId, productUnitId, quantity), ct: ct);
 
-    public Task<CartDto> ChangeCartLineAsync(Guid lineId, decimal? quantity = null, Guid? productUnitId = null, CancellationToken ct = default) =>
-        SendAsync<CartDto>(HttpMethod.Patch, $"cart/items/{lineId}", new ChangeCartLineRequest(quantity, productUnitId), ct: ct);
+    public Task<CartDto> ChangeCartLineAsync(Guid lineId, decimal quantity, CancellationToken ct = default) =>
+        SendAsync<CartDto>(HttpMethod.Patch, $"cart/items/{lineId}", new ChangeCartLineRequest(quantity), ct: ct);
 
     public Task<CartDto> RemoveCartLineAsync(Guid lineId, CancellationToken ct = default) => SendAsync<CartDto>(HttpMethod.Delete, $"cart/items/{lineId}", ct: ct);
 
@@ -88,6 +100,13 @@ public sealed class HardwareHubClient(HttpClient http)
         catch (RemoteNotFoundException) { return null; }
     }
 
+    /// <summary>Tra cứu ở quầy: tìm theo mã, tên, tên gọi khác hoặc mã vạch, kèm giá bán và cả hàng ngừng bán. Bỏ trống thì liệt kê hết.</summary>
+    public Task<IReadOnlyList<ProductPrices>> LookupProductsAsync(string text, Guid? categoryId = null, int skip = 0, int take = 50, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ProductPrices>>($"products/lookup?search={Escape(text)}&skip={skip}&take={take}{(categoryId is { } id ? $"&categoryId={id}" : "")}", ct);
+
+    public Task<ProductInfoDto> GetProductInfoAsync(Guid id, CancellationToken ct = default) => GetAsync<ProductInfoDto>($"products/{id}/info", ct);
+    public Task<IReadOnlyList<NamedItem>> GetCategoriesAsync(CancellationToken ct = default) => GetAsync<IReadOnlyList<NamedItem>>("products/categories", ct);
+
     public Task<IReadOnlyList<CustomerDto>> SearchCustomersAsync(string text, int take = 15, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<CustomerDto>>($"customers?search={Escape(text)}&take={take}", ct);
 
@@ -104,7 +123,6 @@ public sealed class HardwareHubClient(HttpClient http)
         GetAsync<IReadOnlyList<InvoiceListItem>>($"invoices?from={Day(from)}&to={Day(to)}&take={take}"
             + (string.IsNullOrWhiteSpace(number) ? "" : $"&number={Escape(number)}") + (customerId is { } id ? $"&customerId={id}" : ""), ct);
 
-    public Task<InvoiceDetailDto> GetInvoiceAsync(Guid id, CancellationToken ct = default) => GetAsync<InvoiceDetailDto>($"invoices/{id}", ct);
     /// <summary>Ghi nhận một lần in; từ lần thứ hai hóa đơn có chữ "Bản in lại".</summary>
     public Task<PrintableInvoice> PrintInvoiceAsync(Guid id, CancellationToken ct = default) => SendAsync<PrintableInvoice>(HttpMethod.Post, $"invoices/{id}/print", ct: ct);
     public Task<ReturnableInvoiceDto> GetReturnableInvoiceAsync(Guid id, CancellationToken ct = default) => GetAsync<ReturnableInvoiceDto>($"invoices/{id}/returnable", ct);
@@ -131,8 +149,14 @@ public sealed class HardwareHubClient(HttpClient http)
     /// <summary>Lấy ca đang mở của mình, chưa có thì mở ca mới.</summary>
     public Task<OpenShiftDto> EnsureShiftAsync(CancellationToken ct = default) => SendAsync<OpenShiftDto>(HttpMethod.Put, "shifts/current", ct: ct);
 
-    public Task RecordExpenseAsync(long amount, string note, string idempotencyKey, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "shifts/current/expenses", new RecordExpenseRequest(amount, note), idempotencyKey, ct);
+    public Task<IReadOnlyList<ShiftExpenseDto>> GetMyExpensesAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ShiftExpenseDto>>("shifts/current/expenses", ct);
+
+    public Task<ShiftExpenseDto> RecordExpenseAsync(long amount, string note, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<ShiftExpenseDto>(HttpMethod.Post, "shifts/current/expenses", new RecordExpenseRequest(amount, note), idempotencyKey, ct);
+
+    public Task CancelExpenseAsync(string number, string reason, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"shifts/current/expenses/{Escape(number)}/cancel", new CancelExpenseRequest(reason), idempotencyKey, ct);
 
     /// <summary>Gửi số tiền đếm được; doanh thu và chênh lệch chỉ có trong kết quả trả về.</summary>
     public Task<CloseOutDto> CloseShiftAsync(IReadOnlyList<CashCountLine> count, string idempotencyKey, CancellationToken ct = default) =>

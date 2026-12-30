@@ -2,10 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { DataTable } from "@/components/data-table";
+import { DataTable, RowLink } from "@/components/data-table";
 import { Badge, Button, Checkbox, ErrorNote, PageHeader, Panel, SelectField, Sheet, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateTime } from "@/lib/format";
@@ -33,11 +32,7 @@ export function StockCounts() {
           columns={[
             {
               header: "Số phiếu",
-              cell: (c) => (
-                <Link href={`/stock-counts/detail/?id=${c.id}`} className="font-medium text-steel underline-offset-4 hover:underline">
-                  {c.number}
-                </Link>
-              ),
+              cell: (c) => <RowLink href={`/stock-counts/detail/?id=${c.id}`}>{c.number}</RowLink>,
             },
             { header: "Phạm vi", wrap: true, hideBelow: "sm", cell: (c) => c.scope },
             { header: "Bắt đầu", hideBelow: "md", cell: (c) => dateTime(c.startedAt) },

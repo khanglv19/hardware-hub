@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { money, parseDecimal, quantity } from "@/lib/format";
+import { decimalInput, money, parseDecimal, quantity } from "@/lib/format";
 import type { ProductItem } from "@/lib/types";
 import { ProductFinder } from "./product-finder";
 import { Button, ErrorNote, MoneyField, SelectField, TextField } from "./ui";
@@ -16,7 +16,7 @@ export interface GoodsLine {
 }
 
 const unitOf = (line: GoodsLine) => line.product.units.find((u) => u.id === line.unitId);
-export const lineAmount = (line: GoodsLine) => Math.round((parseDecimal(line.quantity) ?? 0) * (line.cost ?? 0));
+const lineAmount = (line: GoodsLine) => Math.round((parseDecimal(line.quantity) ?? 0) * (line.cost ?? 0));
 export const goodsTotal = (lines: GoodsLine[]) => lines.reduce((sum, l) => sum + lineAmount(l), 0);
 
 export const toLineRequest = (line: GoodsLine) => ({
@@ -75,7 +75,7 @@ export function GoodsLines({ lines, onChange, costLabel, weighing }: { lines: Go
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
-                    <TextField label="Số lượng" inputMode="decimal" required value={line.quantity} onChange={(v) => update(product.id, { quantity: v })} />
+                    <TextField label="Số lượng" {...decimalInput} required value={line.quantity} onChange={(v) => update(product.id, { quantity: v })} />
                     <SelectField
                       label="Đơn vị"
                       value={line.unitId}
@@ -96,7 +96,7 @@ export function GoodsLines({ lines, onChange, costLabel, weighing }: { lines: Go
                           className="col-span-2"
                           label={`Số ${product.baseUnit} thực tế`}
                           hint={`Để trống thì lấy ${quantity(inBase)} ${product.baseUnit} theo quy đổi`}
-                          inputMode="decimal"
+                          {...decimalInput}
                           value={line.actual}
                           onChange={(actual) => update(product.id, { actual })}
                         />

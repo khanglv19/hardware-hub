@@ -17,6 +17,7 @@ using HardwareHub.Contracts;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Identity;
 using HardwareHub.Domain.Inventory;
+using HardwareHub.Domain.Pricing;
 using HardwareHub.Domain.Sales;
 
 namespace HardwareHub.IntegrationTests;
@@ -48,6 +49,30 @@ public sealed partial class ApiTests
     private async Task<(Guid Supplier, Guid Drawer)> SupplierAndDrawerAsync(HttpClient web) =>
         ((await GetAsync<List<SupplierDto>>(web, "suppliers")).Single().Id,
             (await GetAsync<List<OpenShiftItem>>(web, "shifts/open")).Single(s => s.CashierName == "Chị Lan").ShiftId);
+
+    [Fact]
+    public async Task One_permission_is_enough_for_the_work_it_names()
+    {
+        using var web = await WebAsync();
+        var customer = await ReadAsync<Saved>(await PostAsync(web, "customers", new CustomerRequest(null, "Anh Thợ", "0900000009", null, PriceTier.Worker, 0, null, null, true)));
+        (await PostAsync(web, "users", new UserRequest("khach", "Chị Khách", Role.Cashier, true, "khach123", [Permission.ManageCustomers]))).EnsureSuccessStatusCode();
+        (await PostAsync(web, "users", new UserRequest("tra", "Anh Trả", Role.Cashier, true, "trahang123", [Permission.ProcessReturns]))).EnsureSuccessStatusCode();
+
+        // Chỉ có quyền sửa khách thì vẫn thêm được công trình của khách
+        using var partner = await WebAsync("khach", "khach123");
+        (await PostAsync(partner, $"customers/{customer.Id}/projects", new CustomerProjectRequest("Nhà cô Ba", null))).EnsureSuccessStatusCode();
+
+        // Chỉ có quyền nhận trả hàng thì yêu cầu phải tới được nghiệp vụ: ở đây là lỗi chưa mở ca, không phải lỗi quyền
+        using var returns = await WebAsync("tra", "trahang123");
+        var sale = await SellAsync(1);
+        var line = (await GetAsync<ReturnableInvoiceDto>(returns, $"invoices/{sale.InvoiceId}/returnable")).Lines[0];
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/returns")
+        {
+            Content = JsonContent.Create(new CustomerReturnRequest(sale.InvoiceId, null, [new ReturnLineRequest(line.InvoiceLineId, 1, true)], null, 0, RefundMethod.Cash, null), options: Json),
+        };
+        request.Headers.Add(ApiProtocol.IdempotencyHeader, NewKey());
+        (await returns.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
 
     [Fact]
     public async Task Supplier_money_only_touches_the_drawer_when_the_admin_says_so()

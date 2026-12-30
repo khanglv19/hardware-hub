@@ -17,10 +17,10 @@ internal sealed class DocumentNumberGenerator(HardwareHubDbContext db) : IDocume
         [DocumentType.CustomerReceipt] = "PT",
         [DocumentType.SupplierPayment] = "PC",
         [DocumentType.SalesReturn] = "TH",
-        [DocumentType.StockAdjustment] = "DC",
         [DocumentType.StockCount] = "KK",
         [DocumentType.PurchaseReturn] = "TN",
         [DocumentType.CounterOrder] = "DQ",
+        [DocumentType.PettyCash] = "CV",
     };
 
     public async Task<string> NextAsync(DocumentType type, DateTime at, CancellationToken ct)
