@@ -369,7 +369,7 @@ export const requirements = (): Block[] => [
     ["NFR-09", "Máy cửa hàng tắt vẫn xem được số liệu cũ không quá 15 phút trước lúc tắt", "Bản sao báo cáo gửi 15 phút một lần và ngay sau kết toán"],
     ["NFR-10", "Hỏng máy thì khôi phục được, mất nhiều nhất một ngày dữ liệu", "Tự sao lưu mỗi 24 giờ. Muốn an toàn thật thì phải chép tệp sao lưu ra ngoài máy"],
     ["NFR-11", "Dễ sửa, dễ thêm tính năng", "Chia lớp và module, kiểm thử kiến trúc chặn phụ thuộc sai"],
-    ["NFR-12", "Phản hồi nhanh khi quét hàng và tìm kiếm", "Đo với dữ liệu 4 năm: quét mã khoảng 10 ms, đưa vào giỏ khoảng 20 ms, tìm theo tên khoảng 25 ms (mục 12.5)"],
+    ["NFR-12", "Phản hồi nhanh khi quét hàng và tìm kiếm", "Đo với dữ liệu 4 năm: quét mã và đưa vào giỏ dưới 20 ms, tìm theo tên từ 19 đến 31 ms (mục 12.5)"],
   ], [0.75, 2.2, 2.3]),
   p("Môi trường chạy: máy cửa hàng dùng Windows 10 bản 1809 trở lên hoặc Windows 11, 64 bit. Web dùng trình duyệt hiện hành trên máy tính và điện thoại."),
   h2("3.8. Ma trận quyền"),

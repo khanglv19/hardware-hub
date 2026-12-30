@@ -101,7 +101,7 @@ Chi vặt và dọn code thừa, theo yêu cầu của chủ dự án 30/12/2026
   `Shifts.ConfirmedBy`, `Shifts.VarianceNote`, `Categories.ParentId`, `CustomerProjects.IsClosed`, `PurchaseReceipts.Note`
 
 Tải dữ liệu nhanh hơn, theo yêu cầu của chủ dự án 30/12/2026 (đo với dữ liệu giả cỡ 4 năm, bảng số ở mục 12.5 của tài liệu):
-- Doanh thu 1 năm từ 15,9 giây còn 0,8 giây; Tổng quan 1,2 giây còn 0,12 giây; đưa hàng vào giỏ 97 ms còn 20 ms; thanh toán 113 ms còn 36 ms
+- Doanh thu 1 năm từ 15,9 giây còn 0,7 giây; Tổng quan 1,2 giây còn 0,09 giây; đưa hàng vào giỏ 97 ms còn 17 ms; thanh toán 114 ms còn 35 ms
 - Báo cáo, danh sách cộng tiền ngay trong SQL Server thay vì tải từng dòng về; migration `IndexesForReading` chỉ thêm index, không đổi dữ liệu
 - Dữ liệu gửi ra ngoài cửa hàng được nén, còn khoảng 1/4. Số liệu trả về giống bản cũ, `ReportTests` so báo cáo với Domain
 
