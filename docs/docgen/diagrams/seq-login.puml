@@ -1,0 +1,25 @@
+@startuml
+!include _style.puml
+participant "App tính tiền" as A
+participant "Máy chủ\nPOST /session" as S
+database "SQL Server" as D
+A -> S : tên đăng nhập, mật khẩu
+S -> D : tìm người dùng
+alt không có tài khoản hoặc đã ngừng dùng
+  S --> A : 403, sai tên đăng nhập hoặc mật khẩu
+else đang bị khóa tạm
+  S --> A : 403, thử lại sau HH:mm
+else sai mật khẩu
+  S -> D : cộng 1 lần sai (transaction riêng)\nđủ 5 lần thì khóa 15 phút
+  S --> A : 403, sai tên đăng nhập hoặc mật khẩu
+else đúng
+  S -> S : sinh mã phiên 256 bit
+  S -> D : lưu SHA-256 của mã, hạn 24 giờ
+  S --> A : mã phiên, tên, danh sách quyền
+  A -> A : giữ mã trong bộ nhớ,\nmở màn hình đầu tiên được phép
+end
+note over A, D
+  Web gọi POST /session/web: mã phiên nằm trong cookie HttpOnly hh_session,
+  JavaScript trên trang không đọc được.
+end note
+@enduml

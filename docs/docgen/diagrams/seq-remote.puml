@@ -1,0 +1,25 @@
+@startuml
+!include _style.puml
+actor "Chủ\n(ở xa)" as U
+participant "Cloudflare\nAccess" as A
+participant "Worker\ngateway" as G
+database "D1" as D
+participant "Máy cửa hàng\n(qua Tunnel)" as S
+U -> A : mở địa chỉ web
+A --> U : hỏi email, gửi mã
+U -> A : nhập mã
+A -> G : yêu cầu kèm JWT danh tính
+G -> G : kiểm tra chữ ký, đơn vị phát,\nđối tượng của JWT
+G --> U : trang web tĩnh
+U -> G : /api/v1/...
+alt máy cửa hàng đang bật
+  G -> S : chuyển yêu cầu,\nthêm X-HardwareHub-Remote
+  S --> G : dữ liệu
+  G --> U : web làm việc bình thường\n(vẫn phải đăng nhập HardwareHub)
+else máy tắt hoặc rớt mạng
+  G --> U : 503 shop_offline
+  U -> G : GET /api/copy
+  G -> D : đọc bản sao
+  G --> U : báo cáo chỉ xem, kèm giờ cập nhật
+end
+@enduml

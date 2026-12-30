@@ -1,0 +1,39 @@
+@startuml
+!include _style.puml
+start
+:Nhận món hàng, đơn vị, khách;
+if (Hàng ngừng bán?) then (đúng)
+  :Không cho bán; <<#FBE3E0>>
+  stop
+else (không)
+endif
+if (Khách có giá riêng
+cho món này?) then (có)
+  :Lấy giá riêng;
+elseif (Nhóm giá của khách
+có giá?) then (có)
+  :Lấy giá của nhóm;
+elseif (Có giá lẻ?) then (có)
+  :Lấy giá lẻ;
+else (không)
+  :Chưa có giá,
+  không cho bán; <<#FBE3E0>>
+  stop
+endif
+if (Có khuyến mãi
+đang chạy?) then (có)
+  :Tính giá của từng khuyến mãi,
+  lấy giá thấp nhất;
+  if (Thấp hơn giá đang có?) then (đúng)
+    :Dùng giá khuyến mãi;
+  else (không)
+    :Giữ giá đang có;
+  endif
+else (không)
+endif
+:Làm tròn đơn giá:
+từ 100.000đ tròn 1.000đ,
+dưới 100.000đ tròn 100đ;
+:Đơn giá trên hóa đơn;
+stop
+@enduml

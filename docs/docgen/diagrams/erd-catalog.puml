@@ -1,0 +1,68 @@
+@startuml
+!include _style.puml
+skinparam linetype polyline
+skinparam defaultTextAlignment left
+entity "catalog.Categories" as catalog_Categories {
+  PK Id
+  --
+  Name
+  FK ParentId ?
+}
+entity "catalog.Brands" as catalog_Brands {
+  PK Id
+  --
+  Name
+}
+entity "catalog.Products" as catalog_Products {
+  PK Id
+  --
+  FK BrandId ?
+  FK CategoryId ?
+  Code
+  Name
+}
+entity "catalog.ProductUnits" as catalog_ProductUnits {
+  PK Id
+  --
+  Factor
+  Name
+  FK ProductId ?
+}
+entity "catalog.ProductBarcodes" as catalog_ProductBarcodes {
+  PK Id
+  --
+  Code
+  FK ProductId ?
+}
+entity "pricing.PriceEntries" as pricing_PriceEntries {
+  PK Id
+  --
+  Price
+  FK ProductId
+  FK ProductUnitId
+  Tier
+}
+entity "pricing.Promotions" as pricing_Promotions {
+  PK Id
+  --
+  EndDate
+  Kind
+  Name
+  StartDate
+}
+entity "pricing.PromotionItems" as pricing_PromotionItems {
+  PK Id
+  --
+  FK ProductId
+  FK PromotionId ?
+}
+catalog_Categories |o--o{ catalog_Categories
+catalog_Brands |o--o{ catalog_Products
+catalog_Categories |o--o{ catalog_Products
+catalog_Products |o--o{ catalog_ProductBarcodes
+catalog_Products |o--o{ catalog_ProductUnits
+catalog_Products ||--o{ pricing_PriceEntries
+catalog_ProductUnits ||--o{ pricing_PriceEntries
+catalog_Products ||--o{ pricing_PromotionItems
+pricing_Promotions |o--o{ pricing_PromotionItems
+@enduml

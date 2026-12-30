@@ -14,7 +14,7 @@ export const TABLES: TableInfo[] = [
     name: "cash.CashTransactions",
     about: "Từng khoản tiền vào/ra trong ca (bán hàng, thu nợ, trả nhà cung cấp, chi vặt, hoàn tiền).",
     stores: "Từng khoản tiền vào hoặc ra két trong ca: loại, hình thức, số tiền, chứng từ.",
-    writtenBy: "Tự ghi khi bán, thu nợ, trả hàng, chi vặt; việc trên web chỉ ghi khi chọn tiền lấy từ két của ca.",
+    writtenBy: "Tự ghi khi bán, thu nợ, trả hàng; việc trên web chỉ ghi khi chọn tiền lấy từ két của ca.",
     usedBy: "Tính tiền mặt lý thuyết khi kết toán.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
@@ -32,7 +32,7 @@ export const TABLES: TableInfo[] = [
     name: "cash.Shifts",
     about: "Ca làm việc của thu ngân: tiền dự phòng, trạng thái, tiền đếm được, số tờ theo mệnh giá.",
     stores: "Ca của thu ngân: giờ mở, tiền dự phòng đầu ca, trạng thái, giờ chốt, tiền đếm được, số tờ từng mệnh giá.",
-    writtenBy: "App: đăng nhập thì mở ca, kết toán thì chốt ca.",
+    writtenBy: "App: vào Bán hàng hoặc Kết toán mà chưa có ca thì mở ca; kết toán thì chốt ca.",
     usedBy: "Kết toán, web Các ca bán hàng.",
     columns: [
       ["Id", "uniqueidentifier", "Khóa chính (Guid v7)"],
@@ -127,7 +127,7 @@ export const TABLES: TableInfo[] = [
   {
     name: "debts.DebtAllocations",
     about: "Phân bổ một phiếu thu/chi vào từng khoản nợ.",
-    stores: "Một phiếu thu/chi trả cho khoản nợ nào, bao nhiêu (FIFO hoặc chọn tay).",
+    stores: "Một phiếu thu/chi trả cho khoản nợ nào, bao nhiêu. Khoản cũ nhất được trừ trước.",
     writtenBy: "Cùng lúc với DebtPayments.",
     usedBy: "Sao kê, biết khoản nào đã trả hết.",
     columns: [
@@ -639,7 +639,7 @@ export const TABLES: TableInfo[] = [
     writtenBy: "Tự ghi mỗi khi một lệnh chạy thành công.",
     usedBy: "Web: Nhật ký thao tác.",
     columns: [
-      ["Id", "bigint", "Khóa chính (Guid v7)"],
+      ["Id", "bigint", "Khóa chính, số tự tăng"],
       ["At", "datetime2", "Thời điểm"],
       ["UserId", "uniqueidentifier", "Người dùng"],
       ["UserName", "nvarchar(100)", "Tên người dùng"],

@@ -1,0 +1,14 @@
+@startuml
+!include _style.puml
+skinparam wrapWidth 420
+start
+:**Logging**: ghi tên lệnh, thời gian chạy, lỗi;
+:**Authorization**: đúng quyền khai báo trong lệnh;
+:**Validation**: dữ liệu hợp lệ;
+:**Transaction**: mở transaction SQL Server;
+:**Idempotency**: khóa đã dùng thì trả kết quả cũ;
+:**Audit**: chuẩn bị dòng nhật ký thao tác;
+:**Handler**: đọc aggregate, gọi quy tắc trong Domain; <<#FDF3D3>>
+:Phát sự kiện miền (tối đa 10 vòng), lưu, COMMIT;
+stop
+@enduml

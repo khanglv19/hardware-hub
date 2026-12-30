@@ -1,0 +1,28 @@
+@startuml
+!include _style.puml
+|Thủ kho, quản lý|
+start
+:Chọn nhà cung cấp, thêm hàng,
+đơn vị, số lượng, giá nhập;
+:Nhập cân thực tế (sắt thép),
+phí vận chuyển, tiền trả ngay;
+if (Trả bằng tiền mặt?) then (có)
+  :Chọn nguồn tiền: két của ca
+  đang mở, hoặc nguồn khác;
+else (không)
+endif
+|Máy chủ|
+:Chia phí vận chuyển
+theo giá trị từng dòng;
+:Tăng tồn kho, tính lại
+giá vốn bình quân;
+if (Còn thiếu tiền?) then (có)
+  :Ghi nợ phải trả nhà cung cấp;
+else (không)
+endif
+if (Tiền lấy từ két?) then (đúng)
+  :Ghi khoản chi vào ca;
+else (không)
+endif
+stop
+@enduml

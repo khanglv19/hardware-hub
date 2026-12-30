@@ -1,0 +1,37 @@
+@startuml
+!include _style.puml
+left to right direction
+skinparam wrapWidth 240
+rectangle "Việc vừa xảy ra" as E #F3F6F8 {
+  rectangle "SaleCompleted" as E1 #E4EDF2
+  rectangle "SaleCancelled" as E2 #E4EDF2
+  rectangle "GoodsReturnedByCustomer" as E3 #E4EDF2
+  rectangle "GoodsReceived" as E4 #E4EDF2
+  rectangle "GoodsReturnedToSupplier" as E5 #E4EDF2
+  rectangle "DebtPaymentRecorded" as E6 #E4EDF2
+  rectangle "StockCountApproved" as E7 #E4EDF2
+  rectangle "CounterOrderChanged" as E8 #E4EDF2
+}
+rectangle "**Kho**\nxuất, nhập, điều chỉnh" as K
+rectangle "**Công nợ**\nmở nợ, giảm nợ, hủy nợ" as D
+rectangle "**Quỹ**\ntiền vào, ra khỏi ca" as C
+rectangle "**Nhật ký tại quầy**" as L
+E1 --> K
+E1 --> D
+E1 --> C
+E2 --> K
+E2 --> D
+E2 --> C
+E3 --> K
+E3 --> D
+E3 --> C
+E4 --> K
+E4 --> D
+E4 --> C
+E5 --> K
+E5 --> D
+E5 --> C
+E6 --> C
+E7 --> K
+E8 --> L
+@enduml

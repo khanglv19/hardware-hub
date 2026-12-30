@@ -4,7 +4,7 @@
 
 Phần mềm quản lý cửa hàng sắt thép & điện nước, tách từ một app desktop thành **Client–Server 3 tầng**:
 app tính tiền (WinUI 3) ở quầy → **máy chủ API** (ASP.NET Core, dịch vụ Windows) → SQL Server. Cả ba nằm trên máy cửa hàng nên
-bán được khi mất mạng. Phần quản trị là web, do chính API phục vụ; mở từ xa qua Cloudflare, xem mục 8.
+bán được khi mất mạng. Phần quản trị là web, do chính API phục vụ; mở từ xa qua Cloudflare, xem mục 7.
 
 Bản thiết kế đã duyệt: https://claude.ai/artifact/7pPGtBQYy7wocSK8AytW1v
 
@@ -16,11 +16,9 @@ Bản thiết kế đã duyệt: https://claude.ai/artifact/7pPGtBQYy7wocSK8AytW
 | **Layered (N-tier)** | 4 lớp: Presentation → Application → Domain, Infrastructure cài đặt các interface của Application. Phụ thuộc chỉ đi vào trong (Domain không biết EF Core hay WinUI). | Nghiệp vụ (quy đổi đơn vị, giá vốn, công nợ) độc lập với giao diện và CSDL, test được không cần SQL Server. |
 | **Event-Driven (trong tiến trình)** | Module phát **domain event** (`SaleCompleted`, `GoodsReceived`, `DebtPaymentRecorded`...). Module khác đăng ký xử lý: Kho trừ tồn, Công nợ ghi nợ, Quỹ ghi tiền vào ca. Tất cả chạy trong **cùng một transaction**. | Bán hàng không cần biết Kho hay Công nợ tồn tại. Thêm phản ứng mới (ví dụ gửi Zalo) chỉ cần thêm handler. |
 | **CQRS (nhẹ)** | Ghi qua **command** (đi qua pipeline: log → phân quyền → kiểm tra dữ liệu → transaction). Đọc qua **query** dùng truy vấn tối ưu riêng, trả DTO. | Màn hình tìm hàng/báo cáo cần nhanh; thao tác ghi cần an toàn và có nhật ký. |
-
 | **Client–Server (3 tầng)** | App ở quầy chỉ gửi món hàng và số lượng; API kiểm tra quyền, tính giá, ghi dữ liệu. API chỉ nghe ở `127.0.0.1`, không mở cổng SQL hay API ra mạng. | Thu ngân không sửa được giá hay nhật ký; web quản trị dùng chung API và nghiệp vụ. |
 
-Không dùng: Microservices, SOA (không cần ở quy mô một máy). Phần gửi log sang hệ thống log tập trung
-(C# + MongoDB) sẽ là một **sink Serilog**, không thay đổi kiến trúc.
+Không dùng: Microservices, SOA (không cần ở quy mô một máy). Log gửi được sang LogHub bằng một **sink Serilog**, tắt mặc định, không thay đổi kiến trúc.
 
 ## 2. Các lớp và project
 
@@ -41,6 +39,7 @@ cloud/                        Hai Cloudflare Worker (TypeScript): cổng truy c�
 tests/
   HardwareHub.Domain.Tests        Unit test cho quy tắc nghiệp vụ.
   HardwareHub.Architecture.Tests  Test kiến trúc (NetArchTest): build đỏ nếu lớp phụ thuộc sai chiều.
+  HardwareHub.IntegrationTests    Use case và API thật qua HTTP, chạy trên SQL Server.
 ```
 
 ```
@@ -72,15 +71,15 @@ App không có chuỗi kết nối CSDL và không tham chiếu Infrastructure; 
 - **Value object**: `Money` (VND, số nguyên đồng), `Quantity` (3 chữ số thập phân).
 - **Aggregate** chỉ sửa được qua phương thức, tự bảo vệ quy tắc:
   - `Product`: đơn vị gốc + đơn vị quy đổi (1 cây phi 10 = 7,21 kg), nhiều mã vạch, khóa tìm kiếm không dấu.
-  - `PriceEntry`: giá theo nhóm (Lẻ/Thợ/Nhà thầu/Đại lý) hoặc giá riêng của khách, có ngày hiệu lực. Không sửa, chỉ thêm → chính là lịch sử giá.
-  - `SalesInvoice`: Nháp ⇄ Giữ tạm → Hoàn tất → Hủy. Dòng hóa đơn lưu bản chụp tên, đơn vị, hệ số, giá. Không sửa sau khi chốt.
+  - `PriceEntry`: giá theo nhóm (Lẻ/Thợ/Nhà thầu/Đại lý) hoặc giá riêng của khách, có ngày hiệu lực. Không sửa, chỉ thêm → chính là lịch sử giá. Giá riêng chưa có màn hình để đặt.
+  - `SalesInvoice`: tạo và chốt trong cùng một transaction khi thanh toán, sau đó chỉ hủy được. Dòng hóa đơn lưu bản chụp tên, đơn vị, hệ số, giá. Không sửa sau khi chốt.
   - `CounterOrder`: giỏ hàng và đơn treo lưu ở máy chủ. Mỗi thao tác phát sự kiện, `CounterAction` ghi lại (chỉ thêm, không sửa, không xóa).
   - `PurchaseReceipt`: phân bổ phí vận chuyển theo giá trị, cân thực tế vs barem.
   - `StockItem` + `StockMovement`: tồn kho theo đơn vị gốc, giá vốn **bình quân gia quyền**; sổ kho chỉ ghi thêm.
-  - `DebtItem` + `DebtPayment`: khoản nợ mở theo chứng từ, thu nợ phân bổ **FIFO** (hoặc chọn tay), xóa nợ lẻ có lý do.
-  - `Shift`: quỹ ca, tiền mặt lý thuyết = dự phòng đầu ca + thu − chi. Đăng nhập là tự mở ca với tiền dự phòng; kết toán lưu số tờ từng mệnh giá, chênh lệch in trên phiếu kết toán.
+  - `DebtItem` + `DebtPayment`: khoản nợ mở theo chứng từ, thu nợ phân bổ **FIFO** (khoản cũ nhất trước), xóa nợ có lý do.
+  - `Shift`: quỹ ca, tiền mặt lý thuyết = dự phòng đầu ca + thu − chi. Vào Bán hàng hoặc Kết toán mà chưa có ca thì ca tự mở với tiền dự phòng; kết toán lưu số tờ từng mệnh giá, chênh lệch in trên phiếu kết toán.
   - `User`: nhiều vai trò, bảng quyền theo tài liệu nghiệp vụ.
-- **Domain service**: `PriceResolver` (giá riêng → giá nhóm → giá lẻ), `PriceAdjustment` (đổi giá thép hàng loạt), `FifoAllocator`.
+- **Domain service**: `PriceResolver` (giá riêng → giá nhóm → giá lẻ, rồi khuyến mãi nếu thấp hơn), `PriceRounding`, `PriceAdjustment` (đổi giá thép hàng loạt), `FifoAllocator`.
 
 **Quy tắc chung**: không xóa chứng từ (chỉ hủy kèm lý do); mọi số dư (tồn kho, công nợ, quỹ) tính lại được từ chứng từ/sổ cái.
 
@@ -107,8 +106,8 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 | Vấn đề | Quyết định |
 |---|---|
 | Khóa chính | Guid v7 do domain sinh (tăng theo thời gian, ít phân mảnh index). |
-| Đồng thời | `rowversion` trên mọi aggregate (khóa lạc quan). |
-| Số chứng từ | `HD-2026-0001`, cấp bằng `UPDATE ... OUTPUT` trong transaction: không trùng, không nhảy số khi rollback. |
+| Đồng thời | `rowversion` trên mọi aggregate (khóa lạc quan). Việc phải làm lần lượt trên một hóa đơn, ca, phiếu kiểm kho thì khóa bằng `sp_getapplock` (`ExclusiveRepository`), luôn khóa hóa đơn trước rồi mới tới ca. |
+| Số chứng từ | Hóa đơn `20261230.0001` (đếm lại mỗi ngày), chứng từ khác `PN-2026-0001` (đếm lại mỗi năm), cấp bằng `UPDATE ... OUTPUT` trong transaction: không trùng, không nhảy số khi rollback. |
 | DbContext | Mỗi thao tác một DI scope → một DbContext ngắn hạn. |
 | Phiên đăng nhập | Token ngẫu nhiên, CSDL chỉ lưu mã băm, hết hạn sau 24 giờ; đổi mật khẩu hay khóa tài khoản thì các phiên khác mất hiệu lực. Sai mật khẩu 5 lần khóa 15 phút. |
 | Phiên trên web | Cookie `hh_session` (HttpOnly, SameSite=Strict), JavaScript không đọc được. Yêu cầu dùng cookie phải kèm header `X-HardwareHub-Web` nên trang lạ không gọi thay được; trang có CSP. |
@@ -119,9 +118,9 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 | Chống gian lận | Ghi mọi thao tác giỏ hàng, không tắt app khi còn đơn, "Bản in lại", kết toán đếm mù, đánh dấu ca lệch tiền/xóa nhiều/trả hàng ngay sau bán. |
 | Cài đặt | Cửa hàng và sao lưu nằm trong CSDL; máy in là cài đặt riêng của từng máy (`settings.json`). |
 | Mediator | Tự viết bộ dispatcher nhẹ (không phụ thuộc thư viện thương mại). |
-| Log | Serilog, file theo ngày tại `%LOCALAPPDATA%\HardwareHub\logs`; sau này thêm sink sang hệ thống log tập trung. |
+| Log | Serilog, mỗi ngày một tệp: máy chủ ở `%PROGRAMDATA%\HardwareHub\logs`, app ở `%LOCALAPPDATA%\HardwareHub\logs`. Đặt khóa `LogHub` thì gửi thêm sang LogHub. |
 | In hóa đơn | Hóa đơn A5/K80, phiếu kết toán, sao kê xuất PDF (QuestPDF) rồi in. |
-| Triển khai | WinUI 3 unpackaged + self-contained: chép thư mục là chạy. Yêu cầu Windows 10 1809+ hoặc Windows 11. |
+| Triển khai | Máy chủ cài thành dịch vụ Windows bằng `deploy/install-api.ps1`. App WinUI 3 unpackaged, kèm sẵn Windows App SDK, máy cần có .NET 10 Runtime; chưa có script cài app. Yêu cầu Windows 10 1809+ hoặc Windows 11. |
 
 ## 6. Kiểm thử
 
@@ -131,17 +130,9 @@ ViewModel ──POST /cart/checkout (Idempotency-Key)──► API ──Checkou
 - `HardwareHub.IntegrationTests`: chạy use case thật và API thật (qua HTTP) trên SQL Server.
   Máy khác `Server=.` thì đặt `HARDWAREHUB_TEST_SERVER` và `HARDWAREHUB_TEST_BACKUP`.
 
-Tài liệu đầy đủ (nghiệp vụ, chức năng, CSDL): [HardwareHub-tai-lieu-du-an.docx](HardwareHub-tai-lieu-du-an.docx).
+Tài liệu đầy đủ (nghiệp vụ, yêu cầu, use case, sơ đồ, CSDL, API, cài đặt, hướng dẫn): [HardwareHub-tai-lieu-du-an.docx](HardwareHub-tai-lieu-du-an.docx). Hạn chế đã biết ở mục 13.3 của tài liệu đó.
 
-## 7. Lộ trình tách POS và web
-
-1. API và app tính tiền gọi qua API (xong).
-2. Web: đăng nhập, báo cáo, hóa đơn, hàng hóa, giá, khuyến mãi, khách hàng, nhà cung cấp, nhật ký quầy và ca cần xem lại (xong, xem [PROGRESS.md](PROGRESS.md)).
-3. Web: nhập hàng, trả nhà cung cấp, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt; rồi bỏ các màn hình đó khỏi app (xong).
-4. Truy cập từ xa qua Cloudflare, chặn bằng email, bản sao báo cáo để xem khi máy cửa hàng tắt (xong phần mã, xem mục 8; đưa lên thật cần tài khoản Cloudflare).
-5. Cài trên máy mô phỏng, thử mất mạng/tắt máy, cập nhật tài liệu Word (tài liệu xong; chờ chủ dự án chạy hai script cài bằng quyền quản trị).
-
-## 8. Truy cập từ xa và bản sao báo cáo
+## 7. Truy cập từ xa và bản sao báo cáo
 
 ```
 Trình duyệt ──https──► Cloudflare Access (mã gửi qua email)

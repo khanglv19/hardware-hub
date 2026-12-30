@@ -83,6 +83,14 @@ Giao diện mới, theo yêu cầu của chủ dự án 30/12/2026:
 - App, các màn khác: menu trái có chữ dưới biểu tượng; màu nhấn trùng web và chỉ dành cho nút chính; Thu nợ có tiêu đề cột, lời nhắc chọn khách và
   vẫn hiện thông báo khi khách vừa trả hết nợ; thanh toán đủ tiền thì hết màu cảnh báo; Kết toán để tổng tiền ngay trên nút Lưu
 
+Tài liệu dự án viết lại 30/12/2026 (`docs/HardwareHub-tai-lieu-du-an.docx`, nguồn ở `docs/docgen`):
+- Có phân tích nghiệp vụ, 45 quy tắc (BR), 32 use case, 34 yêu cầu (FR) nối tới kiểm thử, 35 sơ đồ, 38 bảng, 110 endpoint, giao diện,
+  cài đặt, hướng dẫn, bảo mật, kiểm thử, công thức sửa code. Lúc sinh tệp, từ điển dữ liệu và danh sách endpoint được đối chiếu với code
+- Đối chiếu ra hai lỗi phân quyền, đã sửa: lập phiếu trả hàng và thêm công trình đòi thêm quyền Bán hàng dù đã có đúng quyền
+- Hạn chế tìm được, chưa sửa (mục 13.3 của tài liệu): chi vặt có API nhưng chưa có màn hình nên kết toán sẽ thiếu tiền; tiền khách trả dư
+  không tự trừ vào nợ sau; giá riêng từng khách chưa có chỗ đặt; ca mới mở ngay sau kết toán; thư mục sao lưu ai dùng máy cũng xóa được;
+  chưa có script cài app
+
 ## Đã xong
 
 Giai đoạn 1:

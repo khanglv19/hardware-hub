@@ -7,6 +7,8 @@ App tính tiền **WinUI 3** → máy chủ **ASP.NET Core (.NET 10)** → **SQL
 App ở quầy chỉ có việc của thu ngân: bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu hàng, đổi mật khẩu và chọn máy in.
 Mọi việc quản trị nằm trên web **Next.js + TypeScript**: báo cáo, hóa đơn, hàng và giá, khuyến mãi, nhập hàng, kiểm kho, công nợ, Excel, người dùng, nhật ký, sao lưu, cài đặt.
 
+Tài liệu đầy đủ, từ nghiệp vụ, use case, sơ đồ tới cài đặt và hướng dẫn: [docs/HardwareHub-tai-lieu-du-an.docx](docs/HardwareHub-tai-lieu-du-an.docx).
+
 Kiến trúc: **Client–Server 3 tầng, Modular Monolith + Layered + Event-Driven (trong tiến trình) + CQRS nhẹ**. Chi tiết: [docs/architecture.md](docs/architecture.md).
 
 ## Yêu cầu
@@ -39,7 +41,7 @@ Mở web ra ngoài cửa hàng (miễn phí, qua Cloudflare): [docs/truy-cap-tu-
 
 Lần chạy đầu, máy chủ tự tạo CSDL `HardwareHub` (migration) và hỏi tạo tài khoản chủ cửa hàng.
 
-Muốn dùng thử: trên web vào **Nhập/xuất Excel → Nạp dữ liệu mẫu** để thêm 81 mặt hàng (11 nhóm, kèm bảng giá 4 nhóm khách và tồn đầu kỳ) và 11 nhà cung cấp.
+Muốn dùng thử: trên web vào **Nhập, xuất Excel → Thêm dữ liệu mẫu** để thêm 81 mặt hàng (11 nhóm, kèm bảng giá 4 nhóm khách và tồn đầu kỳ) và 11 nhà cung cấp.
 Mã hàng 6 số = đầu mã nhóm 2 số + số thứ tự 4 số (nhóm 10 Thép xây dựng → 100001); thêm hàng mới để trống mã thì phần mềm tự cấp theo nhóm.
 
 Mật khẩu băm bằng Argon2id (64 MiB, 3 vòng, 4 luồng). Tài khoản còn mã băm PBKDF2 cũ được băm lại bằng Argon2id ở lần đăng nhập đúng tiếp theo.
@@ -52,7 +54,7 @@ dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/Hardware
 
 ## Sao lưu và khôi phục
 
-Phần mềm tự sao lưu CSDL ra `C:\HardwareHub\Backup` (mặc định 24 giờ một lần, giữ 30 ngày, đổi được trên web, trang **Sao lưu**).
+Phần mềm tự sao lưu CSDL ra `C:\HardwareHub\Backup` (mặc định 24 giờ một lần, giữ 30 ngày, đổi được trên web, trang **Cài đặt**; trang **Sao lưu** để xem các bản và sao lưu ngay).
 Thư mục này phải để ở chỗ dịch vụ SQL Server ghi được; nên chép thêm các file `.bak` ra USB hoặc Google Drive.
 
 Khôi phục (đóng app và dừng máy chủ trước):

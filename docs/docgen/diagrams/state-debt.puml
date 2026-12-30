@@ -1,0 +1,15 @@
+@startuml
+!include _style.puml
+state "Chưa trả" as A
+state "Trả một phần" as B
+state "Đã hết nợ" as C
+state "Đã hủy" as X
+[*] --> A : bán nợ, nhập nợ,\nnợ đầu kỳ
+A --> B : trả một phần
+A --> C : trả đủ, xóa nợ,\ntrừ hàng trả
+B --> B : trả thêm
+B --> C : trả đủ
+A --> X : hủy hóa đơn
+C --> [*]
+X --> [*]
+@enduml

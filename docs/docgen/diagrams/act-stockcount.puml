@@ -1,0 +1,30 @@
+@startuml
+!include _style.puml
+|Người dùng web|
+start
+:Thủ kho, quản lý tạo phiếu kiểm,
+chọn nhóm hàng;
+|Máy chủ|
+:Chụp lại tồn kho trên sổ
+tại lúc tạo phiếu;
+|Người dùng web|
+:In phiếu trống, đếm hàng, nhập
+số đếm (lưu nhiều lần được);
+if (Người có quyền duyệt
+thấy số liệu hợp lý?) then (không)
+  :Hủy phiếu;
+  stop
+else (có)
+  :Duyệt phiếu; <<#FDF3D3>>
+endif
+|Máy chủ|
+:Với từng món đã đếm, cộng phần lệch
+(số đếm trừ số chụp) vào tồn hiện tại;
+note right
+  Hàng bán ra trong lúc
+  kiểm không làm sai số.
+  Món chưa đếm bỏ qua.
+end note
+:Ghi sổ kho loại Điều chỉnh;
+stop
+@enduml

@@ -1,6 +1,6 @@
 # HardwareHub: ghi chú cho người (và Claude) phát triển tiếp
 
-Đọc trước: `docs/HardwareHub-tai-lieu-du-an.docx` (nghiệp vụ, màn hình, kiến trúc, 32 bảng CSDL), `docs/architecture.md`, `docs/PROGRESS.md`.
+Đọc trước: `docs/HardwareHub-tai-lieu-du-an.docx` (nghiệp vụ, 45 quy tắc BR, 32 use case, sơ đồ, 38 bảng CSDL, 110 endpoint; mục 13 là chỗ sửa từng việc và hạn chế đã biết), `docs/architecture.md`, `docs/PROGRESS.md`.
 Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 
 ## Lệnh
@@ -12,7 +12,8 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Migration: `dotnet ef migrations add <Ten> -p src/HardwareHub.Infrastructure -s src/HardwareHub.Infrastructure -o Persistence/Migrations` (API tự áp dụng khi mở; app không chạm CSDL)
 - Chạy thử không đụng dữ liệu thật: đặt biến môi trường `ConnectionStrings__HardwareHub` trỏ tới CSDL tạm (vd `HardwareHub_UiCheck`) cho API và mở ở cổng khác (`--urls http://127.0.0.1:5181`); app đặt `Api__BaseUrl` trỏ tới cổng đó. Xong thì xóa CSDL tạm. `HardwareHub.exe --smoke` từ chối chạy với cổng 5180.
 
-- Tài liệu Word: sửa `docs/docgen/build.ts` (bảng CSDL ở `tables.ts`) rồi `cd docs/docgen && npm install && npm run build`. Sửa tính năng thì sửa luôn ở đó.
+- Tài liệu Word: nội dung ở `docs/docgen/parts/*.ts`, bảng CSDL ở `tables.ts`, endpoint ở `api.ts`, sơ đồ ở `diagrams/*.puml`; rồi `cd docs/docgen && npm install && npm run build`.
+  Thiếu bảng, cột, endpoint hay hình thì build báo lỗi. Đổi sơ đồ: `npm run diagrams` (cần Java); chụp lại web: `npm run shots`; số trang mục lục: `npm run toc` (cần LibreOffice, pdftotext). Sửa tính năng thì sửa luôn ở đó.
 - Cloudflare: `cd cloud && npm run check && npm test`; mở web như từ xa: `npm run local` (đọc đầu tệp `cloud/test/run-local.mts`); kịch bản từ xa: `cd web && npm run e2e:remote`; đưa lên thật: `deploy/setup-cloud.ps1` (xem `docs/truy-cap-tu-xa.md`)
 
 ## Quy ước
@@ -20,7 +21,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Clean architecture: Domain không phụ thuộc gì; Application không biết EF Core/WinUI (test kiến trúc sẽ đỏ nếu sai).
 - Ghi dữ liệu qua command (pipeline log → quyền → kiểm tra → transaction → nhật ký); đọc qua query + read service.
 - App chỉ có việc ở quầy (bán hàng, khách trả hàng, thu nợ, kết toán, tra cứu hàng, đổi mật khẩu, máy in) và chỉ gọi `HardwareHubClient`, không tham chiếu Infrastructure hay CSDL (test kiến trúc giữ). Việc quản trị thêm vào web, không thêm vào app.
-  Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền.
+  Endpoint đọc dữ liệu phải khai báo quyền bằng `.Require(...)` vì query không tự kiểm tra quyền. Endpoint ghi thì quyền ở `.Require(...)` phải khớp `RequiredPermission` của command.
 - Web chỉ gọi API qua `web/src/lib/api.ts`: phiên nằm trong cookie HttpOnly, yêu cầu phải kèm header `X-HardwareHub-Web`. Web là trang tĩnh, không dùng tính năng cần máy chủ Next.js.
 - Web chỉ viết TypeScript. Form trên web báo sửa dở qua `web/src/lib/unsaved.ts`.
 - Giao diện web: kính trắng mờ (`.glass`, `.glass-menu`, `.sheet` trong `globals.css`) chỉ cho khung và menu; bảng, ô nhập gần như đặc để dễ đọc. Nền trang là màu chuyển nhẹ, không dùng hình (chủ dự án đã bỏ hình nền). Màu lấy từ `@theme`, không viết mã màu trong trang.

@@ -1,0 +1,28 @@
+@startuml
+!include _style.puml
+skinparam wrapWidth 220
+rectangle "Máy cửa hàng (Windows 11)" as PC #F3F6F8 {
+  rectangle "**App tính tiền**\nWinUI 3, .NET 10\nHardwareHub.exe" as APP #E4EDF2
+  rectangle "**Web quản trị**\nNext.js 16, trang tĩnh\nchạy trong trình duyệt" as WEB #E4EDF2
+  rectangle "**Máy chủ HardwareHub**\nASP.NET Core, .NET 10\ndịch vụ Windows, 127.0.0.1:5180" as API #E4EDF2
+  database "**SQL Server**\ndữ liệu gốc" as DB
+  rectangle "**Thư mục sao lưu**\ntệp .bak, giữ 30 ngày" as BK
+  rectangle "**cloudflared**\nđường nối ra ngoài" as CFD
+}
+rectangle "Cloudflare (gói miễn phí)" as CF #FDF3D3 {
+  rectangle "**Access**\nmã qua email" as AC
+  rectangle "**Worker gateway**\ntrang web, chuyển tiếp" as GW
+  rectangle "**Worker ingest**\nnhận bản sao" as IN
+  database "**D1**\nbản sao báo cáo" as D1
+}
+APP -down-> API : HTTP, JSON\nBearer token
+WEB -down-> API : HTTP, JSON\ncookie HttpOnly
+API -down-> DB : EF Core
+API -down-> BK : BACKUP DATABASE
+CFD -up-> API : HTTP
+AC -down-> GW
+GW -down-> CFD : Tunnel
+GW -right-> D1 : đọc
+IN -up-> D1 : ghi
+API -down-> IN : HTTPS, khóa gửi
+@enduml

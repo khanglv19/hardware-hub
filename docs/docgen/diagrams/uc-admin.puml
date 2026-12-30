@@ -1,0 +1,54 @@
+@startuml
+!include _style.puml
+left to right direction
+actor "Quản lý" as Q
+actor "Thủ kho" as K
+actor "Chủ cửa hàng" as O
+rectangle "Web quản trị" {
+  usecase "UC-11 Hàng hóa, giá bán" as U11
+  usecase "UC-12 Đổi giá hàng loạt" as U12
+  usecase "UC-13 Khuyến mãi" as U13
+  usecase "UC-14 Khách hàng, hạn mức nợ" as U14
+  usecase "UC-20 Xem hóa đơn, xuất PDF" as U20
+  usecase "UC-22 Xem báo cáo" as U22
+  usecase "UC-23 Nhập, xuất Excel" as U23
+  usecase "UC-15 Nhà cung cấp, nhập hàng" as U15
+  usecase "UC-16 Trả hàng nhà cung cấp" as U16
+  usecase "UC-17 Trả nợ nhà cung cấp" as U17
+  usecase "UC-18 Kiểm kho" as U18
+  usecase "UC-19 Duyệt phiếu kiểm kho" as U19
+  usecase "UC-21 Hủy hóa đơn" as U21
+  usecase "UC-24 Xóa nợ xấu" as U24
+  usecase "UC-25 Soi ca và nhật ký" as U25
+  usecase "UC-26 Người dùng, quyền" as U26
+  usecase "UC-27 Cài đặt cửa hàng" as U27
+  usecase "UC-28 Sao lưu" as U28
+}
+Q -- U11
+Q -- U12
+Q -- U13
+Q -- U14
+Q -- U20
+Q -- U22
+Q -- U23
+Q -- U15
+Q -- U16
+Q -- U17
+Q -- U18
+U15 -- K
+U16 -- K
+U17 -- K
+U18 -- K
+U19 -- O
+U21 -- O
+U24 -- O
+U25 -- O
+U26 -- O
+U27 -- O
+U28 -- O
+note bottom of O
+  Chủ cửa hàng còn làm được
+  mọi việc của Quản lý,
+  Thủ kho và Thu ngân.
+end note
+@enduml

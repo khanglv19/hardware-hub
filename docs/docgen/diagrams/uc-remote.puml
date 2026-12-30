@@ -1,0 +1,24 @@
+@startuml
+!include _style.puml
+left to right direction
+actor "Chủ cửa hàng\n(ở nơi khác)" as O
+actor "Đồng hồ hệ thống" as T
+rectangle "Web qua Cloudflare" {
+  usecase "UC-29\nVào web từ xa" as U27
+  usecase "UC-30\nXem bản sao báo cáo\nkhi máy cửa hàng tắt" as U28
+}
+rectangle "Máy chủ ở cửa hàng" {
+  usecase "UC-31\nGửi bản sao báo cáo" as U29
+  usecase "UC-32\nTự sao lưu hằng ngày" as U30
+}
+actor "Cloudflare Access" as A
+actor "Cloudflare D1" as D
+O -- U27
+O -- U28
+U27 --> A : xác nhận email
+U28 --> D : đọc bản sao
+T -- U29
+T -- U30
+U29 --> D : ghi bản sao
+U28 .> U27 : <<extend>>
+@enduml

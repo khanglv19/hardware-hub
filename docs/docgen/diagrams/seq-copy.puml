@@ -1,0 +1,25 @@
+@startuml
+!include _style.puml
+participant "ReportCopySender\n(máy chủ cửa hàng)" as S
+database "SQL Server" as Q
+participant "Worker ingest" as I
+database "D1" as D
+loop mỗi 15 phút, và ngay sau khi kết toán
+  S -> Q : dựng các phần báo cáo
+  loop từng phần có mã băm khác lần trước
+    S -> I : PUT /sections/{tên}, khóa gửi
+    I -> D : thay trọn phần cũ
+  end
+  S -> I : PUT /manifest (thời điểm, tên cửa hàng, danh sách phần)
+  alt đủ mọi phần trong danh sách
+    I -> D : ghi manifest, bỏ phần thừa
+    I --> S : 2xx
+  else thiếu phần
+    I --> S : 409, lần sau gửi lại từ đầu
+  end
+end
+note over S, D
+  Lỗi mạng: thử lại sau mỗi phút. Bản sao không có số điện thoại,
+  tài khoản hay mật khẩu.
+end note
+@enduml

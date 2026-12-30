@@ -1,0 +1,46 @@
+@startuml
+!include _style.puml
+|Thu ngân|
+start
+repeat
+|Thu ngân|
+:Quét mã, gõ mã hàng
+hoặc tìm theo tên;
+|Máy chủ|
+:Đưa món vào giỏ, ghi nhật ký tại quầy,
+tính giá theo khách, nhóm giá,
+khuyến mãi, làm tròn;
+|Thu ngân|
+:Món chờ ở khung bên dưới,
+sửa số lượng nếu cần;
+:Enter hoặc quét món tiếp theo
+để đưa món lên danh sách;
+|Thu ngân|
+repeat while (Còn món?) is (còn) not (hết)
+:Bấm Thanh toán, nhập tiền
+theo từng hình thức;
+|Máy chủ|
+if (Còn thiếu tiền?) then (có, bán nợ)
+  if (Khách lẻ hoặc
+hạn mức bằng 0?) then (đúng)
+    :Từ chối; <<#FBE3E0>>
+    detach
+  else (không)
+  endif
+  if (Vượt hạn mức
+hoặc nợ quá hạn?) then (có)
+    |Người duyệt|
+    :Nhập tài khoản và
+    mật khẩu để duyệt;
+  else (không)
+  endif
+else (không)
+endif
+|Máy chủ|
+:Trong một transaction:
+tạo hóa đơn, trừ kho,
+ghi nợ, ghi tiền vào ca;
+|Thu ngân|
+:In hóa đơn, giao hàng cho khách;
+stop
+@enduml
