@@ -76,9 +76,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid?>("ConfirmedBy")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<long?>("CountedCash")
                         .HasColumnType("bigint");
 
@@ -96,10 +93,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
-
-                    b.Property<string>("VarianceNote")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
 
@@ -147,9 +140,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -161,8 +151,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("CodePrefix")
                         .IsUnique()
                         .HasFilter("[CodePrefix] IS NOT NULL");
-
-                    b.HasIndex("ParentId");
 
                     b.ToTable("Categories", "catalog");
                 });
@@ -484,10 +472,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LockedUntil")
                         .HasColumnType("datetime2");
 
-                    b.Property<decimal>("MaxDiscountPercent")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -771,9 +755,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("IsClosed")
-                        .HasColumnType("bit");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -953,10 +934,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("FreightCost")
                         .HasColumnType("bigint");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Number")
                         .HasMaxLength(30)
@@ -1690,14 +1667,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CashierId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("HardwareHub.Domain.Catalog.Category", b =>
-                {
-                    b.HasOne("HardwareHub.Domain.Catalog.Category", null)
-                        .WithMany()
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HardwareHub.Domain.Catalog.Product", b =>

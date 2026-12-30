@@ -52,7 +52,6 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         b.ToTable("Categories", "catalog");
         b.Property(c => c.CodePrefix).HasMaxLength(Category.PrefixLength).IsUnicode(false);
         b.HasIndex(c => c.CodePrefix).IsUnique().HasFilter("[CodePrefix] IS NOT NULL");
-        b.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -95,7 +95,7 @@ internal sealed class AddCategoryHandler(IRepository<Category> categories, IProd
             ? free.FirstOrDefault(p => int.Parse(p) > max) ?? free.FirstOrDefault()
             : cmd.CodePrefix.Trim();
         if (prefix is not null && used.Contains(prefix)) throw new DomainException($"Đầu mã {prefix} đã thuộc nhóm hàng khác.");
-        var c = Category.Create(cmd.Name.Trim(), codePrefix: prefix);
+        var c = Category.Create(cmd.Name.Trim(), prefix);
         categories.Add(c);
         return c.Id;
     }

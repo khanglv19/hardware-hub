@@ -14,7 +14,7 @@ public sealed record CustomerDto(
     Guid Id, string Code, string Name, string? Phone, string? Address, PriceTier Tier,
     long CreditLimit, int? MaxDebtDays, bool IsActive, bool IsWalkIn, string? Note, long CurrentDebt);
 
-public sealed record CustomerProjectDto(Guid Id, string Name, string? Address, bool IsClosed);
+public sealed record CustomerProjectDto(Guid Id, string Name, string? Address);
 
 public sealed record SupplierDto(Guid Id, string Code, string Name, string? Phone, string? Address, string? Note, bool IsActive, long Payable);
 

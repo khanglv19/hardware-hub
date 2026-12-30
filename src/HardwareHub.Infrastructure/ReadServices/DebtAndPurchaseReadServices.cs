@@ -145,7 +145,7 @@ internal sealed class PurchaseReadService(HardwareHubDbContext db) : IPurchaseRe
         return new PurchaseDetailDto(r.Id, r.Number, r.ReceivedAt, s.Id, s.Name, s.Phone, r.SupplierReference, by,
             r.Lines.Select(l => new PurchaseLineDto(l.ProductName, l.UnitName, l.Quantity.Value, l.UnitCost.Amount,
                 l.ActualBaseQuantity?.Value, l.BaseQuantity.Value, l.Amount.Amount)).ToList(),
-            r.GoodsAmount.Amount, r.FreightCost.Amount, r.Total.Amount, r.PaidAmount.Amount, r.PaymentMethod, r.PayableAmount.Amount, r.Note);
+            r.GoodsAmount.Amount, r.FreightCost.Amount, r.Total.Amount, r.PaidAmount.Amount, r.PaymentMethod, r.PayableAmount.Amount);
     }
 
     public async Task<long?> GetLastCostAsync(Guid productUnitId, CancellationToken ct)

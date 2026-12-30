@@ -8,8 +8,6 @@ public sealed class User : AggregateRoot
     public string DisplayName { get; private set; } = null!;
     public string PasswordHash { get; private set; } = null!;
     public Role Roles { get; private set; }
-    /// <summary>Không còn dùng: thu ngân bán đúng giá hệ thống. Giữ cột để không mất dữ liệu cũ.</summary>
-    public decimal MaxDiscountPercent { get; private set; }
     public bool IsActive { get; private set; } = true;
     /// <summary>Quyền admin cấp riêng cho người này (mặt nạ bit theo <see cref="Permission"/>); null = theo vai trò mẫu.</summary>
     public long? GrantedPermissions { get; private set; }

@@ -58,7 +58,6 @@ internal sealed class PurchaseReceiptConfiguration : IEntityTypeConfiguration<Pu
         b.HasIndex(x => x.Number).IsUnique().HasFilter("[Number] IS NOT NULL");
         b.HasIndex(x => new { x.SupplierId, x.ReceivedAt });
         b.Property(x => x.SupplierReference).HasMaxLength(100);
-        b.Property(x => x.Note).HasMaxLength(1000);
         b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey("PurchaseReceiptId").OnDelete(DeleteBehavior.Cascade);
         b.Navigation(x => x.Lines).AutoInclude();
@@ -141,7 +140,6 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
     {
         b.ToTable("Shifts", "cash");
         b.HasIndex(x => new { x.CashierId, x.Status });
-        b.Property(x => x.VarianceNote).HasMaxLength(500);
         b.Property(x => x.CashCount).HasMaxLength(300).IsUnicode(false);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Transactions).WithOne().HasForeignKey("ShiftId").OnDelete(DeleteBehavior.Cascade);

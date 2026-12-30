@@ -63,7 +63,7 @@ export const future = (): Block[] => [
     ["Vài nút của app chưa có tên cho phần mềm đọc màn hình", "Người khiếm thị khó dùng", "Thêm `AutomationProperties.Name`"],
   ], [1.7, 1.5, 1.4]),
   h3("Code còn nhưng không dùng"),
-  p("Đã dọn ngày 30/12/2026. Phần còn lại được giữ có chủ ý: ba cột cũ không còn ghi (`Users.MaxDiscountPercent`, `Shifts.ConfirmedBy`, `Shifts.VarianceNote`) vì xóa cột là mất dữ liệu cũ; giảm giá trên hóa đơn (`SalesInvoice.ApplyOrderDiscount` và cột `Discount`) để hóa đơn cũ hiện đúng; giá riêng theo khách (`PriceEntry.ForCustomer`) để làm màn hình sau này."),
+  p("Đã dọn ngày 30/12/2026. Sáu cột CSDL không còn dùng cũng đã bỏ (migration `RemoveUnusedColumns`). Phần còn lại được giữ có chủ ý: giảm giá trên hóa đơn (`SalesInvoice.ApplyOrderDiscount` và cột `Discount`) để hóa đơn cũ hiện đúng; giá riêng theo khách (`PriceEntry.ForCustomer`) để làm màn hình sau này. Một số cột chỉ ghi mà chưa màn hình nào hiện, như người lập phiếu trả, người duyệt trả hàng, giá vốn sau mỗi lần nhập xuất, thì giữ để sau này tra lại ai làm, lúc nào."),
   h2("13.4. Việc còn lại"),
   ...table(["Việc", "Ai làm", "Ghi chú"], [
     ["Đổi mật khẩu quản trị cũ", "Chủ dự án", "Làm trước khi mở web ra ngoài"],

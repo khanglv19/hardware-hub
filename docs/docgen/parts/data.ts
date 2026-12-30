@@ -18,6 +18,7 @@ const NEW_TABLES: Record<string, string> = {
   CounterOrdersAndApi: "Đơn tại quầy, nhật ký tại quầy, phiên đăng nhập, chống gửi trùng",
   InvoiceRefundSource: "Nguồn tiền hoàn khi hủy hóa đơn",
   PriceRoundingFrom100k: "Chỉ làm tròn 1.000đ với giá từ 100.000đ",
+  RemoveUnusedColumns: "Bỏ 6 cột không còn dùng: Users.MaxDiscountPercent, Shifts.ConfirmedBy, Shifts.VarianceNote, Categories.ParentId, CustomerProjects.IsClosed, PurchaseReceipts.Note",
 };
 
 const columnCount = TABLES.reduce((sum, t) => sum + t.columns.length, 0);

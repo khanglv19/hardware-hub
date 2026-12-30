@@ -163,7 +163,7 @@ const ADMIN: UseCase[] = [
   {
     id: "UC-14", name: "Khách hàng và hạn mức nợ", actor: "Quản lý", permission: "Sửa khách hàng. Sửa hạn mức nợ, số ngày nợ thì cần thêm Duyệt bán vượt hạn mức nợ hoặc Thêm, sửa hàng",
     before: "",
-    main: ["Tìm khách, xem thông tin, nợ hiện tại.", "Sửa liên hệ, nhóm giá, hạn mức nợ, số ngày nợ.", "Thêm công trình, đóng công trình đã xong.", "Lưu."],
+    main: ["Tìm khách, xem thông tin, nợ hiện tại.", "Sửa liên hệ, nhóm giá, hạn mức nợ, số ngày nợ.", "Thêm công trình của khách.", "Lưu."],
     other: ["Khách thêm nhanh ở quầy: hạn mức đang là 0đ, đặt hạn mức thì mới mua nợ được."],
     after: "Hạn mức mới áp dụng ngay cho lần thanh toán tiếp theo.", rules: "BR-03, BR-14, BR-15, BR-32",
   },

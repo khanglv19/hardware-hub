@@ -92,12 +92,9 @@ public sealed class CustomerProject : Entity
 {
     public string Name { get; private set; } = null!;
     public string? Address { get; private set; }
-    public bool IsClosed { get; private set; }
 
     private CustomerProject() { }
 
     internal static CustomerProject Create(string name, string? address) =>
         new() { Name = Guard.NotBlank(name, "Tên công trình"), Address = address?.Trim() };
-
-    public void Close() => IsClosed = true;
 }

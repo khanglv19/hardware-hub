@@ -49,7 +49,7 @@ internal sealed class PartnerReadService(HardwareHubDbContext db) : IPartnerRead
     public async Task<IReadOnlyList<CustomerProjectDto>> GetProjectsAsync(Guid customerId, CancellationToken ct)
     {
         var c = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == customerId, ct);
-        return c?.Projects.Select(p => new CustomerProjectDto(p.Id, p.Name, p.Address, p.IsClosed)).ToList() ?? [];
+        return c?.Projects.Select(p => new CustomerProjectDto(p.Id, p.Name, p.Address)).ToList() ?? [];
     }
 
     public async Task<IReadOnlyList<SupplierDto>> SearchSuppliersAsync(string[] terms, bool includeInactive, int take, CancellationToken ct)
