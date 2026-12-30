@@ -39,6 +39,7 @@ public sealed class Shift : AggregateRoot
     public ShiftStatus Status { get; private set; }
     public DateTime? ClosedAt { get; private set; }
     public Money? CountedCash { get; private set; }
+    /// <summary>Không còn dùng: chênh lệch in trên phiếu, không bắt ghi lý do. Giữ cột để không mất dữ liệu cũ.</summary>
     public string? VarianceNote { get; private set; }
 
     /// <summary>Số tờ từng mệnh giá lúc kết toán, dạng "500000x5;200000x11" (để in lại phiếu kết toán).</summary>
@@ -99,11 +100,10 @@ public sealed class Shift : AggregateRoot
         : _transactions.FirstOrDefault(t => t is { Category: CashCategory.Expense, Direction: CashDirection.In } && t.DocumentNumber == number);
 
     /// <summary>Kết toán: chốt tiền mặt đếm được. Chênh lệch in trên phiếu kết toán để chủ xem, không bắt ghi lý do.</summary>
-    public void Close(Money countedCash, string? varianceNote, DateTime now, string? cashCount = null)
+    public void Close(Money countedCash, DateTime now, string? cashCount = null)
     {
         if (Status != ShiftStatus.Open) throw new DomainException("Ca này đã chốt.");
         CountedCash = Guard.NotNegative(countedCash, "Tiền mặt đếm được");
-        VarianceNote = string.IsNullOrWhiteSpace(varianceNote) ? null : varianceNote.Trim();
         CashCount = cashCount;
         ClosedAt = now;
         Status = ShiftStatus.Closed;

@@ -198,7 +198,7 @@ internal sealed class GetOpenShiftHandler(IShiftRepository shifts, ICurrentUser 
 }
 
 /// <summary>Kết toán ca đang mở: lưu số tờ từng mệnh giá, chốt ca, trả về số liệu để in phiếu kết toán.</summary>
-public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? Note = null, string? IdempotencyKey = null)
+public sealed record CloseOutShiftCommand(IReadOnlyList<CashCountLine> Count, string? IdempotencyKey = null)
     : ICommand<CloseOutDto>, IRequirePermission, IValidatable, IIdempotentCommand
 {
     public Permission RequiredPermission => Permission.ManageShift;
@@ -217,7 +217,7 @@ internal sealed class CloseOutShiftHandler(IShiftRepository shifts, ICurrentUser
     public async Task<CloseOutDto> HandleAsync(CloseOutShiftCommand cmd, CancellationToken ct)
     {
         var shift = await shifts.GetOpenShiftAsync(user.UserId, ct) ?? throw new DomainException("Không có ca đang mở để kết toán.");
-        shift.Close(new Money(cmd.Count.Sum(l => l.Amount)), cmd.Note, clock.Now, CashCounts.Format(cmd.Count));
+        shift.Close(new Money(cmd.Count.Sum(l => l.Amount)), clock.Now, CashCounts.Format(cmd.Count));
         return shift.ToCloseOut();
     }
 }

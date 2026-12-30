@@ -22,19 +22,19 @@ public class ShiftTests
     public void Close_out_records_counted_cash_and_variance_without_requiring_a_reason()
     {
         var shift = Shift.Open(Guid.NewGuid(), new Money(500_000), Now);
-        shift.Close(new Money(480_000), null, Now, "10000x48");
+        shift.Close(new Money(480_000), Now, "10000x48");
 
         shift.Variance.ShouldBe(new Money(-20_000));
         shift.CashCount.ShouldBe("10000x48");
         shift.VarianceNote.ShouldBeNull();
-        Should.Throw<DomainException>(() => shift.Close(new Money(480_000), null, Now));
+        Should.Throw<DomainException>(() => shift.Close(new Money(480_000), Now));
     }
 
     [Fact]
     public void Closed_shift_rejects_new_transactions()
     {
         var shift = Shift.Open(Guid.NewGuid(), Money.Zero, Now);
-        shift.Close(Money.Zero, null, Now);
+        shift.Close(Money.Zero, Now);
         Should.Throw<DomainException>(() =>
             shift.Record(CashDirection.In, CashCategory.Sale, PaymentMethod.Cash, new Money(1), Now));
     }
@@ -77,7 +77,7 @@ public class ShiftTests
         Should.Throw<DomainException>(() => shift.CancelExpense("CV-2026-0001", "Ghi nhầm", Now)).Message.ShouldContain("đã hủy");
         shift.ExpectedCash.ShouldBe(new Money(490_000));
 
-        shift.Close(new Money(490_000), null, Now);
+        shift.Close(new Money(490_000), Now);
         Should.Throw<DomainException>(() => shift.CancelExpense("CV-2026-0002", "Ghi nhầm", Now));
     }
 }
