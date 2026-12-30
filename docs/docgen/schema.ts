@@ -9,7 +9,8 @@ import { TABLES } from "./tables.ts";
 const MIGRATIONS = `${import.meta.dirname}/../../src/HardwareHub.Infrastructure/Persistence/Migrations/`;
 
 export interface Column { name: string; type: string; nullable: boolean }
-export interface Index { table: string; columns: string[]; unique: boolean; filter?: string }
+/** `includes`: cột chép kèm vào index để đọc xong ngay ở index, không phải mở lại từng dòng của bảng. */
+export interface Index { table: string; columns: string[]; includes: string[]; unique: boolean; filter?: string }
 export interface ForeignKey { from: string; columns: string[]; to: string; onDelete: string; one: boolean }
 export interface Schema { tables: Map<string, Column[]>; indexes: Index[]; foreignKeys: ForeignKey[] }
 
@@ -35,8 +36,9 @@ function read(): Schema {
       nullable: !key.includes(name) && !rest.includes("IsRequired()") && (clr.endsWith("?") || clr === "string" || clr === "byte[]"),
     }));
     tables.set(table, columns);
-    for (const [, on, rest] of block.matchAll(/b\.HasIndex\(([^)]*)\)([\s\S]*?);\n/g)) {
-      indexes.push({ table, columns: strings(on), unique: rest.includes("IsUnique()"), filter: rest.match(/HasFilter\("([^"]+)"\)/)?.[1] });
+    for (const [, on, rest] of block.matchAll(/^ {20}b\.HasIndex\(([^)]*)\)([\s\S]*?);\n/gm)) {
+      const includes = strings(block.match(new RegExp(`IncludeProperties\\(b\\.HasIndex\\(${on}\\), new\\[\\] \\{([^}]*)\\}`))?.[1] ?? "");
+      indexes.push({ table, columns: strings(on), includes, unique: rest.includes("IsUnique()"), filter: rest.match(/HasFilter\("([^"]+)"\)/)?.[1] });
     }
   }
   for (const { entity, block } of blocks) {

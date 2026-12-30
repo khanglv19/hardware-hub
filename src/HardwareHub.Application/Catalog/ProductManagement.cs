@@ -37,6 +37,8 @@ public interface IProductAdminReadService
 {
     Task<ProductDetailDto?> GetAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<TierPriceDto>> GetCurrentTierPricesAsync(IReadOnlyCollection<Guid> productIds, DateTime at, CancellationToken ct);
+    /// <summary>Đơn vị tính của mọi mặt hàng, tra theo mã nội bộ của hàng, đơn vị nhỏ trước.</summary>
+    Task<ILookup<Guid, ProductUnitEditDto>> GetUnitsAsync(CancellationToken ct);
     Task<IReadOnlyList<PriceHistoryDto>> GetPriceHistoryAsync(Guid productId, CancellationToken ct);
     Task<IReadOnlyList<Guid>> FindProductIdsAsync(Guid? categoryId, Guid? brandId, string[] terms, CancellationToken ct);
     /// <summary>Nhóm hàng, tên hiển thị kèm đầu mã: "10 · Thép xây dựng".</summary>

@@ -55,7 +55,14 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OccurredAt")
+                        .HasFilter("[Category] = 5");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("OccurredAt"), new[] { "Direction", "Amount" });
+
                     b.HasIndex("ShiftId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ShiftId"), new[] { "Method", "Direction", "Amount" });
 
                     b.ToTable("CashTransactions", "cash");
                 });
@@ -276,6 +283,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProductId");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ProductId"), new[] { "Name", "Factor", "IsBase" });
+
                     b.ToTable("ProductUnits", "catalog");
                 });
 
@@ -362,6 +371,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("SourceDocumentId");
 
                     b.HasIndex("PartyType", "PartyId", "IsVoided");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("PartyType", "PartyId", "IsVoided"), new[] { "OriginalAmount", "SettledAmount", "IncurredAt", "DueDate" });
 
                     b.ToTable("DebtItems", "debts");
                 });
@@ -595,6 +606,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockCountId");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("StockCountId"), new[] { "Counted", "SnapshotQuantity" });
+
                     b.ToTable("StockCountLines", "inventory");
                 });
 
@@ -672,6 +685,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SourceDocumentId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SourceDocumentId"), new[] { "Type", "ProductId", "Quantity", "UnitCost" });
 
                     b.HasIndex("ProductId", "OccurredAt");
 
@@ -858,6 +873,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProductUnitId", "Tier", "CustomerId", "EffectiveFrom");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ProductUnitId", "Tier", "CustomerId", "EffectiveFrom"), new[] { "Price", "ProductId" });
+
                     b.ToTable("PriceEntries", "pricing");
                 });
 
@@ -1019,6 +1036,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductId");
 
                     b.HasIndex("PurchaseReceiptId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("PurchaseReceiptId"), new[] { "Quantity", "UnitCost" });
 
                     b.ToTable("PurchaseReceiptLines", "purchasing");
                 });
@@ -1239,7 +1258,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("CashierId", "Status");
+                    b.HasIndex("CashierId", "Status", "CreatedAt")
+                        .HasFilter("[Status] IN (1, 2)");
 
                     b.ToTable("CounterOrders", "sales");
                 });
@@ -1350,6 +1370,10 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CashierId");
 
+                    b.HasIndex("CompletedAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompletedAt"), new[] { "Status", "Number", "CustomerId", "CashierId", "OrderDiscount", "RoundingDiscount" });
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasFilter("[Number] IS NOT NULL");
@@ -1357,8 +1381,6 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("ShiftId");
 
                     b.HasIndex("CustomerId", "CompletedAt");
-
-                    b.HasIndex("Status", "CompletedAt");
 
                     b.ToTable("SalesInvoices", "sales");
                 });
@@ -1410,6 +1432,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SalesInvoiceId");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SalesInvoiceId"), new[] { "ProductId", "Quantity", "ConversionFactor", "UnitPrice", "Discount" });
+
                     b.ToTable("SalesInvoiceLines", "sales");
                 });
 
@@ -1430,6 +1454,8 @@ namespace HardwareHub.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SalesInvoiceId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SalesInvoiceId"), new[] { "Method", "Amount" });
 
                     b.ToTable("SalesPayments", "sales");
                 });

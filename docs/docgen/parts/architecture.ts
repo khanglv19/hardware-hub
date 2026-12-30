@@ -119,7 +119,17 @@ export const architecture = (): Block[] => [
     ["AutoBackup", "Mỗi giờ", "Quá chu kỳ cài đặt thì sao lưu, xóa bản cũ"],
     ["ReportCopySender", "Mỗi 15 phút và sau kết toán", "Dữ liệu có đổi thì dựng và gửi phần đã đổi. Lỗi thì thử lại mỗi phút"],
   ], [1.3, 1.2, 2.8]),
-  h2("4.13. Quyết định kỹ thuật"),
+  h2("4.13. Đọc dữ liệu nhanh"),
+  p("Dữ liệu tăng mỗi ngày mà không bao giờ xóa, nên câu đọc nào cũng phải nhanh khi bảng đã có vài năm bán hàng. Các quy tắc dưới đây được rút ra khi đo với dữ liệu 4 năm; số đo nằm ở mục 12.5."),
+  ...table(["Quy tắc", "Vì sao", "Ví dụ trong `ReadServices`"], [
+    ["Cộng tiền ngay trong SQL Server", "Tải từng dòng hàng về rồi mới cộng là nguyên nhân chính làm báo cáo chậm", "`InvoiceSql`, `ReportReadService`"],
+    ["Chỉ lấy cột cần dùng, gộp vào một câu lệnh", "Mỗi câu lệnh thêm là một lượt đi về; cả đối tượng thì kéo theo nhiều bảng con", "`ToItemsAsync` của hàng hóa"],
+    ["Tính theo ngày, theo hàng bằng SQL nhưng làm tròn giống Domain", "Báo cáo lệch hóa đơn một đồng cũng là sai", "Kiểm thử `ReportTests` so từng số với Domain"],
+    ["Index chép kèm cột mà danh sách cần", "SQL Server đọc xong ở index, không mở lại từng dòng", "Mục 6.7"],
+    ["Index chỉ giữ phần đang cần", "Đơn đang mở chỉ vài dòng trong hàng trăm nghìn đơn cũ", "`CounterOrders`, chi vặt trong `CashTransactions`"],
+    ["Trong máy không nén, ra ngoài thì nén", "Mạng cửa hàng tải lên chậm, còn trong máy thì nén chỉ tốn công", "`Program.cs`"],
+  ], [1.5, 2, 1.5]),
+  h2("4.14. Quyết định kỹ thuật"),
   ...table(["Vấn đề", "Quyết định", "So với cách khác"], [
     ["Máy chủ đặt ở đâu", "Trên máy cửa hàng", "VPS (tốn phí, mất mạng là ngừng bán); mở cổng router (lộ máy ra Internet)"],
     ["Truy cập từ xa", "Cloudflare Access, Worker, Tunnel, gói miễn phí", "Vercel (vẫn phải tìm đường về máy cửa hàng)"],
@@ -131,6 +141,7 @@ export const architecture = (): Block[] => [
     ["Số chứng từ", "Cấp bằng `UPDATE ... OUTPUT` trong cùng transaction: không trùng, không nhảy số khi hủy giữa chừng", "SEQUENCE của SQL Server (nhảy số khi rollback)"],
     ["Bộ điều phối lệnh", "Tự viết, khoảng một tệp", "Thư viện MediatR (bản mới cần giấy phép thương mại)"],
     ["Nhận biết dữ liệu đổi", "So `rowversion` lớn nhất của cả cơ sở dữ liệu", "Gửi bản sao theo giờ dù không có gì đổi"],
+    ["Báo cáo", "Tính thẳng từ chứng từ bằng SQL, đủ nhanh với vài năm dữ liệu", "Bảng tổng hợp theo ngày (nhanh hơn nữa nhưng phải sửa lại mỗi khi hủy hóa đơn cũ)"],
     ["Bỏ Báo giá, Giao hàng", "Xóa hẳn code và bảng", "Ẩn đi (code không dùng gây rối)"],
   ], [1, 2, 1.9]),
 ];

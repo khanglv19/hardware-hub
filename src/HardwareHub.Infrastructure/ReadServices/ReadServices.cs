@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using HardwareHub.Application.Catalog;
 using HardwareHub.Application.Sales;
+using HardwareHub.Domain.Catalog;
 using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Partners;
@@ -16,25 +17,26 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
     public async Task<ScanMatch?> FindByScanAsync(string code, CancellationToken ct)
     {
         var active = db.Products.AsNoTracking().Where(p => !p.IsDiscontinued);
-        var byBarcode = await active.Where(p => p.Barcodes.Any(b => b.Code == code)).FirstOrDefaultAsync(ct);
-        var product = byBarcode ?? await active.Where(p => p.Code == code.ToUpperInvariant()).FirstOrDefaultAsync(ct);
-        if (product is null) return null;
-        var unitId = byBarcode?.Barcodes.First(b => b.Code == code).ProductUnitId;
-        return new ScanMatch((await ToItemsAsync([product], ct))[0], unitId);
+        var barcode = await active.SelectMany(p => p.Barcodes.Where(b => b.Code == code).Select(b => new { p.Id, b.ProductUnitId })).FirstOrDefaultAsync(ct);
+        var found = await ToItemsAsync(barcode is null ? active.Where(p => p.Code == code.ToUpperInvariant()) : active.Where(p => p.Id == barcode.Id), ct);
+        return found.Count == 0 ? null : new ScanMatch(found[0], barcode?.ProductUnitId);
     }
 
     public async Task<ProductInfoDto?> GetInfoAsync(Guid id, CancellationToken ct)
     {
-        var p = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var p = await db.Products.AsNoTracking().Where(x => x.Id == id).Select(x => new
+        {
+            x.Id, x.Code, x.Name, x.Aliases, x.Specification, x.Location, x.SoldByWeight, x.AllowCutting, x.IsDiscontinued, x.MinStock,
+            Category = db.Categories.Where(c => c.Id == x.CategoryId).Select(c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name).FirstOrDefault(),
+            Brand = db.Brands.Where(b => b.Id == x.BrandId).Select(b => b.Name).FirstOrDefault(),
+            OnHand = db.StockItems.Where(s => s.ProductId == x.Id).Select(s => (Quantity?)s.OnHand).FirstOrDefault(),
+            Units = x.Units.OrderBy(u => u.Factor).Select(u => new { u.Id, u.Name, u.Factor, u.IsBase }).ToList(),
+        }).AsSingleQuery().FirstOrDefaultAsync(ct);
         if (p is null) return null;
-        var category = await db.Categories.AsNoTracking().Where(c => c.Id == p.CategoryId)
-            .Select(c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name).FirstOrDefaultAsync(ct);
-        var brand = await db.Brands.AsNoTracking().Where(b => b.Id == p.BrandId).Select(b => b.Name).FirstOrDefaultAsync(ct);
-        var stock = await db.StockItems.AsNoTracking().FirstOrDefaultAsync(s => s.ProductId == id, ct);
-        return new ProductInfoDto(p.Id, p.Code, p.Name, p.Aliases, p.Specification, category, brand, p.Location,
-            p.SoldByWeight, p.AllowCutting, p.IsDiscontinued, p.BaseUnit.Name, stock?.OnHand.Value ?? 0, p.MinStock.Value,
-            p.Units.OrderBy(u => u.Factor).Select(u => new ProductInfoUnit(u.Id, u.Name, u.Factor, u.IsBase, null)).ToList(),
-            p.Barcodes.Select(b => b.Code).ToList());
+        var barcodes = await db.Products.Where(x => x.Id == id).SelectMany(x => x.Barcodes.Select(b => b.Code)).ToListAsync(ct);
+        return new ProductInfoDto(p.Id, p.Code, p.Name, p.Aliases, p.Specification, p.Category, p.Brand, p.Location,
+            p.SoldByWeight, p.AllowCutting, p.IsDiscontinued, p.Units.Single(u => u.IsBase).Name, p.OnHand?.Value ?? 0, p.MinStock.Value,
+            p.Units.Select(u => new ProductInfoUnit(u.Id, u.Name, u.Factor, u.IsBase, null)).ToList(), barcodes);
     }
 
     public async Task<IReadOnlyList<ProductSearchItem>> SearchAsync(string[] terms, SearchProductsQuery q, CancellationToken ct)
@@ -43,53 +45,60 @@ internal sealed class ProductReadService(HardwareHubDbContext db, IClock clock) 
         if (!q.IncludeDiscontinued) query = query.Where(p => !p.IsDiscontinued);
 
         // Quét mã vạch: khớp tuyệt đối thì trả ngay.
-        var byBarcode = q.Text.Length > 0
-            ? await query.Where(p => p.Barcodes.Any(b => b.Code == q.Text)).OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take).ToListAsync(ct)
-            : [];
-
-        var products = byBarcode;
-        if (products.Count == 0)
+        if (q.Text.Length > 0)
         {
-            if (q.CategoryId is { } category) query = query.Where(p => p.CategoryId == category);
-            foreach (var term in terms)
-                query = query.Where(p => p.SearchKey.Contains(term));
-            // Đúng mã lên đầu, rồi tới hàng có đủ các chữ nằm ở đầu từ trong tên. SearchKey bắt đầu bằng mã hàng nên " " + chữ
-            // không khớp vào mã: gõ "ong 21" thì ống 21 đứng trên món có mã 210008
-            var code = q.Text.ToUpperInvariant();
-            products = await query.OrderByDescending(p => p.Code == code)
-                .ThenByDescending(p => terms.All(t => p.SearchKey.Contains(" " + t))).ThenBy(p => p.Code)
-                .Skip(q.Skip).Take(q.Take).ToListAsync(ct);
+            var byBarcode = await ToItemsAsync(query.Where(p => p.Barcodes.Any(b => b.Code == q.Text)).OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take), ct);
+            if (byBarcode.Count > 0) return byBarcode;
         }
-        return await ToItemsAsync(products, ct);
+
+        if (q.CategoryId is { } category) query = query.Where(p => p.CategoryId == category);
+        foreach (var term in terms)
+            query = query.Where(p => p.SearchKey.Contains(term));
+        if (q.Text.Length == 0) return await ToItemsAsync(query.OrderBy(p => p.Code).Skip(q.Skip).Take(q.Take), ct);
+
+        // Đúng mã lên đầu, rồi tới hàng có đủ các chữ nằm ở đầu từ trong tên. SearchKey bắt đầu bằng mã hàng nên " " + chữ
+        // không khớp vào mã: gõ "ong 21" thì ống 21 đứng trên món có mã 210008
+        var code = q.Text.ToUpperInvariant();
+        return await ToItemsAsync(query.OrderByDescending(p => p.Code == code)
+            .ThenByDescending(p => terms.All(t => p.SearchKey.Contains(" " + t))).ThenBy(p => p.Code).Skip(q.Skip).Take(q.Take), ct);
     }
 
-    private async Task<IReadOnlyList<ProductSearchItem>> ToItemsAsync(List<Domain.Catalog.Product> products, CancellationToken ct)
+    /// <summary>Lấy tồn kho, nhóm hàng, đơn vị và giá lẻ hiện hành của trang hàng này trong một câu lệnh.</summary>
+    private async Task<IReadOnlyList<ProductSearchItem>> ToItemsAsync(IQueryable<Product> page, CancellationToken ct)
     {
-        var productIds = products.Select(p => p.Id).ToList();
-        var unitIds = products.SelectMany(p => p.Units.Select(u => u.Id)).ToList();
         var now = clock.Now;
+        var rows = await page.Select(p => new
+        {
+            p.Id, p.Code, p.Name, p.IsDiscontinued,
+            OnHand = db.StockItems.Where(s => s.ProductId == p.Id).Select(s => (Quantity?)s.OnHand).FirstOrDefault(),
+            Category = db.Categories.Where(c => c.Id == p.CategoryId).Select(c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name).FirstOrDefault(),
+            Units = p.Units.OrderBy(u => u.Factor).Select(u => new
+            {
+                u.Id, u.Name, u.Factor, u.IsBase,
+                Retail = db.PriceEntries.Where(e => e.ProductUnitId == u.Id && e.Tier == PriceTier.Retail && e.CustomerId == null && e.EffectiveFrom <= now)
+                    .OrderByDescending(e => e.EffectiveFrom).Select(e => (Money?)e.Price).FirstOrDefault(),
+            }).ToList(),
+        }).AsSingleQuery().ToListAsync(ct);
 
-        var stock = await db.StockItems.AsNoTracking()
-            .Where(s => productIds.Contains(s.ProductId))
-            .ToDictionaryAsync(s => s.ProductId, s => s.OnHand.Value, ct);
-
-        var retail = (await db.PriceEntries.AsNoTracking()
-                .Where(e => unitIds.Contains(e.ProductUnitId) && e.CustomerId == null && e.Tier == PriceTier.Retail && e.EffectiveFrom <= now)
-                .ToListAsync(ct))
-            .GroupBy(e => e.ProductUnitId)
-            .ToDictionary(g => g.Key, g => g.MaxBy(e => e.EffectiveFrom)!.Price.Amount);
-
-        var categoryIds = products.Select(p => p.CategoryId).Distinct().ToList();
-        var categories = await db.Categories.AsNoTracking().Where(c => categoryIds.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => c.CodePrefix == null ? c.Name : c.CodePrefix + " · " + c.Name, ct);
-
-        return products.Select(p => new ProductSearchItem(
-            p.Id, p.Code, p.Name, p.Units.Single(u => u.IsBase).Name, stock.GetValueOrDefault(p.Id), p.IsDiscontinued,
-            p.Units.OrderBy(u => u.Factor)
-                .Select(u => new ProductUnitDto(u.Id, u.Name, u.Factor, u.IsBase, retail.TryGetValue(u.Id, out var price) ? price : null))
-                .ToList(),
-            p.CategoryId is { } category ? categories.GetValueOrDefault(category) : null)).ToList();
+        return rows.Select(p => new ProductSearchItem(p.Id, p.Code, p.Name, p.Units.Single(u => u.IsBase).Name, p.OnHand?.Value ?? 0, p.IsDiscontinued,
+            p.Units.Select(u => new ProductUnitDto(u.Id, u.Name, u.Factor, u.IsBase, u.Retail?.Amount)).ToList(), p.Category)).ToList();
     }
+}
+
+/// <param name="Age">1 là giá đang áp dụng, 2 là giá trước đó...</param>
+internal sealed record PriceAge(Guid ProductUnitId, Guid ProductId, PriceTier Tier, Guid? CustomerId, long Price, DateTime EffectiveFrom, long Age);
+
+internal static class PriceSql
+{
+    /// <summary>
+    /// Bảng giá giữ mọi lần đổi giá; chỉ lấy giá đang áp dụng của từng đơn vị, nhóm khách và khách riêng.
+    /// Lọc tiếp theo <c>ProductUnitId</c> thì SQL Server chỉ đọc giá của những đơn vị đó.
+    /// </summary>
+    public static IQueryable<PriceAge> CurrentPrices(this HardwareHubDbContext db, DateTime at) => db.Database.SqlQuery<PriceAge>($"""
+        SELECT ProductUnitId, ProductId, Tier, CustomerId, Price, EffectiveFrom,
+            ROW_NUMBER() OVER (PARTITION BY ProductUnitId, Tier, CustomerId ORDER BY EffectiveFrom DESC) AS Age
+        FROM pricing.PriceEntries WHERE EffectiveFrom <= {at}
+        """).Where(p => p.Age == 1);
 }
 
 internal sealed class PricingReadService(HardwareHubDbContext db) : IPricingReadService
@@ -98,8 +107,8 @@ internal sealed class PricingReadService(HardwareHubDbContext db) : IPricingRead
         Customer customer, IReadOnlyCollection<Guid> productUnitIds, DateTime at, CancellationToken ct)
     {
         var ids = productUnitIds.ToList();
-        var entries = await db.PriceEntries.AsNoTracking()
-            .Where(e => ids.Contains(e.ProductUnitId) && e.EffectiveFrom <= at)
+        var entries = await db.CurrentPrices(at)
+            .Where(e => ids.Contains(e.ProductUnitId))
             .Where(e => e.CustomerId == customer.Id || (e.CustomerId == null && (e.Tier == customer.Tier || e.Tier == PriceTier.Retail)))
             .ToListAsync(ct);
 
@@ -123,7 +132,7 @@ internal sealed class PricingReadService(HardwareHubDbContext db) : IPricingRead
         });
     }
 
-    private static long? Latest(IEnumerable<PriceEntry> entries) => entries.MaxBy(e => e.EffectiveFrom)?.Price.Amount;
+    private static long? Latest(IEnumerable<PriceAge> entries) => entries.MaxBy(e => e.EffectiveFrom)?.Price;
 }
 
 internal sealed class CreditReadService(HardwareHubDbContext db) : ICreditReadService
@@ -160,14 +169,15 @@ internal sealed class ProductAdminReadService(HardwareHubDbContext db, IClock cl
 
     public async Task<IReadOnlyList<TierPriceDto>> GetCurrentTierPricesAsync(IReadOnlyCollection<Guid> productIds, DateTime at, CancellationToken ct)
     {
-        var entries = await db.PriceEntries.AsNoTracking()
-            .Where(e => productIds.Contains(e.ProductId) && e.CustomerId == null && e.EffectiveFrom <= at)
-            .ToListAsync(ct);
-        return entries.GroupBy(e => (e.ProductUnitId, e.Tier))
-            .Select(g => g.MaxBy(e => e.EffectiveFrom)!)
-            .Select(e => new TierPriceDto(e.ProductUnitId, e.Tier, e.Price.Amount, e.EffectiveFrom))
-            .ToList();
+        var products = productIds.ToList();
+        var units = await db.Products.Where(p => EF.Parameter(products).Contains(p.Id)).SelectMany(p => p.Units.Select(u => u.Id)).ToListAsync(ct);
+        return await db.CurrentPrices(at).Where(e => units.Contains(e.ProductUnitId) && e.CustomerId == null).OrderBy(e => e.Tier)
+            .Select(e => new TierPriceDto(e.ProductUnitId, e.Tier, e.Price, e.EffectiveFrom)).ToListAsync(ct);
     }
+
+    public async Task<ILookup<Guid, ProductUnitEditDto>> GetUnitsAsync(CancellationToken ct) =>
+        (await db.Products.AsNoTracking().SelectMany(p => p.Units.Select(u => new { ProductId = p.Id, u.Id, u.Name, u.Factor, u.IsBase })).ToListAsync(ct))
+            .OrderBy(u => u.Factor).ToLookup(u => u.ProductId, u => new ProductUnitEditDto(u.Id, u.Name, u.Factor, u.IsBase));
 
     public async Task<IReadOnlyList<PriceHistoryDto>> GetPriceHistoryAsync(Guid productId, CancellationToken ct)
     {

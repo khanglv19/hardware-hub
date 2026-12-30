@@ -56,11 +56,11 @@ public sealed class ReportCopyBuilder(IReportReadService reports, ICounterLogRea
             : months.Intersect([thisMonth, .. await source.GetSalesMonthsChangedAfterAsync(last.Version, ct)]).ToList();
 
         var sections = new List<ReportCopySection>();
-        SalesReport? current = null;
+        SalesDays? thisMonthDays = null;
         foreach (var month in changedMonths)
         {
             var report = await reports.GetSalesAsync(month, month == thisMonth ? mark.Date : month.AddMonths(1).AddDays(-1), ct);
-            if (month == thisMonth) current = report;
+            if (month == thisMonth) thisMonthDays = new SalesDays(report.Days, report.Products.Count(p => p.MissingCost));
             sections.Add(new(SalesKey(month), new CopySalesMonth(report.Days, report.Products.Take(TopProducts).ToList())));
         }
 
@@ -69,7 +69,7 @@ public sealed class ReportCopyBuilder(IReportReadService reports, ICounterLogRea
         var payables = await reports.GetDebtAgingAsync(PartyType.Supplier, mark.Date, ct);
         var shifts = await counter.GetShiftReviewsAsync(mark.Date.AddDays(1 - ShiftDays).ToDateTime(TimeOnly.MinValue),
             mark.Date.AddDays(1).ToDateTime(TimeOnly.MinValue), store.ReviewRules(), ct);
-        sections.Add(new("overview", new CopyOverview(mark.Date, DashboardDto.From(mark.Date, current!, receivables, payables, stock, cost: true))));
+        sections.Add(new("overview", new CopyOverview(mark.Date, DashboardDto.From(mark.Date, thisMonthDays!, receivables, payables, StockTotals.Of(stock), cost: true))));
         sections.Add(new("stock", stock));
         sections.Add(new("customer-debts", WithoutPhone(receivables)));
         sections.Add(new("supplier-debts", WithoutPhone(payables)));

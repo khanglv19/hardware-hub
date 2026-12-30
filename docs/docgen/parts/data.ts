@@ -19,6 +19,7 @@ const NEW_TABLES: Record<string, string> = {
   InvoiceRefundSource: "Nguồn tiền hoàn khi hủy hóa đơn",
   PriceRoundingFrom100k: "Chỉ làm tròn 1.000đ với giá từ 100.000đ",
   RemoveUnusedColumns: "Bỏ 6 cột không còn dùng: Users.MaxDiscountPercent, Shifts.ConfirmedBy, Shifts.VarianceNote, Categories.ParentId, CustomerProjects.IsClosed, PurchaseReceipts.Note",
+  IndexesForReading: "Thêm index cho báo cáo, danh sách và giỏ hàng; không đổi dữ liệu",
 };
 
 const columnCount = TABLES.reduce((sum, t) => sum + t.columns.length, 0);
@@ -92,9 +93,9 @@ export const database = (): Block[] => [
     ["Role", "Users.Roles", "Cộng dồn: 1 Quản trị, 2 Quản lý, 4 Thu ngân, 8 Thủ kho"],
   ].map(([name, columns, values]) => [`\`${name}\``, columns.split(/[;,] /).map((column) => `\`${column}\``).join("\n"), values]), [1.5, 2, 2.2]),
   h2("6.7. Index"),
-  lead(`${SCHEMA.indexes.length} index ngoài khóa chính. Chữ “duy nhất” nghĩa là cơ sở dữ liệu chặn trùng, đó là lớp bảo vệ cuối cùng nếu code sót.`),
+  lead(`${SCHEMA.indexes.length} index ngoài khóa chính. Chữ “duy nhất” nghĩa là cơ sở dữ liệu chặn trùng, đó là lớp bảo vệ cuối cùng nếu code sót. Cột sau chữ “kèm” được chép sẵn vào index để danh sách và báo cáo đọc xong ngay ở đó.`),
   ...table(["Bảng", "Cột"], byTable(SCHEMA.indexes, (i) => i.table, (i) =>
-    `${i.columns.join(", ")}${i.unique ? " (duy nhất)" : ""}${i.filter ? `, khi ${i.filter.replace(/[[\]]/g, "")}` : ""}`), [1.8, 2.9]),
+    `${i.columns.join(", ")}${i.unique ? " (duy nhất)" : ""}${i.includes.length ? `, kèm ${i.includes.join(", ")}` : ""}${i.filter ? `, khi ${i.filter.replace(/[[\]]/g, "")}` : ""}`), [1.8, 2.9]),
   h2("6.8. Khóa ngoại"),
   lead(`${SCHEMA.foreignKeys.length} khóa ngoại. “Xóa theo” là bảng con đi cùng bảng cha, “chặn xóa” là không cho xóa khi còn dữ liệu liên quan.`),
   ...table(["Bảng", "Cột, trỏ tới, khi xóa"], byTable(SCHEMA.foreignKeys, (f) => f.from, (f) =>
@@ -126,6 +127,7 @@ export const api = (): Block[] => {
       ["Duyệt tại quầy", "Nhận lỗi `approval_required` thì app hỏi tài khoản người duyệt và gửi lại kèm trường `approval`"],
       ["Danh sách", "Có tham số `take` thì trong khoảng 1 đến 200. Nhật ký thao tác tối đa 1.000 dòng, nhật ký tại quầy tối đa 2.000 dòng"],
       ["Bộ nhớ đệm", "Mọi trả lời có `Cache-Control: no-store`"],
+      ["Nén", "Chỉ nén trả lời đi ra ngoài cửa hàng (có đầu mục `X-HardwareHub-Remote`)"],
     ], [1, 3.6]),
     h2("7.2. Lỗi trả về"),
     lead("Lỗi theo chuẩn ProblemDetails, có thêm trường `code` cho máy đọc và `detail` tiếng Việt cho người đọc."),

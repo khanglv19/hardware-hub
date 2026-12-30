@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using HardwareHub.Application.Partners;
 using HardwareHub.Application.Sales;
+using HardwareHub.Domain.Common;
 using HardwareHub.Domain.Debts;
 using HardwareHub.Domain.Partners;
 using HardwareHub.Domain.Sales;
@@ -10,20 +11,31 @@ namespace HardwareHub.Infrastructure.ReadServices;
 
 internal sealed record PartyAmount(Guid PartyId, long Amount);
 
+/// <summary>Khoản nợ chưa trả hết, chỉ những cột cần để cộng và xếp tuổi nợ.</summary>
+internal sealed record OpenDebt(Guid PartyId, DateTime IncurredAt, DateOnly? DueDate, Money Original, Money Settled)
+{
+    public long Outstanding => (Original - Settled).Amount;
+    public bool IsOverdue(DateOnly today) => DueDate is { } due && today > due;
+}
+
 internal static class DebtSql
 {
-    /// <summary>Tổng còn nợ theo đối tượng, tính thẳng trên SQL Server.</summary>
+    /// <summary>Tổng còn nợ của những đối tượng này, tính thẳng trên SQL Server.</summary>
     public static async Task<Dictionary<Guid, long>> OutstandingAsync(HardwareHubDbContext db, PartyType type, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         if (ids.Count == 0) return [];
-        var rows = await db.Database.SqlQuery<PartyAmount>($"""
+        var wanted = ids.ToList();
+        return await db.Database.SqlQuery<PartyAmount>($"""
             SELECT PartyId, SUM(OriginalAmount - SettledAmount) AS Amount
             FROM debts.DebtItems
             WHERE PartyType = {(int)type} AND IsVoided = 0
             GROUP BY PartyId
-            """).ToListAsync(ct);
-        return rows.Where(r => ids.Contains(r.PartyId)).ToDictionary(r => r.PartyId, r => r.Amount);
+            """).Where(r => EF.Parameter(wanted).Contains(r.PartyId)).ToDictionaryAsync(r => r.PartyId, r => r.Amount, ct);
     }
+
+    public static IQueryable<OpenDebt> OpenDebts(this HardwareHubDbContext db, PartyType type) => db.DebtItems.AsNoTracking()
+        .Where(d => d.PartyType == type && !d.IsVoided && d.OriginalAmount != d.SettledAmount)
+        .Select(d => new OpenDebt(d.PartyId, d.IncurredAt, d.DueDate, d.OriginalAmount, d.SettledAmount));
 }
 
 internal sealed class PartnerReadService(HardwareHubDbContext db) : IPartnerReadService
@@ -96,19 +108,17 @@ internal sealed class SalesReadService(HardwareHubDbContext db) : ISalesReadServ
     {
         var start = from.ToDateTime(TimeOnly.MinValue);
         var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var q = db.SalesInvoices.AsNoTracking()
+        var q = db.InvoiceAmounts()
             .Where(i => i.Status == SalesInvoiceStatus.Completed || i.Status == SalesInvoiceStatus.Cancelled)
             .Where(i => i.CompletedAt >= start && i.CompletedAt < end);
         if (customerId is { } cid) q = q.Where(i => i.CustomerId == cid);
         if (!string.IsNullOrWhiteSpace(number)) q = q.Where(i => i.Number!.Contains(number));
 
-        var list = await q.OrderByDescending(i => i.CompletedAt).Take(take).ToListAsync(ct);
-        var customerIds = list.Select(i => i.CustomerId).Distinct().ToList();
-        var cashierIds = list.Select(i => i.CashierId).Distinct().ToList();
-        var names = await db.Customers.AsNoTracking().IgnoreAutoIncludes().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
-        var cashiers = await db.Users.AsNoTracking().Where(u => cashierIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, ct);
-
-        return list.Select(i => new InvoiceListItem(i.Id, i.Number, i.CompletedAt, names.GetValueOrDefault(i.CustomerId, ""),
-            i.Total.Amount, i.PaidAmount.Amount, i.DebtAmount.Amount, i.Status, cashiers.GetValueOrDefault(i.CashierId, ""))).ToList();
+        return await q.OrderByDescending(i => i.CompletedAt).Take(take)
+            .Join(db.Customers, i => i.CustomerId, c => c.Id, (i, c) => new { i, Customer = c.Name })
+            .Join(db.Users, x => x.i.CashierId, u => u.Id, (x, u) => new { x.i, x.Customer, Cashier = u.DisplayName })
+            .OrderByDescending(x => x.i.CompletedAt)
+            .Select(x => new InvoiceListItem(x.i.Id, x.i.Number, x.i.CompletedAt, x.Customer, x.i.Total, x.i.Paid,
+                x.i.Total > x.i.Paid ? x.i.Total - x.i.Paid : 0, x.i.Status, x.Cashier)).ToListAsync(ct);
     }
 }

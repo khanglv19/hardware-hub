@@ -167,4 +167,23 @@ public sealed partial class ApiTests
         await ForbiddenAsync(HttpMethod.Put, "shifts/current");
         await ForbiddenAsync(HttpMethod.Post, "customers/quick", new QuickAddCustomerRequest("Lạ", "0900000000"));
     }
+
+    /// <summary>Đường mạng của cửa hàng ra ngoài chậm nên dữ liệu gửi ra được nén; trong cửa hàng thì nén chỉ tốn công.</summary>
+    [Fact]
+    public async Task Only_answers_leaving_the_shop_are_compressed()
+    {
+        using var browser = _factory.CreateDefaultClient();
+        browser.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, br");
+        async Task<HttpResponseMessage> GetAsync(string path, bool remote)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, path);
+            if (remote) request.Headers.Add(ApiProtocol.RemoteHeader, "1");
+            return await browser.SendAsync(request);
+        }
+
+        (await GetAsync("/api/v1/setup", remote: false)).Content.Headers.ContentEncoding.ShouldBeEmpty();
+        var sent = await GetAsync("/api/v1/setup", remote: true);
+        sent.EnsureSuccessStatusCode();
+        sent.Content.Headers.ContentEncoding.ShouldBe(["br"]);
+    }
 }

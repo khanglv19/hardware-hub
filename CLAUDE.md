@@ -34,6 +34,7 @@ Trao đổi với chủ dự án bằng tiếng Việt đơn giản.
 - Chi vặt ghi ở màn hình Kết toán của app (`ExpensePanel`), hủy bằng dòng ngược lại trong sổ quỹ (`Shift.CancelExpense`). Bàn phím số dùng chung `Controls/NumberPad`.
 - Trước khi kết toán xong, API không trả tiền lý thuyết hay doanh thu cho thu ngân (đếm mù).
 - Yêu cầu ghi tiền phải có `Idempotency-Key`; ở app dùng `RetryKey`.
+- Danh sách, báo cáo: cộng tiền trong SQL (`InvoiceSql`, `ReportReadService`), làm tròn từng dòng trước khi cộng như Domain (`ReportTests` canh). Không tải cả đối tượng về rồi mới cộng.
 - Phản ứng giữa module (kho, công nợ, quỹ) bằng domain event handler, không gọi chéo module.
 - Hóa đơn, phiếu in vẽ trong `HardwareHub.Printing` (API và app dùng chung), nhận `StoreOptions` làm tham số.
 - Yêu cầu từ xa có đầu mục `X-HardwareHub-Remote` do cổng gắn. Việc của quầy phải khai báo `.AtShopOnly()`.
