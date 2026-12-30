@@ -64,7 +64,7 @@ public sealed record CreateSalesReturnCommand(
     ApprovalCredentials? Approval = null,
     string? IdempotencyKey = null) : ICommand<SalesReturnResult>, IRequirePermission, IValidatable, IIdempotentCommand
 {
-    public Permission RequiredPermission => Permission.SellAtCounter;
+    public Permission RequiredPermission => Permission.ProcessReturns;
 
     public IEnumerable<string> Validate()
     {

@@ -129,7 +129,7 @@ internal sealed class QuickAddCustomerHandler(ICustomerRepository customers, IDo
 
 public sealed record AddCustomerProjectCommand(Guid CustomerId, string Name, string? Address) : ICommand<Guid>, IRequirePermission
 {
-    public Permission RequiredPermission => Permission.SellAtCounter;
+    public Permission RequiredPermission => Permission.ManageCustomers;
 }
 
 internal sealed class AddCustomerProjectHandler(ICustomerRepository customers) : ICommandHandler<AddCustomerProjectCommand, Guid>
