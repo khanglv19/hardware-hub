@@ -30,6 +30,8 @@ public sealed partial class LoginPage : Page
         _keyboardOn = on;
         KeyboardPanel.Width = Keyboard.PanelWidth;
         KeyboardPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        // Form tạo tài khoản lần đầu dài hơn: bỏ bớt tên app để các ô và nút không bị bàn phím đẩy khuất
+        Heading.Visibility = on && ViewModel.IsFirstRun ? Visibility.Collapsed : Visibility.Visible;
         KeyboardButtonText.Text = on ? "Tắt bàn phím" : "Bật bàn phím";
         AutomationProperties.SetName(KeyboardButton, KeyboardButtonText.Text);
     }
@@ -59,7 +61,12 @@ public sealed partial class LoginPage : Page
 
     private readonly CancellationTokenSource _leaving = new();
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.ConnectAsync(_leaving.Token);
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        await ViewModel.ConnectAsync(_leaving.Token);
+        ShowKeyboard(_keyboardOn); // giờ mới biết có phải lần đầu không
+    }
+
     protected override void OnNavigatedFrom(NavigationEventArgs e) => _leaving.Cancel();
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) => ViewModel.Password = PasswordInput.Password;

@@ -39,8 +39,8 @@ public partial class App
                 catch (ServerUnavailableException) when (i < 30) { await Task.Delay(1000); }
             }
             var status = Services.GetRequiredService<StatusBarViewModel>();
-            await status.CheckServerAsync();
-            await status.CheckMachineAsync();
+            // Thanh trạng thái tự hỏi máy chủ và máy in từ lúc cửa sổ mở, chỉ cần đợi có câu trả lời
+            for (var i = 0; i < 40 && (status.ServerAnswers is null || status.PrinterText.Length == 0); i++) await Task.Delay(500);
             Check(status is { UserText: "Chưa đăng nhập", ServerOk: true } && status.PrinterText.StartsWith("Máy in: ") && status.TimeText.Length == 5
                 && status.DateText.EndsWith(DateTime.Now.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)), "thanh trạng thái khi chưa đăng nhập");
             Services.GetRequiredService<UserSession>().SignIn(await api.IsSetupRequiredAsync()
@@ -63,6 +63,7 @@ public partial class App
             ((Views.LoginPage)window.RootFrame.Content).ShowKeyboard(false);
             window.RootFrame.Navigate(typeof(Views.ShellPage));
             await Task.Delay(2500);
+            Check(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(window.RootFrame.XamlRoot) is Microsoft.UI.Xaml.Controls.TextBox { Name: "ScanBox" }, "vào bán hàng là quét được ngay");
             CheckReturnLines();
             await SellOnceAsync(Services.GetRequiredService<PosViewModel>());
 

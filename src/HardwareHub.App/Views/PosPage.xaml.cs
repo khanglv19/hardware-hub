@@ -24,13 +24,11 @@ public sealed partial class PosPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel.FocusRequested += OnFocusRequested;
+        // Lúc OnNavigatedTo màn hình chưa hiện nên chưa đặt con trỏ được: vừa đăng nhập mà quét ngay thì mất mã
+        Loaded += (_, _) => OnFocusRequested("scan");
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
-    {
-        ScanBox.Focus(FocusState.Programmatic);
-        await ViewModel.LoadAsync();
-    }
+    protected override async void OnNavigatedTo(NavigationEventArgs e) => await ViewModel.LoadAsync();
 
     protected override async void OnNavigatedFrom(NavigationEventArgs e)
     {

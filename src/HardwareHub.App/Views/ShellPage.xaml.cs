@@ -53,7 +53,17 @@ public sealed partial class ShellPage : Page
         Keyboard.ModeChanged += (_, _) => SizeKeyboard();
     }
 
+    private bool _signingOut;
+
     private async void OnSignOut(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        if (_signingOut) return; // bấm đúp: mỗi lúc chỉ mở được một hộp thoại
+        _signingOut = true;
+        try { await SignOutAsync(sender); }
+        finally { _signingOut = false; }
+    }
+
+    private async Task SignOutAsync(object sender)
     {
         var dialogs = App.Services.GetRequiredService<IDialogService>();
         // Rời ô đang gõ để giá trị vừa nhập được ghi vào màn hình trước khi kiểm tra việc dở

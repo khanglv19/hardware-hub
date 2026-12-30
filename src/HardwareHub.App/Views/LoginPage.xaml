@@ -9,22 +9,27 @@
         <!-- Bàn phím mở ra thì phần này thu lại, ô đang nhập không bị che -->
         <ScrollViewer>
         <StackPanel Width="360" Spacing="12" Padding="0,24" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="HardwareHub" Style="{StaticResource TitleLargeTextBlockStyle}" />
-            <TextBlock Text="Hệ thống Quản lý Vật tư Điện nước &amp; Kim khí" Style="{StaticResource BodyStrongTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <StackPanel x:Name="Heading" Spacing="12" Margin="0,0,0,12">
+                <TextBlock Text="HardwareHub" Style="{StaticResource TitleLargeTextBlockStyle}" />
+                <TextBlock Text="Hệ thống Quản lý Vật tư Điện nước &amp; Kim khí" Style="{StaticResource BodyStrongTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
             <TextBlock Text="Lần đầu sử dụng: tạo tài khoản quản trị (admin), có toàn quyền và tạo được người dùng khác." Visibility="{x:Bind ViewModel.IsFirstRun, Mode=OneWay}"
                        Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
             <TextBox x:Name="UsernameInput" Header="Tên đăng nhập" KeyDown="OnFieldKeyDown" Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <TextBox x:Name="DisplayNameInput" Header="Tên hiển thị" KeyDown="OnFieldKeyDown" Visibility="{x:Bind ViewModel.IsFirstRun, Mode=OneWay}"
                      Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <PasswordBox x:Name="PasswordInput" Header="Mật khẩu" PasswordChanged="OnPasswordChanged" KeyDown="OnPasswordKeyDown" />
-            <Button Content="Đăng nhập" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="44"
-                    Command="{x:Bind ViewModel.SubmitCommand}" IsEnabled="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
-            <Button x:Name="KeyboardButton" Click="OnToggleKeyboard" HorizontalAlignment="Stretch" MinHeight="44" AllowFocusOnInteraction="False">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE765;" FontSize="16" /><TextBlock x:Name="KeyboardButtonText" Text="Bật bàn phím" />
-                </StackPanel>
-            </Button>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Button Content="Đăng nhập" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="44"
+                        Command="{x:Bind ViewModel.SubmitCommand}" IsEnabled="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
+                <Button x:Name="KeyboardButton" Grid.Column="1" Click="OnToggleKeyboard" MinHeight="44" AllowFocusOnInteraction="False">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE765;" FontSize="16" /><TextBlock x:Name="KeyboardButtonText" Text="Bật bàn phím" />
+                    </StackPanel>
+                </Button>
+            </Grid>
             <InfoBar Severity="Error" IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNull}}"
                      Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" IsClosable="False" />
         </StackPanel>
