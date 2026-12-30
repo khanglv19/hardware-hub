@@ -7,7 +7,7 @@ using HardwareHub.Contracts;
 namespace HardwareHub.App.ViewModels;
 
 /// <summary>
-/// Thanh dưới cùng của mọi màn hình: tài khoản, giờ mở ca, máy chủ, máy in, pin, ngày và giờ.
+/// Thanh dưới cùng của mọi màn hình: tài khoản, máy chủ, máy in, pin, ngày và giờ.
 /// Không hiện doanh thu hay tiền trong két, vì kết toán là đếm mù.
 /// </summary>
 public sealed partial class StatusBarViewModel : ObservableObject
@@ -29,7 +29,6 @@ public sealed partial class StatusBarViewModel : ObservableObject
     }
 
     [ObservableProperty] public partial string UserText { get; set; } = "";
-    [ObservableProperty] public partial string ShiftText { get; set; } = "";
     /// <summary>Caps Lock đang bật thì dễ gõ sai mật khẩu.</summary>
     [ObservableProperty] public partial bool CapsLockOn { get; set; }
     [ObservableProperty] public partial string DateText { get; set; } = "";
@@ -56,13 +55,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
     [ObservableProperty] public partial string BatteryText { get; set; } = "";
     [ObservableProperty] public partial bool BatteryLow { get; set; }
 
-    private void ShowSession()
-    {
-        UserText = _session.IsAuthenticated ? _session.DisplayName : "Chưa đăng nhập";
-        ShiftText = _session.ShiftOpenedAt is not { } at ? ""
-            : at.Date == DateTime.Now.Date ? $"Ca mở từ {at:HH:mm}"
-            : $"Ca mở từ {at:HH:mm} ngày {at:dd/MM}"; // ca hôm trước quên kết toán
-    }
+    private void ShowSession() => UserText = _session.IsAuthenticated ? _session.DisplayName : "Chưa đăng nhập";
 
     public void ShowTime(DateTime now)
     {

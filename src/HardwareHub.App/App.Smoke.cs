@@ -41,7 +41,7 @@ public partial class App
             var status = Services.GetRequiredService<StatusBarViewModel>();
             await status.CheckServerAsync();
             await status.CheckMachineAsync();
-            Check(status is { UserText: "Chưa đăng nhập", ShiftText: "", ServerOk: true } && status.PrinterText.StartsWith("Máy in: ") && status.TimeText.Length == 5
+            Check(status is { UserText: "Chưa đăng nhập", ServerOk: true } && status.PrinterText.StartsWith("Máy in: ") && status.TimeText.Length == 5
                 && status.DateText.EndsWith(DateTime.Now.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)), "thanh trạng thái khi chưa đăng nhập");
             Services.GetRequiredService<UserSession>().SignIn(await api.IsSetupRequiredAsync()
                 ? await api.CreateOwnerAsync(new CreateOwnerRequest(SmokeUser, "Kiểm thử", SmokePassword))
@@ -66,7 +66,7 @@ public partial class App
             CheckReturnLines();
             await SellOnceAsync(Services.GetRequiredService<PosViewModel>());
 
-            Check(status.UserText != "Chưa đăng nhập" && status.ShiftText.StartsWith("Ca mở từ "), "thanh trạng thái khi đang bán: " + status.UserText + ", " + status.ShiftText);
+            Check(status.UserText != "Chưa đăng nhập", "thanh trạng thái hiện tên tài khoản");
 
             var shell = (Views.ShellPage)window.RootFrame.Content;
             foreach (var tag in shell.MenuTags)

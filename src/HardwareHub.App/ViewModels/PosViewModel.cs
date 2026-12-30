@@ -141,7 +141,7 @@ public sealed record HeldOrder(CartDto Order)
     internal static string ShortNumberOf(CartDto order) => order.Number is { } n ? n[(n.LastIndexOf('.') + 1)..] : "";
 }
 
-public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing, StoreOptions store, UserSession session) : ViewModelBase
+public sealed partial class PosViewModel(HardwareHubClient api, PrintService printer, PrintingOptions printing, StoreOptions store) : ViewModelBase
 {
     private readonly RetryKey _checkoutKey = new();
     /// <summary>Các thao tác trên giỏ gửi lần lượt, đúng thứ tự thu ngân bấm.</summary>
@@ -450,7 +450,7 @@ public sealed partial class PosViewModel(HardwareHubClient api, PrintService pri
     /// <summary>Mở màn hình bán hàng: chưa có ca thì tự mở với tiền dự phòng, rồi lấy lại giỏ và đơn treo đang có ở máy chủ.</summary>
     public Task LoadAsync() => RunAsync(async () =>
     {
-        session.ShiftOpened((await api.EnsureShiftAsync()).OpenedAt);
+        await api.EnsureShiftAsync();
         await SyncAsync();
     });
 

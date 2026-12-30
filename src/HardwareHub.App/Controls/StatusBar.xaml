@@ -23,7 +23,7 @@
     <Grid Height="32" Padding="16,0" ColumnSpacing="24" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
           AutomationProperties.Name="Thanh trạng thái">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" MaxWidth="320" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" MaxWidth="320" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <Grid ColumnSpacing="8">
@@ -31,9 +31,8 @@
             <FontIcon Glyph="&#xE77B;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.UserText, Mode=OneWay}" Style="{StaticResource Main}" TextTrimming="CharacterEllipsis" />
         </Grid>
-        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ShiftText, Mode=OneWay}" Style="{StaticResource Quiet}" />
 
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="24">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="24">
             <TextBlock Text="Đang bật Caps Lock" Style="{StaticResource Main}" Visibility="{x:Bind h:Format.Visible(ViewModel.CapsLockOn), Mode=OneWay}" />
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind h:Format.Visible(ViewModel.ServerOk), Mode=OneWay}" />

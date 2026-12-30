@@ -119,11 +119,7 @@ public sealed partial class CloseOutViewModel : ViewModelBase
 
     partial void OnIsFloatModeChanged(bool value) => Recalculate();
 
-    public Task LoadAsync() => RunAsync(async () =>
-    {
-        Shift = await _api.EnsureShiftAsync();
-        _session.ShiftOpened(Shift.OpenedAt);
-    });
+    public Task LoadAsync() => RunAsync(async () => Shift = await _api.EnsureShiftAsync());
 
     [RelayCommand]
     private void StartFloatCount()
